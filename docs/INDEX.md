@@ -2,6 +2,8 @@
 
 | Guide | What it covers |
 | --- | --- |
+| [IDEA_DRAFT.md](IDEA_DRAFT.md) | Our idea, process diagrams, what we build next, tools and the plan |
+| [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) | How the system is put together, data, AI and the planned parts |
 | [BUILD.md](BUILD.md) | Building and deploying the website, API and Android app |
 | [DEMO.md](DEMO.md) | A step-by-step demo with the sample business |
 | [COMPETITION.md](COMPETITION.md) | The two hackathon challenges: voice note to drafts, and the honest cash radar |
