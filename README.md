@@ -13,6 +13,8 @@ next bill is due, answers in Bangla, Banglish or English like a person would, an
   <a href="https://capzoryx-competition.onrender.com/"><b>Open the workspace</b></a> &nbsp;·&nbsp;
   <a href="https://t.me/CapzoryxBot"><b>Chat on Telegram</b></a> &nbsp;·&nbsp;
   <a href="docs/DEMO.md">Demo walkthrough</a> &nbsp;·&nbsp;
+  <a href="docs/IDEA_DRAFT.md">Idea and plan</a> &nbsp;·&nbsp;
+  <a href="docs/SYSTEM_DESIGN.md">System design</a> &nbsp;·&nbsp;
   <a href="docs/INDEX.md">Documentation</a>
 </p>
 
