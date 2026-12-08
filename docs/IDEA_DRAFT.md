@@ -1,6 +1,6 @@
 # Capzoryx Copilot: idea, design and plan
 
-Team Capzoryx · draft for our mentor meeting · 8 December 2026
+Team Capzoryx · draft for our mentor meeting · December 2026
 
 [Live app](https://capzoryx.vercel.app) · [Demo, no sign-up](https://capzoryx-competition.onrender.com/demo) · [Source code](https://github.com/Pranto-404/Capzoryx) · [Telegram bot](https://t.me/CapzoryxBot) · [System design](SYSTEM_DESIGN.md)
 
@@ -243,7 +243,62 @@ After the pilot, we plan to add:
 
 These are targets, not results. With 10 to 15 shops we will report counts (for example, 5 of 6 gaps warned), not percentages.
 
-## 10. Risks
+## 10. After the pilot
+
+These are ideas, not commitments. The order will follow what the pilot shops ask for most.
+
+**Daily work, within six months of the pilot**
+- **Stock tied to cash.** A restock should never cause a cash gap. Stock counts would come from orders and bill photos, and the reorder list would wait until the radar shows room.
+- **VAT and tax helper.** Owners pay to have a year of receipts sorted. Capzoryx would give monthly sales and purchase totals from the books and a reminder before each return date. The owner or an accountant files.
+- **Receipts and polite reminders.** Customers pay sooner when the bill is clear. An SMS receipt would show the shop's own bKash merchant number, so the money goes straight to the shop.
+- **Evening cash count.** Small gaps between the drawer and the books add up. The owner counts the drawer at closing, and Capzoryx shows any difference without blaming anyone.
+
+**Reach more owners, six to twelve months**
+- **Voice-only mode.** Some owners read very little. Every screen could be heard and answered by voice, with a read-back before anything is saved.
+- **More than one shop.** Growing owners open a second outlet or a stall at a fair. One owner would have several shops, one combined cash view and roles per shop.
+- **Drafts with no internet.** Power and data drop out, often at the busiest hour. A phone-sized Hisab model would make drafts offline and sync them later.
+- **Associations and samities.** Trade bodies and savings groups reach many shops at once. With consent, a leader would see group totals, never one member's books.
+
+**Fair credit and partners, after the first year**
+- **A passport a lender acts on.** A record a lender can check is worth more than a well-made PDF. We would start with one microfinance pilot and an agreed data format. The owner shares the passport and can withdraw it.
+- **Payments confirmed at the source.** An SMS can be faked. Payments would be confirmed by merchant notices from bKash or Nagad, or from a payment gateway, with the shop's consent.
+- **Cash planning inside other apps.** Our read-only MCP server would grow into a partner API, with consent per shop.
+
+Each month we count what pilot owners ask for and what costs them the most time. The top item moves up.
+
+## 11. How Capzoryx could pay for itself
+
+The owner's core app stays free. Each option below is a conversation we want to have during the pilot, not a price we have set.
+
+| Option | Who pays, and why | What we must check |
+| --- | --- | --- |
+| Partner view | NGOs and microfinance institutions pay per active shop, because they see trouble before an instalment is missed | Whether a field officer actually uses it every week |
+| Supplier plan | Distributors pay for one view of dues across all their shops | Whether shops agree to link |
+| Inside a bank or wallet app | A bank or MFS licenses cash planning for its merchants | Data rules, and who owns the customer |
+| Lender referral | A lender pays when a passport leads to a loan | Bangladesh Bank rules. The fee is shown to the owner and never changes how loans are ranked. |
+
+**What the pilot must show**
+
+| We assume that… | How we will check |
+| --- | --- |
+| owners will record by voice most days | entries per active day, per shop |
+| owners act on a warning | how many rescue plans are followed |
+| our model can match the 70B models in Bangla money talk | the frozen test set in week 2 |
+| a partner will pay for the view | three meetings with NGOs or microfinance institutions during the pilot |
+| customer chats can be read within Meta's rules | the Messenger test page from week 3 |
+
+**What we will not do**
+
+- hold, move or collect anyone's money
+- lend money ourselves
+- sell or share an owner's data without their consent
+- rank a lender higher because it pays us
+- message a customer unless the owner presses send
+- let AI decide an amount on its own
+
+If the pilot shows that owners use Capzoryx daily and one partner is willing to pay, we grow shop by shop through that partner. If not, we fix what the owners tell us before adding the ideas above.
+
+## 12. Risks
 
 - **AI gets a number wrong.** AI does no arithmetic. Amounts in replies are checked against the books, and every draft needs the owner's confirmation.
 - **Fake payment messages.** We accept only official sender IDs, match by TrxID, and show "check your bKash app" until a payment is confirmed.
@@ -252,7 +307,7 @@ These are targets, not results. With 10 to 15 shops we will report counts (for e
 - **Meta approval or gateway contracts take long.** Order inbox v1 needs neither, and the phone line starts on a sandbox.
 - **Costs grow with users.** Every service has a daily budget, and the books and forecasts work with no AI at all.
 
-## 11. Questions for our mentor
+## 13. Questions for our mentor
 
 1. We plan the order inbox first. Do you agree, and what would you cut from the eight weeks?
 2. For the call and SMS line, which gateway setup, sender IDs and consent rules should we plan for from day one? Is there a sandbox we could use?
