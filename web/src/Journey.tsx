@@ -172,7 +172,7 @@ export default function Journey({onStart}:{onStart:()=>void}){
     const measure=()=>{let y=0;for(let n=el.querySelector<HTMLElement>('.scene-end h2');n;n=n.offsetParent as HTMLElement|null)y+=n.offsetTop;let top=0;for(let n:HTMLElement|null=el;n;n=n.offsetParent as HTMLElement|null)top+=n.offsetTop;world?.setEnd((y-(top+el.offsetHeight-window.innerHeight))/window.innerHeight);};
     const onSize=()=>{world?.resize();measure();onScroll();};
     const io=new IntersectionObserver(([e])=>world?.setVisible(e.isIntersecting));
-    void (async()=>{
+    const start=async()=>{
       try{
         const bn=code==='bn';
         const [{createWorld}]=await Promise.all([import('./world/world'),document.fonts.load('600 60px "Anek Bangla"',bn?'রহিম ১৭.৫%':'Rahim 17.5%').catch(()=>[]),document.fonts.load('700 60px "Anek Mini"','৳').catch(()=>[])]);
@@ -187,9 +187,12 @@ export default function Journey({onStart}:{onStart:()=>void}){
         if(gone){world.dispose();return;}
         measure();onScroll();io.observe(el);setMode('on');
       }catch{if(!gone)setMode('off');}
-    })();
+    };
+    // Nothing heavy starts until the story is close, so the sign-in form above stays quick on slow phones.
+    const near=new IntersectionObserver(([e])=>{if(e.isIntersecting){near.disconnect();void start();}},{rootMargin:'0px 0px 60% 0px'});
+    near.observe(el);
     window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',onSize);
-    return()=>{gone=true;io.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onSize);world?.dispose();};
+    return()=>{gone=true;near.disconnect();io.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onSize);world?.dispose();};
   },[code,saveData]);
 
   const pic=code==='bn'?'bn':'en';
