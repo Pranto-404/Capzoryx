@@ -1,5 +1,5 @@
 import {Brand} from './Logo';
-import {useEffect,useState,type FormEvent} from 'react';
+import {lazy,Suspense,useEffect,useState,type ComponentType,type FormEvent} from 'react';
 import {accountRequest,AuthError} from './api';
 import {CurrencySelect} from './Currency';
 import {PasswordStrength} from './PasswordStrength';
@@ -11,6 +11,8 @@ import {TypingDemo} from './TypingDemo';
 import {ThemeButton} from './Theme';
 import type {Session} from './types';
 import {t,LanguagePicker,T,useI18n,defaultCurrency} from './i18n';
+// The 3D story is an extra: offline, or if its file cannot load, the page simply goes without it.
+const Journey=lazy<ComponentType<{onStart:()=>void}>>(()=>import('./Journey').catch(()=>({default:()=>null})));
 
 type Mode='signup'|'login'|'forgot';
 type Forgot='choose'|'email'|'code'|'key'|'done';
@@ -137,5 +139,5 @@ export function Auth({onAuthStart,onSession,joinCode,notice}:{onAuthStart:()=>vo
         {forgot==='key'&&<form onSubmit={useKey}><p className="muted">{t('Enter the recovery key you saved when you created your account.')}</p><label htmlFor="rk-user">{t('Username')}</label><input id="rk-user" autoComplete="username" autoCapitalize="none" required value={username} onChange={e=>setUsername(e.target.value)} disabled={busy}/><label htmlFor="rk-code">{t('Recovery key')}</label><input id="rk-code" autoComplete="off" required minLength={20} maxLength={100} value={recoveryKey} onChange={e=>setRecoveryKey(e.target.value)} disabled={busy}/>{passwordField('rk-password',t('New password'),'new-password')}{needSecond&&<><label htmlFor="rk-second">{t('Authenticator or backup code')}</label><input id="rk-second" autoComplete="one-time-code" required value={second} onChange={e=>setSecond(e.target.value)} disabled={busy}/></>}<PasswordStrength password={password} username={username}/>{error&&<p role="alert" className="error">{error}</p>}<button className="full-width" disabled={busy}>{busy?t('Please wait…'):t('Reset and sign in')}</button></form>}
         {forgot==='done'&&<><p className="success" role="status">{info}</p><button className="full-width" onClick={()=>go('login')}>{t('Go to sign in')}</button></>}
         {forgot!=='done'&&<button type="button" className="link recovery-link" disabled={busy} onClick={()=>go('login')}>{t('Back to sign in')}</button>}</>}
-    </div><ul className="card-trust"><li><Icon name="check"/>{t('Free to start')}</li><li><Icon name="check"/>{t('No bank connection')}</li><li><Icon name="check"/>{t('Private by default')}</li></ul></section></main>{!nativeBuild&&<Landing onStart={start}/>}</>;
+    </div><ul className="card-trust"><li><Icon name="check"/>{t('Free to start')}</li><li><Icon name="check"/>{t('No bank connection')}</li><li><Icon name="check"/>{t('Private by default')}</li></ul></section></main>{!nativeBuild&&<Suspense fallback={null}><Journey onStart={start}/></Suspense>}{!nativeBuild&&<Landing onStart={start}/>}</>;
 }

@@ -6,6 +6,7 @@ import {VerifyPassport} from './Passport';
 import {ThemeProvider} from './Theme';
 import {I18nProvider} from './i18n';
 import './style.css';
+import './neon.css';
 const EmailUnsubscribe=lazy(()=>import('./EmailAlerts').then(module=>({default:module.EmailUnsubscribe})));
 const CompetitionDemo=lazy(()=>import('./CompetitionDemo'));
 const passport = /^\/verify\/([a-f0-9]{32})\/?$/.exec(location.pathname);

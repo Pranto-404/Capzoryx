@@ -1,5 +1,7 @@
-/** The Capzoryx Copilot mark: a "C" with a rising line inside. */
+/** The Capzoryx mark: a coin (today's cash), a road that bends into a C, and an arrow that climbs toward tomorrow. */
+export const MARK_PATH='M22.35 15.01A10 10 0 1 0 29.88 31.16L34.19 25.64M29.23 26.25L34.19 25.64L34.8 30.6';
 export function Logo({size=36}:{size?:number}){
-  return <svg className="logo-mark" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="cz-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#0f7a63"/><stop offset="1" stopColor="#132a4a"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#cz-grad)"/><path d="M27.5 13.2A9.6 9.6 0 1 0 27.5 26.8" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round"/><path className="logo-rise" d="M16.5 24.5l4-4.2 3 2.4 6-7.4" fill="none" stroke="#8cebd0" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+  const small=size<24;
+  return <svg className="logo-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x=".6" y=".6" width="46.8" height="46.8" rx="13" className="logo-tile"/><path d={MARK_PATH} pathLength={1} fill="none" className="logo-road" strokeWidth={small?5.2:4} strokeLinecap="round" strokeLinejoin="round"/><circle cx="31.4" cy="15.2" r={small?3.8:3.2} className="logo-coin"/></svg>;
 }
 export function Brand(){return <div className="brand"><Logo/><span className="brand-name">Capzoryx <b>Copilot</b></span></div>;}
