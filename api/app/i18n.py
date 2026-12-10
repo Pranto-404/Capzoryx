@@ -34,7 +34,7 @@ LANGUAGES = {
     'si': ('Sinhala', 'සිංහල', False), 'nl': ('Dutch', 'Nederlands', False), 'pl': ('Polish', 'Polski', False), 'uk': ('Ukrainian', 'Українська', False),
     'el': ('Greek', 'Ελληνικά', False), 'sw': ('Swahili', 'Kiswahili', False), 'fil': ('Filipino', 'Filipino', False),
 }
-BATCH = 60
+BATCH = 80  # 1,868 strings fit in 24 model calls, well inside the 30-call translation budget
 STALL_SECONDS = 300  # after a translation attempt that gained nothing (or failed), leave the cloud model alone for a while
 GOOGLE_BATCH = 100
 GOOGLE_URL = 'https://translation.googleapis.com/language/translate/v2'
