@@ -10,11 +10,12 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
 import threading
 
 from api.app import security as sec
 from api.app.contracts import ScenarioRequest
-from api.app.services.credit import credit_profile, monthly_cash_flow, obligations
+from api.app.services.credit import credit_profile, masked, monthly_cash_flow, obligations
 from api.app.services.finance import project_cashflow, snapshot
 from api.app.services.receivables import open_receipts
 
@@ -64,12 +65,13 @@ def compute(db, business):
         bills=[dict(source_id=i.source_record_id, number=i.invoice_number, vendor=i.vendor_id,
                     amount_minor=i.amount_minor, due_on=i.due_on.isoformat()) for i in bills[:25]],
         open_bills_total=len(bills),
-        credit=credit_profile(ds, balance_minor=snap['balance_minor'], reserve_minor=reserve, forecast=month,
-                              receipts=receipts),
-        months=monthly_cash_flow(ds), obligations=obligations(ds, receipts),
-        verification=dict(audit_chain_verified=True, audit_events=len(audit),
-                          chain_head=audit[-1]['event_hash'] if audit else '0' * 64,
-                          records=len(ds.events) + len(ds.invoices), opening_on=ds.opening_on.isoformat()))
+        # Lenders get a forecast built only from recorded cash and bills: money customers merely owe is the
+        # owner's own claim, so it must not be able to pass the shortfall check.
+        credit=credit_profile(ds, balance_minor=snap['balance_minor'], reserve_minor=reserve,
+                              forecast=_forecast(ds, reserve, [], 30), receipts=receipts),
+        months=masked(monthly_cash_flow(ds)), obligations=obligations(ds, receipts),
+        verification=dict(audit_chain_verified=True, records_about=(len(ds.events) + len(ds.invoices)) // 10 * 10,
+                          opening_on=ds.opening_on.isoformat()))
 
 
 def books(db, business):
@@ -81,13 +83,17 @@ def books(db, business):
         sec.verify_audit_head(db, business)  # cheap: checks only the events after the last signed checkpoint
         return json.loads(row[1]), True
     facts = compute(db, business)
-    db.execute('INSERT OR REPLACE INTO read_views VALUES (?,?,?,?,?)',
-               (business, FORMAT, key, json.dumps(facts, separators=(',', ':')), sec.now()))
+    if os.environ.get('SAFELEDGER_READ_ONLY') != '1':
+        db.execute('INSERT OR REPLACE INTO read_views VALUES (?,?,?,?,?)',
+                   (business, FORMAT, key, json.dumps(facts, separators=(',', ':')), sec.now()))
     return facts, False
 
 
 def forget(db, business):
     db.execute('DELETE FROM read_views WHERE business_id=?', (business,))
+    with _lock:
+        for key in [k for k in _memo if k[0] == business]:
+            del _memo[key]
 
 
 def dataset(db, business):

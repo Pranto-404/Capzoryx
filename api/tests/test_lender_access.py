@@ -47,6 +47,14 @@ def test_band_rules_are_explained_and_need_three_full_months():
     assert shaky['band'] in {'C', 'D'}
     failed = {c['check'] for c in shaky['checks'] if not c['passed']}
     assert {'steady_receipts', 'no_shortfall_30d'} <= failed
+    base = dataset(1, [100_000], [10_000])
+    patchy = Dataset(**dict(base.model_dump(mode='json'), events=[e for e in months_of(base.as_of, 11, [100_000], [10_000])
+                                                                 if int(e['event_id'].split('-')[1]) % 4 == 0]))
+    sparse = credit_profile(patchy, balance_minor=0, reserve_minor=0, forecast=QUIET, receipts=[])
+    assert sparse['band'] != 'A' and sparse['full_months'] == 8  # quiet months count as empty, not as missing
+    from api.app.services.credit import masked
+    thin = masked(monthly_cash_flow(patchy))
+    assert all(m['receipts_minor'] is None for m in thin if m.get('hidden'))
     months = monthly_cash_flow(steady)
     assert len(months) == 12 and months[-1]['partial'] and not any('vendor' in m for m in months)
 
@@ -79,7 +87,8 @@ def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
     def call(name):
         return json.loads(send(c, key, 'tools/call', {'name': name, 'arguments': {}}).json()['result']['content'][0]['text'])
     profile = call('credit_profile')
-    assert profile['balance_minor'] == 50_000 and profile['band'] == 'N' and profile['lender'] == 'Demo SME Foundation'
+    assert profile['balance_minor'] == 50_000 and profile['band'] == 'N' and 'lender' not in profile
+    assert profile['suggested_max_instalment_minor'] is None
     owed = call('obligations')
     assert owed['overdue_bills_minor'] == 900 and owed['overdue_bills_count'] == 1
     text = json.dumps([profile, owed])

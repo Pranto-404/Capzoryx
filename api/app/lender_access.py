@@ -34,7 +34,7 @@ def schema(db):
     db.executescript("""
       CREATE TABLE IF NOT EXISTS lender_grants(id TEXT PRIMARY KEY,business_id TEXT NOT NULL,lender_name TEXT NOT NULL,
         purpose TEXT NOT NULL DEFAULT '',token_hash TEXT NOT NULL UNIQUE,scopes TEXT NOT NULL,created_by TEXT NOT NULL,
-        created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked_at INTEGER);
+        created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked_at INTEGER,reads INTEGER NOT NULL DEFAULT 0);
       CREATE INDEX IF NOT EXISTS lender_grants_workspace ON lender_grants(business_id,created_at);
       CREATE TABLE IF NOT EXISTS lender_reads(grant_id TEXT NOT NULL,business_id TEXT NOT NULL,tool TEXT NOT NULL,
         at INTEGER NOT NULL,channel TEXT NOT NULL);
@@ -65,7 +65,7 @@ def create_grant(body: Grant, actor=Depends(principal), db=Depends(db_connection
         token = PREFIX + secrets.token_urlsafe(32)
         identity = uuid.uuid4().hex
         scopes = sorted(set(body.scopes))
-        db.execute('INSERT INTO lender_grants VALUES (?,?,?,?,?,?,?,?,?,NULL)',
+        db.execute('INSERT INTO lender_grants VALUES (?,?,?,?,?,?,?,?,?,NULL,0)',
                    (identity, owner.business_id, body.lender_name.strip(), body.purpose.strip(),
                     hashlib.sha256(token.encode()).hexdigest(), json.dumps(scopes), owner.user_id, now,
                     now + body.days * 86400))
@@ -78,8 +78,7 @@ def create_grant(body: Grant, actor=Depends(principal), db=Depends(db_connection
 def list_grants(actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db, actor) as owner:
         rows = db.execute("""SELECT g.id,g.lender_name,g.purpose,g.scopes,g.created_at,g.expires_at,g.revoked_at,
-                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),
-                                    (SELECT COUNT(*) FROM lender_reads r WHERE r.grant_id=g.id)
+                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),g.reads
                              FROM lender_grants g WHERE g.business_id=? ORDER BY g.created_at DESC,g.id LIMIT 50""",
                           (owner.business_id,)).fetchall()
     return dict(grants=[dict(id=i, lender_name=name, purpose=purpose, scopes=json.loads(scopes), created_at=created,
@@ -107,6 +106,13 @@ def revoke_all(db, business):
     db.execute('UPDATE lender_grants SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL', (sec.now(), business))
 
 
+def revoke_user(db, user_id):
+    """Outside access dies with the owner's seat: a removed, demoted or departed owner's grants and read tokens
+    stay dead even if the seat is switched back on later."""
+    db.execute('UPDATE lender_grants SET revoked_at=? WHERE created_by=? AND revoked_at IS NULL', (sec.now(), user_id))
+    db.execute('UPDATE api_tokens SET revoked_at=? WHERE created_by=? AND revoked_at IS NULL', (sec.now(), user_id))
+
+
 def authenticate(db, digest):
     """Grant for a token hash, or 401. The owner who granted it must still own an open personal workspace."""
     row = db.execute("""SELECT g.id,g.business_id,g.scopes,g.lender_name FROM lender_grants g
@@ -122,6 +128,7 @@ def authenticate(db, digest):
 
 
 def note_read(db, grant, tool, channel):
+    db.execute('UPDATE lender_grants SET reads=reads+1 WHERE id=?', (grant['id'],))
     if not db.execute('SELECT 1 FROM lender_reads WHERE grant_id=? AND tool=? AND at>?',
                       (grant['id'], tool, sec.now() - LOG_GAP)).fetchone():
         db.execute('INSERT INTO lender_reads VALUES (?,?,?,?,?)', (grant['id'], grant['business'], tool, sec.now(), channel))
@@ -139,9 +146,9 @@ TOOLS = {
 }
 
 
-def answer(db, grant, tool):
-    facts, _ = read_cache.books(db, grant['business'])
-    base = dict(lender=grant['lender'], currency=facts['currency'], as_of=facts['as_of'])
+def answer(facts, tool):
+    # The lender's own name is not echoed: the owner typed it, and it would reach the lender's AI as if it were data.
+    base = dict(currency=facts['currency'], as_of=facts['as_of'])
     if tool == 'credit_profile':
         return dict(base, **facts['credit'])
     if tool == 'monthly_cash_flow':
@@ -160,9 +167,10 @@ def rest_profile(request: Request, db=Depends(db_connection)):
     """The same view for systems that do not speak MCP, such as a loan origination system."""
     from api.app.mcp_read import credential_hash
     _, digest = credential_hash(db, request, prefixes=(PREFIX,))
-    db.execute('BEGIN')
+    db.execute('BEGIN IMMEDIATE')
     with db:
         grant = authenticate(db, digest)
-        out = {tool: answer(db, grant, tool) for tool in TOOLS if TOOLS[tool][0] in grant['scopes']}
-        note_read(db, grant, 'profile', 'rest')
+        facts, _ = read_cache.books(db, grant['business'])
+        out = {tool: answer(facts, tool) for tool in TOOLS if TOOLS[tool][0] in grant['scopes']}
+        note_read(db, grant, ','.join(sorted(out)), 'rest')
     return dict(scopes=sorted(grant['scopes']), **out)

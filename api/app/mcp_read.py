@@ -148,7 +148,7 @@ def error(identity,code,message):
 @router.post('/mcp')
 def rpc(request:Request,body:Any=Body(...),db=Depends(db_connection)):
     kind,digest=credential_hash(db,request)
-    db.execute('BEGIN')
+    db.execute('BEGIN IMMEDIATE')
     with db:
         grant=lender_access.authenticate(db,digest) if kind==lender_access.PREFIX else None
         business=grant['business'] if grant else authenticate(db,digest)
@@ -190,7 +190,7 @@ def rpc(request:Request,body:Any=Body(...),db=Depends(db_connection)):
             except ValidationError:
                 return error(identity,-32602,'Invalid tool arguments')
             if grant:
-                facts=lender_access.answer(db,grant,name)
+                facts=lender_access.answer(read_cache.books(db,business)[0],name)
                 lender_access.note_read(db,grant,name,'mcp')
             else:
                 facts=tool_result(db,business,name,args)

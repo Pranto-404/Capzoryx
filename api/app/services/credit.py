@@ -42,23 +42,34 @@ def monthly_cash_flow(ds) -> list[dict]:
     return months
 
 
+def masked(months: list[dict], fewest: int = 3) -> list[dict]:
+    """Hide a month's amounts when so few entries made it that a lender could read single transactions from it."""
+    return [m if m['record_count'] == 0 or m['record_count'] >= fewest else
+            dict(m, receipts_minor=None, expenses_minor=None, net_minor=None, record_count=None,
+                 hidden=f'Fewer than {fewest} entries this month') for m in months]
+
+
 def obligations(ds, receipts) -> dict:
     """Open supplier bills and money still to come in, as totals only."""
     open_bills = [i for i in ds.invoices if i.status == 'open']
     overdue = [i for i in open_bills if i.due_on < ds.as_of]
     soon = [i for i in open_bills if ds.as_of <= i.due_on <= ds.as_of + timedelta(days=30)]
-    incoming = [r for r in receipts if r.due_on <= ds.as_of + timedelta(days=30)]
+    incoming = [r for r in receipts if ds.as_of <= r.due_on <= ds.as_of + timedelta(days=30)]
     return dict(open_bills_count=len(open_bills), open_bills_minor=sum(i.amount_minor for i in open_bills),
                 overdue_bills_count=len(overdue), overdue_bills_minor=sum(i.amount_minor for i in overdue),
                 oldest_overdue_days=max(((ds.as_of - i.due_on).days for i in overdue), default=0),
                 bills_due_30d_minor=sum(i.amount_minor for i in soon),
-                expected_receipts_30d_minor=sum(r.amount_minor for r in incoming))
+                owner_claimed_receipts_30d_minor=sum(r.amount_minor for r in incoming),
+                owner_claimed_receipts_note='Money customers owe, as entered by the owner. Not verified and not used '
+                                            'in the screening checks.')
 
 
 def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> dict:
     """One page a loan officer can read: the figures, a screening band and the reason for each check."""
     months = monthly_cash_flow(ds)
-    full = [m for m in months if not m['partial'] and m['record_count']]
+    # A quiet month counts as a month with nothing in it, so patchy books cannot hide their dry spells.
+    first = next((i for i, m in enumerate(months) if m['record_count']), len(months))
+    full = [m for m in months[first:] if not m['partial']]
     owed = obligations(ds, receipts)
     avg_in = round(mean(m['receipts_minor'] for m in full)) if full else 0
     avg_out = round(mean(m['expenses_minor'] for m in full)) if full else 0
@@ -93,7 +104,7 @@ def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> d
         checks_passed=passed, checks=checks, full_months=len(full),
         average_monthly_receipts_minor=avg_in, average_monthly_expenses_minor=avg_out,
         average_monthly_surplus_minor=avg_net,
-        suggested_max_instalment_minor=max(0, int(avg_net * INSTALMENT_SHARE)),
+        suggested_max_instalment_minor=None if band == 'N' else max(0, int(avg_net * INSTALMENT_SHARE)),
         instalment_rule=f'{int(INSTALMENT_SHARE * 100)}% of the average monthly surplus over the full months shown',
         balance_minor=balance_minor, reserve_minor=reserve_minor,
         forecast_30d=dict(minimum_balance_minor=forecast['minimum_balance_minor'],
