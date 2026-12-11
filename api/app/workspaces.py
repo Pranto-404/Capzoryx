@@ -210,6 +210,9 @@ def clear(body: ClearRequest, request: Request, response: Response, actor=Depend
                 from api.app.business import erase
                 erase(db, business)  # sealed with the key just deleted, so it could never be read again anyway
             db.execute('UPDATE api_tokens SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL',(sec.now(),business))
+            from api.app import lender_access, read_cache
+            lender_access.revoke_all(db,business)
+            read_cache.forget(db,business)
             db.execute('DELETE FROM telegram_links WHERE business_id=?',(business,))
             db.execute('UPDATE passports SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL', (sec.now(), business))
             db.execute("UPDATE push_subscriptions SET revoked_at=?,subscription_json='' WHERE business_id=? AND revoked_at IS NULL",(sec.now(),business))

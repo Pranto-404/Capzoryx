@@ -27,6 +27,7 @@ const ENTRIES:Entry[]=[
   {id:'telegram',label:'Telegram',where:T('Settings'),page:'Settings',settings:'Connections',target:'telegram',icon:'send',words:'telegram bot chat টেলিগ্রাম'},
   {id:'sms',label:T('Payment SMS'),where:T('Settings'),page:'Settings',settings:'Connections',target:'payment-sms',icon:'send',words:'sms bkash nagad rocket bank forward বিকাশ নগদ এসএমএস'},
   {id:'mcp',label:T('Read-only MCP access'),where:T('Settings'),page:'Settings',settings:'Connections',target:'mcp-access',icon:'Settings',words:'mcp token api ai tool'},
+  {id:'lender',label:T('Share with a lender'),where:T('Settings'),page:'Settings',settings:'Connections',target:'lender-access',icon:'Settings',words:'lender bank loan credit sme foundation screening share'},
   {id:'business',label:T('My business'),where:T('My business'),page:'Business',icon:'Business',words:'business data submit upload file notes profile setup products industry niche competitors goals byabsa bebsa ব্যবসা পণ্য প্রতিযোগী'},
   {id:'profile',label:T('Profile and photo'),where:T('Settings'),page:'Settings',settings:'Profile',icon:'Settings',words:'profile name photo picture nam নাম ছবি'},
   {id:'language',label:T('Language'),where:T('Settings'),page:'Settings',settings:'Profile',icon:'globe',words:'language bhasha bangla english ভাষা বাংলা'},

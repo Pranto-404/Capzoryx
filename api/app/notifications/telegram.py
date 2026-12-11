@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
 from api.app import security as sec
+from api.app import read_cache
 from api.app.contracts import Contract
 from api.app.notifications.service import BD, claim, deliver_after, pref
 from api.app.receivables import owner_transaction
@@ -325,7 +326,7 @@ def next_delivery(db,business,at):
         if notice['kind']=='bill_due':
             from api.app.notifications.email_alerts import due_count
             day=datetime.fromtimestamp(at,BD).date()
-            if notice.get('day')!=str(day) or not due_count(sec.runtime_dataset(db,business),day):
+            if notice.get('day')!=str(day) or not due_count(read_cache.dataset(db,business),day):
                 db.execute("UPDATE notification_jobs SET status='cancelled',claimed_until=NULL WHERE id=?",(identity,))
                 return None
         address=json.loads(unseal(key,linked[0],business+'/'+user+'/telegram'))['id']
@@ -340,7 +341,7 @@ def next_delivery(db,business,at):
         if linked[2] and notice['kind']=='morning_briefing':
             from api.app.chat import brain
             ctx=brain.Context('telegram','briefing:'+business,business,user)
-            ds=sec.runtime_dataset(db,business)
+            ds=read_cache.dataset(db,business)
             detail='Good morning! ☀️\n'+brain.summary(db,ctx,'en',ds)
         return identity,address,prior_attempts+1,notice['kind'],detail
 

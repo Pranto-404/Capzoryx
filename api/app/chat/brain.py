@@ -17,6 +17,7 @@ from decimal import Decimal
 from api.app import advisor
 from api.app.chat import business_answers, context
 from api.app import security as sec
+from api.app import read_cache
 from api.app.chat import understand
 from api.app.currencies import CURRENCIES, scale
 
@@ -569,7 +570,7 @@ def _decide(db, ctx, text):
         if p.small_talk == 'greet':
             reply = say('greet', lang, hello=hello(lang))
             if ctx.chat_enabled:
-                ds = sec.runtime_dataset(db, ctx.business)
+                ds = read_cache.dataset(db, ctx.business)
                 bal = money(figure(db, ctx.business, 'balance', None, ds)['amount_minor'], ds.currency, lang)
                 reply += ' ' + {'en': f'Cash in hand right now: {bal}.', 'bl': f'Ekhon hate ache {bal}.',
                                 'bn': f'এখন হাতে আছে {bal}।'}[lang]
@@ -584,7 +585,7 @@ def _decide(db, ctx, text):
     if p.record_like and p.topic not in ('summary',) and not (p.question and p.topic):
         if ctx.channel == 'web':  # the app reviews entries in its own draft card
             return Reply('', lang=lang, understood=False)
-        ds = sec.runtime_dataset(db, ctx.business)
+        ds = read_cache.dataset(db, ctx.business)
         if ds.currency != 'BDT':
             return Reply(say('draft_currency', lang), lang=lang)
         draft = make_draft(text, ds)
@@ -598,12 +599,12 @@ def _decide(db, ctx, text):
 
     ds = None
     if normalized in ('__list_receivables__', '__list_payables__'):
-        ds = sec.runtime_dataset(db, ctx.business)
+        ds = read_cache.dataset(db, ctx.business)
         which = normalized[7:-2]
         save_state(db, ctx, lang, kind=which)
         return Reply(top_list(db, ctx, which, lang, ds), lang=lang)
     if normalized == '__summary__' or p.topic == 'summary':
-        ds = sec.runtime_dataset(db, ctx.business)
+        ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind='summary')
         return Reply(summary(db, ctx, lang, ds), lang=lang)
 
@@ -616,7 +617,7 @@ def _decide(db, ctx, text):
     if kind in ('overdue_bills', 'overdue_receipts'):
         kind = 'payables' if kind == 'overdue_bills' else 'receivables'
     if kind in ('payables', 'receivables') and p.listing:
-        ds = sec.runtime_dataset(db, ctx.business)
+        ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind=kind)
         return Reply(top_list(db, ctx, kind, lang, ds), lang=lang)
     if kind == 'payables' and p.overdue:
@@ -624,7 +625,7 @@ def _decide(db, ctx, text):
     elif kind == 'receivables' and p.overdue:
         kind = 'overdue_receipts'
     if kind in ('balance', 'income', 'expenses', 'payables', 'receivables', 'overdue_bills', 'overdue_receipts', 'week', 'month'):
-        ds = ds or sec.runtime_dataset(db, ctx.business)
+        ds = ds or read_cache.dataset(db, ctx.business)
         text_out, buttons = answer_topic(db, ctx, kind, window, lang, ds)
         save_state(db, ctx, lang, kind=kind, window=window)
         return Reply(text_out, buttons=buttons, lang=lang)

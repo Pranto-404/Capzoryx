@@ -4,6 +4,7 @@ import json
 import uuid
 from zoneinfo import ZoneInfo
 
+from api.app import read_cache
 from api.app import security as sec
 
 KINDS = {
@@ -88,7 +89,7 @@ def relevant(db, business, kind, record, at):
                          (business, record)).fetchone()
         return bool(row and row[0] == 'AWAITING_APPROVAL' and json.loads(row[1])['expires_at'] > at)
     if kind == 'bill_due':
-        ds = sec.runtime_dataset(db, business)
+        ds = read_cache.dataset(db, business)
         return any(i.invoice_id == record and i.status == 'open' for i in ds.invoices)
     return True
 

@@ -850,3 +850,5 @@ main.welcome > .welcome-story > .competition-cta { order: 5; justify-self: start
 }
 .app-shell #workspace.app-content{padding:14px 14px calc(92px + env(safe-area-inset-bottom));margin:0 auto}
 .app-shell header.app-bar{margin:0}
+
+.lender-scopes{border:0;padding:0;margin:8px 0;display:grid;gap:8px}.lender-scopes legend{font-weight:600;margin-bottom:4px}.lender-scopes .check span small{display:block;opacity:.75;font-size:.85em}.lender-token{margin-top:12px}
