@@ -189,7 +189,7 @@ export function createForms({ scene, small, cash, reserve, time: uTime, keep, br
             vec3 l1=normalize(vec3(-.5,.75,.55)), l2=normalize(vec3(.75,-.2,.5)); c+=vec3(1.)*smoothstep(.93,.985,dot(reflect(-v,n),l1))*.8+vec3(1.,.8,.6)*pow(max(0.,dot(reflect(-v,n),l2)),40.)*.35;
             c+=mix(vec3(.15,.85,.55),vec3(.85,1.,.95),rim)*rim*1.1; gl_FragColor=vec4(c,.97);${OUT}}`,
       }))));
-      const steel = metal('#e8fff5', 0.14), gold = metal('#f0cf94', 0.2), orb = new THREE.Group(); orb.rotation.set(0.42, 0, 0.16); g.add(orb);
+      const steel = metal('#e8fff5', 0.14), gold = metal('#d8ff6a', 0.2), orb = new THREE.Group(); orb.rotation.set(0.42, 0, 0.16); g.add(orb);
       const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(21.5, 0.06, 10, 200)), steel); ring.rotation.x = Math.PI / 2; orb.add(ring);
       const ball = keep(new THREE.SphereGeometry(1.15, 36, 24)), sat = Array.from({ length: 5 }, (_, i) => { const b = new THREE.Mesh(ball, i === 4 ? gold : steel); orb.add(b); return b; });
       return (time) => sat.forEach((b, i) => { const a = time * 0.16 + (i / 5) * 6.283; b.position.set(Math.cos(a) * 21.5, 0, Math.sin(a) * 21.5); });

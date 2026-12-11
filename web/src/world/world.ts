@@ -29,7 +29,7 @@ const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const rand = (seed: number) => { const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
-const C = { green: new THREE.Color('#1fe08a'), pale: new THREE.Color('#b9ffdc'), ember: new THREE.Color('#ff4a3d'), gold: new THREE.Color('#f3d591') };
+const C = { green: new THREE.Color('#1fe08a'), pale: new THREE.Color('#b9ffdc'), ember: new THREE.Color('#ff4a3d'), gold: new THREE.Color('#d8ff6a') };
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const NOISE = /* glsl */`
   float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -72,7 +72,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     const room = new THREE.Scene(), box = new THREE.PlaneGeometry(1, 1);
     room.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), new THREE.MeshBasicMaterial({ color: '#04110c', side: THREE.BackSide })));
     const lamp = (hex: string, k: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide })); m.scale.set(w, h, 1); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
-    lamp('#f4fffa', 9, 22, 7, 0, 20, 6); lamp('#c9ffe6', 7, 5, 24, -20, 4, 8); lamp('#ffd9ae', 5, 4, 20, 20, 2, 6); lamp('#1f6b4c', 1, 30, 6, 0, -16, 10); lamp('#e9fff6', 3, 3, 16, 9, 6, 20); lamp('#eafff6', 0.75, 26, 13, -7, 9, 24); lamp('#ffe9d2', 0.5, 14, 22, 18, -4, 22); lamp('#8fd9b8', 1.3, 26, 8, 0, 6, -22);
+    lamp('#f4fffa', 9, 22, 7, 0, 20, 6); lamp('#c9ffe6', 7, 5, 24, -20, 4, 8); lamp('#e2ffb0', 5, 4, 20, 20, 2, 6); lamp('#1f6b4c', 1, 30, 6, 0, -16, 10); lamp('#e9fff6', 3, 3, 16, 9, 6, 20); lamp('#eafff6', 0.75, 26, 13, -7, 9, 24); lamp('#efffd6', 0.5, 14, 22, 18, -4, 22); lamp('#8fd9b8', 1.3, 26, 8, 0, 6, -22);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = keep(pm.fromScene(room, 0.035)).texture; scene.environmentIntensity = 0.62; pm.dispose();
     room.traverse((m) => { if (m instanceof THREE.Mesh) { (m.geometry as THREE.BufferGeometry).dispose(); (m.material as THREE.Material).dispose(); } });
   }
@@ -203,7 +203,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
   /* ---------- Light for solid things ---------- */
   scene.add(new THREE.HemisphereLight(0xcfe9dd, 0x030806, 0.35));
   const keyLight = new THREE.DirectionalLight(0xf2fff8, 0.4); keyLight.position.set(-18, 30, 22); scene.add(keyLight);
-  const shopLight = new THREE.PointLight(0xffc98a, 60, 26, 1.1); shopLight.position.set(9.2, 6.5, -8.6); walk.add(shopLight);
+  const shopLight = new THREE.PointLight(0xd9ff9a, 60, 26, 1.1); shopLight.position.set(9.2, 6.5, -8.6); walk.add(shopLight);
 
   /* ---------- The shop: a small lit room in a dark street ---------- */
   const tint = (g: THREE.BufferGeometry, hex: string) => {
@@ -250,7 +250,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
   {
     const g = stall(true);
     hero.add(new THREE.Mesh(g, glassy), new THREE.Mesh(lampGeo, lampMat), new THREE.LineSegments(keep(new THREE.EdgesGeometry(g, 30)), edgeMat));
-    const t = keep(tex(1400, 260, (x) => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(255,206,140,.55)'; x.shadowBlur = 20; x.fillStyle = '#f0dcb8'; fit(x, o.text.shop, 150, 1240, 600); x.fillText(o.text.shop, 700, 140);  }));
+    const t = keep(tex(1400, 260, (x) => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(201,255,74,.5)'; x.shadowBlur = 20; x.fillStyle = '#eaffcf'; fit(x, o.text.shop, 150, 1240, 600); x.fillText(o.text.shop, 700, 140);  }));
     const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(6.9, 1.28)), keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }))); sign.position.set(0, 6.28, 2.42); sign.renderOrder = 4; hero.add(sign);
   }
   hero.position.set(10.5, 2.3, -12); hero.rotation.y = -0.62; hero.scale.setScalar(1.12); walk.add(hero);
@@ -378,7 +378,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
   /* ---------- The passport gate: a QR that opens ---------- */
   const gate = new THREE.Group(), gy = bridgeY(GATE_DAY) + 7.2;
   gate.position.set(0, gy, -GATE_DAY * DAY); walk.add(gate);
-  const ring1 = new THREE.Mesh(keep(new THREE.TorusGeometry(10, 0.11, 14, 200)), keep(new THREE.MeshStandardMaterial({ color: '#ffe7b6', metalness: 1, roughness: 0.18, emissive: '#ffcf7a', emissiveIntensity: 0.28, envMapIntensity: 2 })));
+  const ring1 = new THREE.Mesh(keep(new THREE.TorusGeometry(10, 0.11, 14, 200)), keep(new THREE.MeshStandardMaterial({ color: '#e9ffc2', metalness: 1, roughness: 0.18, emissive: '#b9f04a', emissiveIntensity: 0.28, envMapIntensity: 2 })));
   const ring2 = new THREE.Mesh(keep(new THREE.TorusGeometry(11.2, 0.025, 8, 200)), hoopMat);
   gate.add(ring1, ring2);
   const ticks = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.05, 0.7, 0.05)), hoopMat, 120);
