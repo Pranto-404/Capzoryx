@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from api.app import app_sessions, mcp_read, quality, security
+from api.app import app_sessions, lender_access, mcp_read, quality, read_cache, security
 from api.app.notifications import sms_inbox, telegram
 from api.app import payroll
 from api.app import business
@@ -67,6 +67,8 @@ async def lifespan(app: FastAPI):
         accounts.schema(db)
         app_sessions.schema(db)
         mcp_read.schema(db)
+        lender_access.schema(db)
+        read_cache.schema(db)
         telegram.schema(db)
         sms_inbox.schema(db)
         payroll.schema(db)
@@ -123,6 +125,7 @@ app.include_router(inputs.router)
 app.include_router(corrections.router)
 app.include_router(financing.router)
 app.include_router(mcp_read.router)
+app.include_router(lender_access.router)
 app.include_router(profile.router)
 app.include_router(workspaces.router)
 app.include_router(fx.router)

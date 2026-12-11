@@ -3,7 +3,7 @@
 import {useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {Icon} from './Icon';
 import {Logo} from './Logo';
-import {t,T,useI18n} from './i18n';
+import {LANGUAGES,t,T,useI18n} from './i18n';
 import {useDataSaver} from './dataSaver';
 import {RESERVE,START_CASH,dayDate,flatLoan,planA,project,realistic} from './world/journeyData';
 import type {World} from './world/world';
@@ -14,6 +14,7 @@ const rescued=project(planA);
 const breach=values.findIndex(v=>v<RESERVE);
 const low=Math.min(...values),lowDay=values.indexOf(low),back=values.findIndex((v,i)=>i>breach&&v>=RESERVE);
 const LOAN=flatLoan(200000,9,12);
+const saved=Math.min(...rescued),savedDays=rescued.filter(v=>v<RESERVE).length;
 
 const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}};
 function canRun3D(saveData:boolean){
@@ -31,6 +32,29 @@ function Chapter({id,side='left',children}:{id?:string;side?:'left'|'right'|'cen
 function Scene({id,side='left',children,end}:{id:string;side?:'left'|'right'|'centre'|'wide';children:ReactNode;end?:ReactNode}){
   return <section id={id} className={`chap scene scene-${side}${end?' scene-end':''}`}><div className="scene-in rv">{children}</div>{end}</section>;
 }
+
+/** A small glass card of figures that sits under a chapter's words, so every stop of the story says something exact. */
+function Fact({rows,note}:{rows:[ReactNode,ReactNode,('bad'|'good')?][];note?:ReactNode}){
+  return <div className="glass fact">{rows.map(([k,v,tone],i)=><p key={i}><span>{k}</span><b className={tone??''}>{v}</b></p>)}{note&&<small>{note}</small>}</div>;
+}
+
+const WHO=[T('Grocers'),T('Tea stalls'),T('Tailors'),T('Garment suppliers'),T('Repair shops'),T('Pharmacies'),T('Online sellers'),T('Wholesalers')];
+const FEATURES:{icon:string;title:string;text:string}[]=[
+  {icon:'camera',title:T('Photo to record'),text:T('Snap a bill or receipt and we read the supplier, date, amount and due date for you.')},
+  {icon:'pen',title:T('Just say it'),text:T('Type what you paid or received, like a message, and it becomes a record.')},
+  {icon:'Invoices',title:T('Bills and due dates'),text:T('Every unpaid bill in one list, so nothing is paid late or twice.')},
+  {icon:'Approvals',title:T('Safe payments'),text:T('Review the supplier and amount. Workspaces with an approver require a separate approval.')},
+  {icon:'Financing',title:T('Compare loan offers'),text:T('Find the true yearly cost and the offer your cash flow can carry.')},
+  {icon:'Audit',title:T('Reports and history'),text:T('Download a PDF report and see a clear, tamper-evident history.')},
+];
+const FAQ:{q:string;a:string}[]=[
+  {q:T('Is it free?'),a:T('Yes. You can create a workspace and use every feature at no cost.')},
+  {q:T('Does it move my money?'),a:T('No. It records and plans. Approving a payment writes it in your books; no bank transfer is made.')},
+  {q:T('Who can see my records?'),a:T('Only you and people you invite. You choose who can add records, approve payments or view the books.')},
+  {q:T('What does a lender see?'),a:T('Only what you share: monthly totals, five plain checks and a screening band. Never your customers, suppliers or single entries. You can stop it at any time.')},
+  {q:T('Which currencies are supported?'),a:T('Over 150 currencies, with live exchange rates for converted values.')},
+  {q:T('What if I forget my password?'),a:T('Ask for a code by email, or use the recovery key you saved when you signed up.')},
+];
 
 /* ---------- Scene 9: a phone you can try without signing up ---------- */
 const DEMOS=[
@@ -80,7 +104,8 @@ function Inside(){
     <div className="ins-l"><h2>{t('Nothing to read up on. Just try it.')}</h2>
       <div className="ins-list" role="tablist" aria-label={t('What it can do')}>{DEMOS.map(x=><button type="button" key={x.id} role="tab" id={`dt-${x.id}`} aria-controls="dm-panel" aria-selected={d===x.id} onClick={()=>setD(x.id)}><b>{t(x.title)}</b><span><small>{t(x.sub)}</small></span></button>)}</div></div>
     <div className="phone" role="tabpanel" id="dm-panel" aria-labelledby={`dt-${d}`}><div className="phone-face"><span className="phone-cam" aria-hidden="true"/><Ui key={d}/></div></div>
-  </div></Scene>;
+  </div>
+  <ul className="feats" aria-label={t('Everything your business money needs, in one place')}>{FEATURES.map(f=><li key={f.title}><Icon name={f.icon}/><b>{t(f.title)}</b><span>{t(f.text)}</span></li>)}</ul></Scene>;
 }
 
 /* ---------- Scene 10: the loan sum, done in front of you ---------- */
@@ -216,11 +241,14 @@ export default function Journey({onStart}:{onStart:()=>void}){
         <Chapter id="how">
           <h2>{t('You speak. The road gets built.')}</h2>
           <p>{t('Every sale, bill and bKash SMS becomes a piece of the road ahead. The higher the road, the more cash you have.')}</p>
+          <Fact rows={[[t('Sale · from a bKash SMS'),'+'+taka(12000,code),'good'],[t('Shop rent · said out loud'),taka(-5000,code)],
+            [t('Material bill · from a photo'),taka(-420000,code)],[t('Cash today'),taka(START_CASH,code)]]} note={t('Three ways in. You check each one before it is saved.')}/>
         </Chapter>
 
         <Chapter side="right">
           <h2 className="bad">{t('On {date}, the road drops.',{date:when(6,code)})}</h2>
           <p>{t('A {bill} material bill lands before the customers pay. Most shops find out that morning. Rahim knows today.',{bill:taka(420000,code)})}</p>
+          <Fact rows={[[t('Safe limit he set'),taka(RESERVE,code)],[t('First day below it'),when(breach,code),'bad'],[t('Lowest point, if he does nothing'),taka(low,code),'bad']]}/>
         </Chapter>
 
         <Chapter>
@@ -231,26 +259,33 @@ export default function Journey({onStart}:{onStart:()=>void}){
             <li><Icon name="Financing"/> {t('Borrow the cheapest fair loan')}</li>
           </ol>
           <p>{t('Each step needs his yes, and his approver’s. Capzoryx never moves money by itself.')}</p>
+          <Fact rows={[[t('Lowest point with the plan'),taka(saved,code),'good'],[t('Days below the safe limit'),num(savedDays,code),savedDays?'bad':'good']]}/>
         </Chapter>
 
         <Chapter id="fair">
           <h2>{t('“{flat}% flat” is really {real}%.',{flat:num(9,code),real:num(LOAN.yearly,code,1)})}</h2>
           <p>{t('You repay every month, but pay interest on the full amount all year. Capzoryx turns the sign around before you sign.')}</p>
+          <Fact rows={[[t('Loan'),taka(200000,code)],[t('Monthly payment'),taka(LOAN.pay,code)],[t('Interest over 12 months'),taka(LOAN.interest,code)],[t('True yearly cost'),`${num(LOAN.yearly,code,1)}%`,'bad']]}/>
         </Chapter>
 
         <Chapter side="right">
           <h2>{t('Your own records open the gate.')}</h2>
-          <p>{t('No salary slips, no bank history? Your daily records become a signed cash-flow passport that a bank or NGO can check with a QR code.')}</p>
+          <p>{t('No salary slips, no bank history? With your yes, a bank or SME foundation gets a read-only credit view of your records. They see totals and checks, never your customers. You stop it any time.')}</p>
+          <Fact rows={[[t('Screening band'),'B · 4/5','good'],[t('Receipts steady month to month'),'✓','good'],[t('More in than out, on average'),'✓','good'],[t('Shortfall in the next 30 days'),t('Planned for')],[t('Shared for'),t('{n} days',{n:num(30,code)})]]}
+            note={t('Lenders connect through MCP or a plain API. A signed passport with a QR code works too.')}/>
         </Chapter>
 
         <Chapter side="centre">
           <h2>{t('{date}. Still open, still standing.',{date:when(25,code)})}</h2>
           <p>{t('The export order pays. Rahim crossed the gap because he saw it coming.')}</p>
+          <Fact rows={[[t('Cash on {date}',{date:when(29,code)}),taka(rescued[rescued.length-1],code),'good'],[t('Lowest point'),taka(saved,code)]]}/>
         </Chapter>
 
         <Scene id="country" side="left">
           <h2>{t('Made for the shops that keep the lights on.')}</h2>
           <p>{t('Grocers, tea stalls, tailors, garment suppliers, repair shops. Most keep their books on paper and in their heads. See next month early, and many loans never need to happen.')}</p>
+          <ul className="chips">{WHO.map(w=><li key={w}>{t(w)}</li>)}</ul>
+          <p className="langs"><Icon name="globe"/> {t('Bangla, Banglish and English, and {n} languages in all.',{n:num(LANGUAGES.length,code)})}</p>
         </Scene>
 
         <Scene id="month" side="right">
@@ -267,16 +302,19 @@ export default function Journey({onStart}:{onStart:()=>void}){
         <LoanTruth/>
         <Behind/>
 
-        <Scene id="promise" side="right">
+        <Scene id="promise" side="wide">
+          <div className="two"><div>
           <h2>{t('Your money. Your decision.')}</h2>
           <ul className="promise">
             <li><Icon name="check"/><span><b>{t('It never moves money.')}</b> {t('Marking a bill as paid only writes it down. You pay the way you already do.')}</span></li>
             <li><Icon name="Approvals"/><span><b>{t('A second person approves.')}</b> {t('Add an approver and every payment waits for their yes.')}</span></li>
-            <li><Icon name="globe"/><span><b>{t('Private by default.')}</b> {t('No bank connection. A lender sees only the passport you choose to share.')}</span></li>
-          </ul>
+            <li><Icon name="globe"/><span><b>{t('Private by default.')}</b> {t('No bank connection. A lender sees only what you choose to share, and only until you stop it.')}</span></li>
+            <li><Icon name="Audit"/><span><b>{t('Nothing is quietly changed.')}</b> {t('Every change is chained to the one before, so a lender can trust the history.')}</span></li>
+          </ul></div>
+          <div className="faq-j"><h2>{t('Good to know')}</h2>{FAQ.map(x=><details key={x.q}><summary>{t(x.q)}</summary><p>{t(x.a)}</p></details>)}</div></div>
         </Scene>
 
-        <Scene id="start" side="centre" end={<footer className="end-foot"><span><Logo size={22}/> Capzoryx Copilot</span><span>{t('Sample business · fictional figures')}</span></footer>}>
+        <Scene id="start" side="centre" end={<footer className="end-foot"><span><Logo size={22}/> Capzoryx Copilot</span><span>{t('Sample business · fictional figures')}</span><span><a href="/demo">{t('Sample demo')}</a> · <a href="/.well-known/capzoryx-passport-key.json">{t('Passport key')}</a></span></footer>}>
           <h2>{t('Rahim saw it coming.')} <span>{t('Now it’s your turn.')}</span></h2>
           <p>{t('Start with the cash you have today. Capzoryx draws the road to tomorrow.')}</p>
           <div className="lt-cta"><button type="button" className="btn primary" onClick={onStart}>{t('Start free')} <Icon name="arrow"/></button><a className="btn ghost" href="/demo">{t('Open the sample demo')}</a></div>

@@ -5,3 +5,31 @@ In Settings, a workspace owner can create a read-only token. The token is shown 
 For Streamable HTTP, use the endpoint displayed in Settings with an `Authorization: Bearer <token>` header. The server provides `cash_balance`, `cash_forecast` and `open_supplier_bills`. Each amount uses the currency’s integer minor units. Source references and supplier text carry an explicit untrusted-data marker.
 
 For an MCP client supporting stdio, launch `python scripts/mcp_stdio.py` from the repository checkout with the pinned API dependencies installed. Set `CAPZORYX_MCP_URL` to the displayed endpoint and `CAPZORYX_MCP_TOKEN` through the client’s environment or secret store. The bridge uses HTTPS for remote endpoints.
+
+## Lender access (banks and SME foundations)
+
+An owner can also share a credit screening view with a lender. In Settings → Connections → **Share with a lender**, the owner types the lender's name, picks what it may see and sets how long access lasts (1 to 90 days). The lender gets a `czl_` key. It is shown once and stored only as a SHA-256 hash. The owner can see when the lender last looked and can stop access at any time. Removing or demoting the owner, the owner leaving, or clearing the workspace ends every grant that owner made.
+
+A lender key works in two places and nowhere else in the API:
+
+- `POST /api/mcp` (Streamable HTTP, `Authorization: Bearer czl_…`). `tools/list` shows only the views the owner shared.
+- `GET /api/lender/v1/profile` (same header), for loan systems that do not speak MCP. It returns every shared view in one JSON object.
+
+| Tool / key | What it contains |
+| --- | --- |
+| `credit_profile` | Averages over the full months on record, five checks with the rule behind each, a screening band, a 30-day forecast and a suggested instalment ceiling |
+| `monthly_cash_flow` | Money in and out for up to 12 months. A month with 1 or 2 entries shows no amounts, so single transactions cannot be read from it |
+| `obligations` | Totals of open and overdue supplier bills, plus receivables the owner has entered, labelled unverified |
+| `verification` | Whether the audit chain verified, an approximate record count and how fresh the records are |
+
+**Bands:** A means all five checks pass, B four, C two or three, D one or none. N means there are fewer than three full months of records, and no instalment ceiling is given. The five checks are:
+
+1. Receipts vary by no more than 35% from month to month.
+2. The average month brings in more than it spends.
+3. At most one full month spent more than it took in. Months with no entries count as empty months.
+4. The 30-day forecast stays above the owner's cash reserve. This forecast uses only recorded cash and bills. Money customers owe is the owner's own claim, so it is left out.
+5. Overdue supplier bills come to less than 10% of an average month's spending.
+
+The view never contains counterparty names, bill numbers, notes or single transactions. It is a screening aid, not a credit score or a lending decision. Check it against bank statements before lending.
+
+**Load on the database:** answers come from `read_cache`. The figures are stored with the data version they came from: the dataset checksum, the newest audit hash, the postings count, the reserve and the Dhaka date. When none of these has changed, a call needs four single-row lookups plus a check of the audit events since the last signed checkpoint. It does not rebuild the books. A full verified rebuild still runs at least every 15 minutes. Each lender key is limited to 60 calls a minute.

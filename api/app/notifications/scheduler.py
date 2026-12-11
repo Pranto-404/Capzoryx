@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta
 import os
 
+from api.app import read_cache
 from api.app import security as sec
 from api.app.contracts import ScenarioRequest
 from api.app.feature_flags import workspace_status
@@ -35,7 +36,7 @@ def run_workspace(db, business, at):
         return
     now = datetime.fromtimestamp(at, BD)
     today = now.date()
-    ds = sec.runtime_dataset(db, business)
+    ds = read_cache.dataset(db, business)
     email_alerts.queue(db,business,ds,at)
     for bill in ds.invoices:
         if bill.status == 'open' and (bill.due_on-today).days in (0, 1, 3, 7):

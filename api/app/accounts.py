@@ -361,6 +361,8 @@ def join(body:AcceptRequest,request:Request,response:Response,actor=Depends(prin
         if past:
             # Someone the owner removed (or who left) and who was invited again: switch their old seat back on with the new role.
             user=past[0]
+            from api.app.lender_access import revoke_user
+            revoke_user(db,user)  # access from the old seat never comes back with the new one
             db.execute('UPDATE security_users SET active=1,role=? WHERE user_id=?',(sec.stored_role(invitation[1]),user))
         else:
             user='user-'+uuid.uuid4().hex

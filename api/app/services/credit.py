@@ -1,0 +1,116 @@
+"""Credit screening view for lenders, built only from the owner's verified records.
+
+Everything here is an aggregate. No counterparty names, bill numbers, notes or single transactions leave this
+module, so a lender sees how the business is doing without seeing who it trades with.
+"""
+from collections import defaultdict
+from datetime import date, timedelta
+from statistics import mean, pstdev
+
+MONTHS = 12
+HISTORY_NEEDED = 3            # months of records before a band is given
+STEADY_RECEIPTS_CV = 0.35     # month-to-month variation in receipts we still call steady
+OVERDUE_SHARE = 0.10          # overdue bills as a share of an average month's spending
+INSTALMENT_SHARE = 0.40       # share of the average monthly surplus we suggest as a safe instalment
+NOTICE = ('Screening aid built from the owner\'s own records in Capzoryx. It is not a credit score, a credit '
+          'bureau report or a lending decision. Check it against bank statements before you lend.')
+
+
+def _month(d: date) -> str:
+    return f'{d.year:04d}-{d.month:02d}'
+
+
+def monthly_cash_flow(ds) -> list[dict]:
+    """Cleared money in and out per calendar month, oldest first, for up to the last 12 months."""
+    start = max(ds.opening_on, date(ds.as_of.year - 1, ds.as_of.month, 1) + timedelta(days=31))
+    start = date(start.year, start.month, 1)
+    totals = defaultdict(lambda: [0, 0, 0])
+    for e in ds.events:
+        if e.status != 'cleared' or not start <= e.effective_on <= ds.as_of:
+            continue
+        row = totals[_month(e.effective_on)]
+        row[0 if e.direction == 'inflow' else 1] += e.amount_minor
+        row[2] += 1
+    months, cursor = [], start
+    while cursor <= ds.as_of and len(months) < MONTHS:
+        key = _month(cursor)
+        receipts, expenses, count = totals[key]
+        months.append(dict(month=key, receipts_minor=receipts, expenses_minor=expenses,
+                           net_minor=receipts - expenses, record_count=count,
+                           partial=key == _month(ds.as_of) or (key == _month(ds.opening_on) and ds.opening_on.day > 1)))
+        cursor = date(cursor.year + (cursor.month == 12), cursor.month % 12 + 1, 1)
+    return months
+
+
+def masked(months: list[dict], fewest: int = 3) -> list[dict]:
+    """Hide a month's amounts when so few entries made it that a lender could read single transactions from it."""
+    return [m if m['record_count'] == 0 or m['record_count'] >= fewest else
+            dict(m, receipts_minor=None, expenses_minor=None, net_minor=None, record_count=None,
+                 hidden=f'Fewer than {fewest} entries this month') for m in months]
+
+
+def obligations(ds, receipts) -> dict:
+    """Open supplier bills and money still to come in, as totals only."""
+    open_bills = [i for i in ds.invoices if i.status == 'open']
+    overdue = [i for i in open_bills if i.due_on < ds.as_of]
+    soon = [i for i in open_bills if ds.as_of <= i.due_on <= ds.as_of + timedelta(days=30)]
+    incoming = [r for r in receipts if ds.as_of <= r.due_on <= ds.as_of + timedelta(days=30)]
+    return dict(open_bills_count=len(open_bills), open_bills_minor=sum(i.amount_minor for i in open_bills),
+                overdue_bills_count=len(overdue), overdue_bills_minor=sum(i.amount_minor for i in overdue),
+                oldest_overdue_days=max(((ds.as_of - i.due_on).days for i in overdue), default=0),
+                bills_due_30d_minor=sum(i.amount_minor for i in soon),
+                owner_claimed_receipts_30d_minor=sum(r.amount_minor for r in incoming),
+                owner_claimed_receipts_note='Money customers owe, as entered by the owner. Not verified and not used '
+                                            'in the screening checks.')
+
+
+def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> dict:
+    """One page a loan officer can read: the figures, a screening band and the reason for each check."""
+    months = monthly_cash_flow(ds)
+    # A quiet month counts as a month with nothing in it, so patchy books cannot hide their dry spells.
+    first = next((i for i, m in enumerate(months) if m['record_count']), len(months))
+    full = [m for m in months[first:] if not m['partial']]
+    owed = obligations(ds, receipts)
+    avg_in = round(mean(m['receipts_minor'] for m in full)) if full else 0
+    avg_out = round(mean(m['expenses_minor'] for m in full)) if full else 0
+    avg_net = avg_in - avg_out
+    variation = (pstdev(m['receipts_minor'] for m in full) / avg_in) if len(full) >= 2 and avg_in else None
+    negative = sum(1 for m in full if m['net_minor'] < 0)
+    checks = [
+        dict(check='steady_receipts', passed=variation is not None and variation <= STEADY_RECEIPTS_CV,
+             figure=None if variation is None else round(variation, 2),
+             rule=f'Receipts vary by no more than {int(STEADY_RECEIPTS_CV * 100)}% month to month'),
+        dict(check='positive_surplus', passed=avg_net > 0, figure=avg_net,
+             rule='Average month brings in more than it spends'),
+        dict(check='few_loss_months', passed=bool(full) and negative <= 1, figure=negative,
+             rule='At most one full month spent more than it took in'),
+        dict(check='no_shortfall_30d', passed=forecast['first_shortfall_on'] is None,
+             figure=forecast['first_shortfall_on'],
+             rule='Forecast stays above the owner\'s cash reserve for the next 30 days'),
+        dict(check='bills_paid_on_time', passed=owed['overdue_bills_minor'] <= OVERDUE_SHARE * max(avg_out, 1),
+             figure=owed['overdue_bills_minor'],
+             rule=f'Overdue supplier bills are under {int(OVERDUE_SHARE * 100)}% of an average month\'s spending'),
+    ]
+    passed = sum(c['passed'] for c in checks)
+    if len(full) < HISTORY_NEEDED:
+        band, meaning = 'N', f'Fewer than {HISTORY_NEEDED} full months of records, so no band yet'
+    else:
+        band, meaning = {5: ('A', 'Passes every check'), 4: ('B', 'Passes four of five checks'),
+                         3: ('C', 'Passes three of five checks'), 2: ('C', 'Passes two of five checks')}.get(
+            passed, ('D', 'Passes one check or none'))
+    last = max((e.effective_on for e in ds.events if e.status == 'cleared'), default=None)
+    return dict(
+        currency=ds.currency, as_of=ds.as_of.isoformat(), band=band, band_meaning=meaning,
+        checks_passed=passed, checks=checks, full_months=len(full),
+        average_monthly_receipts_minor=avg_in, average_monthly_expenses_minor=avg_out,
+        average_monthly_surplus_minor=avg_net,
+        suggested_max_instalment_minor=None if band == 'N' else max(0, int(avg_net * INSTALMENT_SHARE)),
+        instalment_rule=f'{int(INSTALMENT_SHARE * 100)}% of the average monthly surplus over the full months shown',
+        balance_minor=balance_minor, reserve_minor=reserve_minor,
+        forecast_30d=dict(minimum_balance_minor=forecast['minimum_balance_minor'],
+                          closing_balance_minor=forecast['closing_balance_minor'],
+                          first_shortfall_on=forecast['first_shortfall_on']),
+        obligations=owed,
+        freshness=dict(last_record_on=last.isoformat() if last else None,
+                       days_since_last_record=(ds.as_of - last).days if last else None),
+        notice=NOTICE)

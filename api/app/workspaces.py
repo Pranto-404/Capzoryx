@@ -143,6 +143,8 @@ def remove_member(body: MemberId, actor=Depends(principal), db=Depends(db_connec
         if sec.recheck(db, actor).role != 'owner':sec.fail(403, 'WORKSPACE_OWNER_REQUIRED')
         _member(db, actor, body.member_id)
         db.execute('UPDATE security_users SET active=0 WHERE user_id=?', (body.member_id,))
+        from api.app.lender_access import revoke_user
+        revoke_user(db, body.member_id)
         app_sessions.revoke_member(db,body.member_id)
         db.execute('DELETE FROM security_sessions WHERE user_id=?', (body.member_id,))
         sec.audit(db, actor, 'member-' + uuid.uuid4().hex, 'MEMBER_REMOVED', {'removed_user': body.member_id})
@@ -161,6 +163,8 @@ def change_role(body: MemberRole, actor=Depends(principal), db=Depends(db_connec
         if sec.recheck(db, actor).role != 'owner':sec.fail(403, 'WORKSPACE_OWNER_REQUIRED')
         _member(db, actor, body.member_id)
         db.execute('UPDATE security_users SET role=? WHERE user_id=?', (sec.stored_role(body.role), body.member_id))
+        from api.app.lender_access import revoke_user
+        revoke_user(db, body.member_id)
         sec.grant_bookkeeper(db, body.member_id, body.role)
         app_sessions.revoke_member(db,body.member_id)
         db.execute('DELETE FROM security_sessions WHERE user_id=?', (body.member_id,))
@@ -177,6 +181,8 @@ def leave(request: Request, response: Response, actor=Depends(principal), db=Dep
     with sec.transaction(db):
         sec.audit(db, actor, 'member-' + uuid.uuid4().hex, 'MEMBER_LEFT', {'user': actor.user_id})
         db.execute('UPDATE security_users SET active=0 WHERE user_id=?', (actor.user_id,))
+        from api.app.lender_access import revoke_user
+        revoke_user(db, actor.user_id)
         app_sessions.revoke_account(db,account)
         db.execute('DELETE FROM security_sessions WHERE user_id=?', (actor.user_id,))
         token = app_sessions.issue_client(db,request,response,personal_member(db,account),ttl)
@@ -210,6 +216,9 @@ def clear(body: ClearRequest, request: Request, response: Response, actor=Depend
                 from api.app.business import erase
                 erase(db, business)  # sealed with the key just deleted, so it could never be read again anyway
             db.execute('UPDATE api_tokens SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL',(sec.now(),business))
+            from api.app import lender_access, read_cache
+            lender_access.revoke_all(db,business)
+            read_cache.forget(db,business)
             db.execute('DELETE FROM telegram_links WHERE business_id=?',(business,))
             db.execute('UPDATE passports SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL', (sec.now(), business))
             db.execute("UPDATE push_subscriptions SET revoked_at=?,subscription_json='' WHERE business_id=? AND revoked_at IS NULL",(sec.now(),business))
