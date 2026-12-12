@@ -170,6 +170,6 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
       <button className="secondary small" type="button" disabled={busy||task.trim().length<3||task.trim().length>400} aria-describedby="assistant-hisab-privacy" onClick={()=>void ask(task,'hisab')}>{t('Use Hisab-LM')}</button>
       <p id="assistant-hisab-privacy" className="small muted">{task.trim().length>400?t('Use 400 characters or fewer with Hisab-LM.'):hisabPrivacyNote(allowHisabBackup)}</p>
     </div>}
-    <p className="chat-footnote">{smart?t('Smart assist is on · simple questions are answered on your device'):t('Answers on your device · turn on smart assist in Settings for more')}</p>
+    <p className="chat-footnote">{smart?t('Smart assist is on · simple questions are answered on your device'):t('Figures come from your own records · turn on smart assist in Settings for more')}</p>
   </section>;
 }

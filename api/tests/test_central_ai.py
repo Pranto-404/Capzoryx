@@ -41,7 +41,7 @@ def test_open_questions_reach_the_model_with_the_whole_business(world, monkeypat
     monkeypatch.setattr('api.app.market.try_fetch', lambda *a: 'offline in tests')
     monkeypatch.setattr(brain, 'llm_available', lambda db, business: True)
 
-    def fake_reply(question, history=(), facts='', share_facts=False):
+    def fake_reply(question, history=(), facts='', share_facts=False, **_):
         seen['facts'] = facts
         return 'One line.\n- First point\n- Second point\nNext step: do it.', 'hisab'
     monkeypatch.setattr(llm, 'reply', fake_reply)

@@ -1,0 +1,50 @@
+{"id": "t01", "language": "en", "question": "They quoted me a flat interest. Is the real yearly cost higher?", "articles": ["loan-cost"]}
+{"id": "t02", "language": "bl", "question": "flat rate e 12 masher loan nile ashole koto % pore", "articles": ["loan-cost"]}
+{"id": "t03", "language": "bn", "question": "দুইটা ঋণের প্রস্তাব কীভাবে তুলনা করব?", "articles": ["loan-cost"]}
+{"id": "t04", "language": "en", "question": "My accountant says I earned money, but my wallet says otherwise", "articles": ["cash-and-profit"]}
+{"id": "t05", "language": "bn", "question": "বাকিতে বিক্রি করলে নগদ টাকা কমে কেন?", "articles": ["cash-and-profit", "collections"]}
+{"id": "t06", "language": "en", "question": "What is the minimum balance I should never go under?", "articles": ["reserve"]}
+{"id": "t07", "language": "bl", "question": "reserve ta kothay set korbo", "articles": ["reserve"]}
+{"id": "t08", "language": "en", "question": "How are the next 30 days calculated?", "articles": ["forecast"]}
+{"id": "t09", "language": "bn", "question": "পূর্বাভাসে নতুন বিক্রি ধরা হয় না কেন?", "articles": ["forecast"]}
+{"id": "t10", "language": "en", "question": "What counts as doubtful money?", "articles": ["cash-radar"]}
+{"id": "t11", "language": "bl", "question": "radar e watch mane ki", "articles": ["cash-radar"]}
+{"id": "t12", "language": "en", "question": "Which customers should I chase first?", "articles": ["collections"]}
+{"id": "t13", "language": "bl", "question": "purono baki na dile notun baki dibo?", "articles": ["collections"]}
+{"id": "t14", "language": "bn", "question": "বাকি টাকা চাইতে কীভাবে মেসেজ লিখব?", "articles": ["collections"]}
+{"id": "t15", "language": "en", "question": "Is it smart to pay a vendor early?", "articles": ["supplier-credit"]}
+{"id": "t16", "language": "bn", "question": "মহাজনকে আগে টাকা দিলে কি ছাড় পাওয়া যায়?", "articles": ["supplier-credit"]}
+{"id": "t17", "language": "en", "question": "What is the gap between markup and margin?", "articles": ["pricing"]}
+{"id": "t18", "language": "bl", "question": "10% discount dile lav koto kombe", "articles": ["pricing"]}
+{"id": "t19", "language": "bn", "question": "সবচেয়ে কম কত দামে বেচলে লোকসান হবে না?", "articles": ["pricing"]}
+{"id": "t20", "language": "en", "question": "Leftover festival stock is sitting in my store room", "articles": ["season-stock"]}
+{"id": "t21", "language": "bl", "question": "eid er jonno stock koy dhape kinbo", "articles": ["season-stock"]}
+{"id": "t22", "language": "en", "question": "Explain murabaha in simple words", "articles": ["murabaha"]}
+{"id": "t23", "language": "bn", "question": "মুরাবাহা আর সাধারণ ঋণের পার্থক্য কী?", "articles": ["murabaha"]}
+{"id": "t24", "language": "en", "question": "How long does the passport stay valid and can I cancel it?", "articles": ["passport"]}
+{"id": "t25", "language": "bn", "question": "পাসপোর্টের কিউআর কোড দিয়ে কী যাচাই হয়?", "articles": ["passport"]}
+{"id": "t26", "language": "en", "question": "Why did my business get band N?", "articles": ["lender-access"]}
+{"id": "t27", "language": "en", "question": "How can I get a better credit band?", "articles": ["lender-access"]}
+{"id": "t28", "language": "bl", "question": "SME foundation ke amar hisab dekhate chai", "articles": ["lender-access"]}
+{"id": "t29", "language": "en", "question": "Who is allowed to approve bills?", "articles": ["approvals"]}
+{"id": "t30", "language": "bl", "question": "same bill duibar dhukle ki hobe", "articles": ["approvals"]}
+{"id": "t31", "language": "en", "question": "Will anyone outside see my customer list?", "articles": ["ai-and-privacy", "lender-access"]}
+{"id": "t32", "language": "bn", "question": "এআই কি আমার হয়ে টাকা পাঠাতে পারে?", "articles": ["ai-and-privacy"]}
+{"id": "t33", "language": "en", "question": "I got a text saying money arrived. Can I hand over the goods?", "articles": ["scams"]}
+{"id": "t34", "language": "bl", "question": "otp dile ki shomossha", "articles": ["scams"]}
+{"id": "t35", "language": "bn", "question": "কেউ ফোন করে পিন চাইছে", "articles": ["scams"]}
+{"id": "t36", "language": "en", "question": "How long list of receipts do I need for tax time?", "articles": ["records-and-tax"]}
+{"id": "t37", "language": "bl", "question": "vat koto dite hobe app ta bolbe?", "articles": ["records-and-tax"]}
+{"id": "t38", "language": "en", "question": "Rent is due and I am going to be short. What are my options?", "articles": ["closing-a-gap"]}
+{"id": "t39", "language": "bl", "question": "ghatti hole age loan nibo naki paona tulbo", "articles": ["closing-a-gap"]}
+{"id": "t40", "language": "bn", "question": "ঘাটতির প্ল্যান কী করে?", "articles": ["closing-a-gap"]}
+{"id": "t41", "language": "en", "question": "Recommend a good movie for tonight", "articles": []}
+{"id": "t42", "language": "en", "question": "How tall is Mount Everest?", "articles": []}
+{"id": "t43", "language": "en", "question": "Translate good morning into French", "articles": []}
+{"id": "t44", "language": "en", "question": "Which team will win the world cup?", "articles": []}
+{"id": "t45", "language": "bl", "question": "matha betha hole ki oshudh khabo", "articles": []}
+{"id": "t46", "language": "bl", "question": "Dhaka theke Sylhet bus koyta", "articles": []}
+{"id": "t47", "language": "bn", "question": "আজ নামাজের সময় কখন?", "articles": []}
+{"id": "t48", "language": "bn", "question": "আমার ফোন চার্জ হচ্ছে না", "articles": []}
+{"id": "t49", "language": "en", "question": "How do I grow tomatoes?", "articles": []}
+{"id": "t50", "language": "bn", "question": "প্রধানমন্ত্রীর নাম কী?", "articles": []}

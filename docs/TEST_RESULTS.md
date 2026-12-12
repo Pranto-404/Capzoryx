@@ -1,5 +1,18 @@
 # Test results
 
+## 13 December 2026: guide search, model comparison and reply checks
+
+The numbers for the current version are on the [documentation page](https://capzoryx.vercel.app/docs#testing), which is
+built from the committed reports in [`evals/results/`](../evals/results/).
+
+- **Guide search:** the right article is in the top three for 92.5% of 40 test questions in production, and all 10
+  off-topic questions are refused. Equal-size chunks with BM25 alone reach 55%.
+- **Models:** five open models on the same 60 cases, with every reply published in `evals/results/models.json`.
+- **Faults found and fixed:** forecast questions such as "when will my cash run out?" were answered with today's balance,
+  "approve this bill" could reach a model, and some replies came back in the wrong language.
+
+The rest of this page is the full audit of 24 November 2026.
+
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same
 checks on every pull request (`.github/workflows/ci.yml`); the latest `main` run passed.
 

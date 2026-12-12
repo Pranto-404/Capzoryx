@@ -5,7 +5,7 @@ and voice notes, forecasts cash gaps and proposes rescue plans.
 
 **Direction.** Multi-entry voice capture and batch drafting.
 
-Open the [live judge demo](https://capzoryx-competition.onrender.com/demo) or use **Try the sample demo** from the live workspace homepage. The fictional walkthrough
+Open the [live judge demo](https://capzoryx.vercel.app/demo) or use **Try the sample demo** from the live workspace homepage. The fictional walkthrough
 needs no account, microphone or AI provider. It runs the real rule-based splitter and cash radar with fixed inputs.
 
 ## Challenge 1: a whole week of spending in one voice note, every entry a separate draft
@@ -70,7 +70,7 @@ Tests: `api/tests/test_radar.py`. They cover:
 
 ## Demo script (3 minutes)
 
-1. Open the [live judge demo](https://capzoryx-competition.onrender.com/demo). Choose **Seven-day spending sample** and **Make drafts**.
+1. Open the [live judge demo](https://capzoryx.vercel.app/demo). Choose **Seven-day spending sample** and **Make drafts**.
 2. Show the seven dated expenses totaling **Tk 21,950**. Edit one draft or untick one, then confirm the sample.
    The **Short sample** also demonstrates a bill, an incoming payment and a deliberately skipped payment.
 3. Switch the two Cash Radar cases. The eight-day late payment leads to a **Tk 20,000 shortfall below the safety

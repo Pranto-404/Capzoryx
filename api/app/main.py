@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
-from api.app import app_sessions, lender_access, mcp_read, quality, read_cache, security
+from api.app import app_sessions, lender_access, mcp_read, public_status, quality, read_cache, security
 from api.app.notifications import sms_inbox, telegram
 from api.app import payroll
 from api.app import business
@@ -126,6 +126,7 @@ app.include_router(corrections.router)
 app.include_router(financing.router)
 app.include_router(mcp_read.router)
 app.include_router(lender_access.router)
+app.include_router(public_status.router)
 app.include_router(profile.router)
 app.include_router(workspaces.router)
 app.include_router(fx.router)

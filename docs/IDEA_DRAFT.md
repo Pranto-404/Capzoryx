@@ -2,7 +2,7 @@
 
 Team Capzoryx · draft for our mentor meeting · December 2026
 
-[Live app](https://capzoryx.vercel.app) · [Demo, no sign-up](https://capzoryx-competition.onrender.com/demo) · [Source code](https://github.com/Pranto-404/Capzoryx) · [Telegram bot](https://t.me/CapzoryxBot) · [System design](SYSTEM_DESIGN.md)
+[Live app](https://capzoryx.vercel.app) · [Demo, no sign-up](https://capzoryx.vercel.app/demo) · [Source code](https://github.com/Pranto-404/Capzoryx) · [Telegram bot](https://t.me/CapzoryxBot) · [System design](SYSTEM_DESIGN.md)
 
 ## 1. The idea on one page
 
@@ -54,7 +54,7 @@ and [bdnews24](https://bdnews24.com/business/htbuhps4ue).
 | Capture | One voice note becomes several dated drafts. Bill photos are read on the phone. Payment SMS become drafts. | `api/app/voice_batch.py`, `web/src/billPhoto.ts`, `api/app/notifications/sms_inbox.py` |
 | Checks | Nothing is saved until the owner confirms. Each draft amount must be one the owner said. | `api/app/assist.py`, `api/app/inputs.py` |
 | Cash radar | A 30-day outlook that uses each customer's usual delay in paying. | `api/app/services/radar.py` |
-| Rescue plan | An agent with typed, read-only tools. It has no tool that can pay. | `api/app/copilot/gapfix.py`, `api/app/agents/` |
+| Rescue plan | A search in code for up to three early collections, checked by the forecast. Nothing in it can pay. | `api/app/copilot/gapfix.py` |
 | Fair loans | Each offer turned into its true yearly cost and tested against the shop's cash. | `api/app/services/financing.py` |
 | Passport | A summary signed with Ed25519 that a lender checks by QR code. It expires, and the owner can withdraw it. | `api/app/passport.py` |
 | Market research | Cited market prices and competitor research, with ways to act on each finding. | `api/app/advisor.py`, `api/app/market.py` |

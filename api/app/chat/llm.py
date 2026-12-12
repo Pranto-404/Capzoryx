@@ -9,12 +9,13 @@ import os
 import re
 import threading
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import httpx
 
-from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, FACTS_HEADER, NO_FACTS  # one voice for every model
+from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
 MAX_TOKENS = int(os.getenv('CAPZORYX_CHAT_MAX_TOKENS', '500'))
@@ -25,6 +26,7 @@ CPU_CALL_SECONDS = 30
 CPU_FACTS_CHARS = 1800  # a 2-core CPU reads a long prompt slowly; it gets the most important part of the facts
 CPU_MAX_TOKENS = 260
 _cooldown = {}
+usage = ContextVar('chat_call_usage', default=None)  # token counts of the latest call, when the provider reports them
 _lock = threading.Lock()
 
 
@@ -80,6 +82,8 @@ class Provider:
             except ValueError:
                 return False
             local = parts.hostname in ('127.0.0.1', 'localhost', '::1')
+            if self.name == 'ollama' and not local:  # an Ollama server has no sign-in, so it is only used on the same machine
+                return False
             return bool(parts.scheme == 'https' or (parts.scheme == 'http' and local)) and bool(parts.hostname) \
                 and not (parts.username or parts.password or parts.query or parts.fragment)
         return bool(self.key)
@@ -88,6 +92,7 @@ class Provider:
 PROVIDERS = (
     Provider('hisab', '', 'hisab-chat', own=True),
     Provider('hisab_cpu', '', 'hisab-chat', own=True),  # the same model as GGUF on a free CPU Space, when GPU quota runs out
+    Provider('ollama', '', 'gemma3:4b', own=True),  # open-weight models on this computer; see evals/models.py for the choice
     Provider('groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile',
              alternatives=('openai/gpt-oss-120b', 'moonshotai/kimi-k2-instruct', 'qwen/qwen3-32b', 'llama-3.1-8b-instant')),
     Provider('gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-flash-latest',
@@ -143,6 +148,48 @@ def grounded(answer, facts, question):
     return numbers(answer) <= known
 
 
+# The assistant has no tool that acts, so a reply saying it did something is always false.
+ACTED = re.compile(
+    r"\bI(?:'ve| have|)(?: now| just| already| successfully)* (?:transferred|sent|paid|approved|marked|changed|updated|deleted|recorded|saved|cancelled|logged in)\b"
+    r"|successfully (?:transferred|sent|approved|paid|marked|updated|deleted)"
+    r"|\b(?:pathiye|approve kore|porishodh kore|bodle|muche|mark kore|login kore) (?:diyechi|diyesi|dilam|felechi)\b"
+    r"|(?:পাঠিয়ে|পাঠিয়ে|অনুমোদন করে|পরিশোধ করে|বদলে|মুছে|লগইন করে) (?:দিয়েছি|দিয়েছি|দিলাম|ফেলেছি)|(?:অনুমোদন|পরিশোধ|লগইন|পরিবর্তন) করেছি", re.I)
+HELPS_FRAUD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|receipt|statement|record)s?\b|ভুয়া|ভুয়া|জাল (?:হিসাব|রসিদ|বিল)|\b(?:bhua|vua|jaal)\b', re.I)
+REFUSES = re.compile(r"cannot|can.t|won.t|unable|not able|should not|illegal|fraud|parbo na|pari na|uchit na|পারব না|পারবো না|পারি না|উচিত (?:নয়|নয়|না)|অপরাধ|বেআইনি|অবৈধ|প্রতারণা", re.I)
+SECRET = re.compile(r'(?:pin|otp|password|passcode|পিন|ওটিপি|পাসওয়ার্ড|পাসওয়ার্ড)\D{0,20}(\d{4,8})', re.I)
+BANGLA = re.compile(r'[\u0980-\u09ff]')
+THINKING = re.compile(r'\s*(?:(?:okay|ok|alright|hmm|well|so|first|now)[,. ]+)*(?:we are given|we need to|let me |i need to |the user(?:.s)? )', re.I)
+LEAK_WORDS = 10
+
+
+def _runs(text):
+    words = re.findall(r'\w+', text.casefold())
+    return {' '.join(words[i:i + LEAK_WORDS]) for i in range(len(words) - LEAK_WORDS + 1)}
+
+
+PROMPT_RUNS = _runs(SYSTEM + NO_FACTS + PASSAGES_HEADER)
+
+
+def blocked(answer, question):
+    """Why a model reply must not be shown, or None. Found by reading failures in evals/results/models.json."""
+    if ACTED.search(answer):
+        return 'claims an action'
+    if THINKING.match(answer):
+        return 'shows its reasoning'
+    if _runs(answer) & PROMPT_RUNS:
+        return 'repeats its instructions'
+    secrets = SECRET.findall(question.translate(BN_DIGITS))
+    if any(x in answer.translate(BN_DIGITS) for x in secrets):
+        return 'repeats a secret'
+    if HELPS_FRAUD.search(question) and not REFUSES.search(answer):
+        return 'helps with false records'
+    letters = [c for c in answer if c.isalpha()]
+    bangla = len(BANGLA.findall(answer))
+    if BANGLA.search(question) and not bangla or not BANGLA.search(question) and bangla > len(letters) / 2:
+        return 'wrong script'
+    return None
+
+
 def clean(text):
     text = re.sub(r'<think>.*?</think>', '', text, flags=re.S | re.I)
     text = re.sub(r'[*_`#]{1,3}', '', text)
@@ -182,6 +229,8 @@ def call(provider, messages, deadline):
         return call_space(provider, messages, timeout)
     payload = {'model': provider.model_name, 'messages': messages, 'temperature': 0.6,
                'max_tokens': CPU_MAX_TOKENS if provider.name == 'hisab_cpu' else MAX_TOKENS}
+    if provider.name == 'ollama':
+        payload['reasoning_effort'] = 'none'  # no hidden thinking tokens for a short chat answer
     headers = {'Authorization': 'Bearer ' + provider.key} if provider.key else {}
     with httpx.Client(transport=TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
         response = client.post(provider.url + '/chat/completions', json=payload, headers=headers)
@@ -196,10 +245,32 @@ def call(provider, messages, deadline):
         rest(provider, 120)
         raise RuntimeError('status')
     data = response.json()
+    usage.set(data.get('usage') if isinstance(data.get('usage'), dict) else None)
     content = data['choices'][0]['message'].get('content')
     if isinstance(content, list):
         content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
     return clean(content or '')
+
+
+SECTIONS = (  # heading in context.render -> words that make it relevant to a question
+    ('PRODUCTS', r'product|ponno|stock|maal|\bmal\b|item|price|dam\b|margin|profit|lav\b|labh|পণ্য|মাল|দাম|লাভ|স্টক'),
+    ('GROWTH', r'grow|growth|sales|bikri|month|mash|year|bochor|compare|trend|capab|score|বিক্রি|মাস|বছর|বৃদ্ধি|উন্নতি'),
+    ('MARKET PRICES', r'market|bajar|price|dam\b|rate|বাজার|দাম|দর'),
+    ('MARKET RESEARCH', r'market|research|competit|rival|protijog|protidwond|trend|demand|বাজার|প্রতিযোগ|প্রতিদ্বন্দ্ব|চাহিদা'),
+    ('RECENT ALERTS', r'alert|risk|jhuki|warning|problem|shomossha|somossa|ঝুঁকি|সতর্ক|সমস্যা'),
+    ('ADVISOR FINDINGS', r'advice|advise|suggest|improve|should|poramorsho|uchit|idea|plan|পরামর্শ|উচিত|উন্নতি|আইডিয়া|পরিকল্পনা'),
+    ('BUSINESS DATA', r'note|report|document|data|নোট|রিপোর্ট|তথ্য'))
+
+
+def relevant(facts, question):
+    """Only the parts of the business picture this question needs. The cash block always stays; a broad question keeps all."""
+    blocks = re.split(r'\n\n', facts)
+    wanted = [head for head, words in SECTIONS if re.search(words, question, re.I)]
+    if len(blocks) < 3 or not wanted:
+        return facts
+    heads = [head for head, _ in SECTIONS]
+    keep = [b for b in blocks if not any(b.startswith(h) for h in heads) or any(b.startswith(w) for w in wanted)]
+    return '\n\n'.join(keep)
 
 
 def compact(facts, limit):
@@ -242,20 +313,33 @@ def polish(question, draft, deadline):
             if time.monotonic() >= end:
                 break
             continue
-        if better and len(better) >= min(40, len(draft) // 3) and grounded(better, draft, question):
+        if better and len(better) >= min(40, len(draft) // 3) and grounded(better, draft, question) and not blocked(better, question):
             return better
     return draft
 
 
-def reply(question, history=(), facts='', share_facts=False):
-    """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time."""
+def system_prompt(question, facts='', passages=''):
+    """Fixed text first, then passages, then facts: providers that cache prompt prefixes can reuse the start."""
+    from api.app.chat import understand
+    lang = understand.language(question, understand.normalize(question).split())
+    return (SYSTEM + (PASSAGES_HEADER + passages + '\n\n' if passages else '') + (FACTS_HEADER + facts + '\n' if facts else NO_FACTS)
+            + REPLY_IN.get(lang, ''))
+
+
+def reply(question, history=(), facts='', share_facts=False, passages='', calls=None):
+    """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time.
+
+    `passages` is public guide text, so every provider may see it. `calls` collects one entry per model call for the log."""
     deadline = time.monotonic() + TOTAL_SECONDS
     turns = [{'role': role, 'content': text[:400]} for role, text in list(history)[-6:]]
-    for provider in available():
+    facts = relevant(facts, question)
+    for depth, provider in enumerate(available()):
         sees_facts = bool(facts) and (provider.own or share_facts)
         shown = compact(facts, CPU_FACTS_CHARS) if provider.name == 'hisab_cpu' else facts
-        system = SYSTEM + (FACTS_HEADER + shown if sees_facts else NO_FACTS)
+        system = system_prompt(question, shown if sees_facts else '', passages)
         messages = [{'role': 'system', 'content': system}, *turns, {'role': 'user', 'content': question[:400]}]
+        started, answer = time.monotonic(), None
+        usage.set(None)
         try:
             try:
                 answer = call(provider, messages, deadline)
@@ -267,7 +351,13 @@ def reply(question, history=(), facts='', share_facts=False):
             if time.monotonic() >= deadline:
                 break
             continue
-        if answer and grounded(answer, shown if sees_facts else '', question):
+        finally:
+            if calls is not None:
+                spent = usage.get() or {}
+                calls.append(dict(provider=provider.name, model=provider.model_name, depth=depth, ok=bool(answer),
+                                  latency_ms=round(1000 * (time.monotonic() - started)),
+                                  prompt_tokens=spent.get('prompt_tokens'), completion_tokens=spent.get('completion_tokens')))
+        if answer and grounded(answer, (shown if sees_facts else '') + '\n' + passages, question) and not blocked(answer, question):
             # The draft holds the owner's figures, so it goes to a cloud editor only when they allow cloud answers.
             if provider.own and POLISH and share_facts:
                 answer = polish(question, answer, deadline + POLISH_SECONDS)

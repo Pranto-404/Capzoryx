@@ -11,6 +11,11 @@ BANGLA_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
 BENGALI = re.compile(r'[ঀ-৿]')
 
 # Words that mark romanised Bangla. A message with two or more of these is answered in Banglish.
+def supplier_name(vendor):
+    """padma-fabrics -> Padma Fabrics, as the app shows it."""
+    return re.sub(r'\b\w', lambda m: m[0].upper(), ' '.join(re.sub(r'[-_.:]+', ' ', vendor).split()))
+
+
 BANGLISH = {
     'ami', 'amar', 'amake', 'apni', 'apnar', 'tumi', 'tomar', 'koto', 'kto', 'ache', 'ase', 'achhe', 'nai', 'nei', 'ki',
     'kemon', 'acho', 'achen', 'taka', 'tk', 'dilam', 'dilm', 'diyechi', 'pelam', 'pailam', 'peyechi', 'niyechi', 'theke',
@@ -21,7 +26,7 @@ BANGLISH = {
     'samne', 'thakbe', 'hate', 'dao', 'den', 'diben', 'paben', 'lagbe', 'holo', 'korlam', 'korsi', 'cholbe', 'koi',
     'kothay', 'ekhon', 'mot', 'dekhi', 'bolo', 'janao', 'jante', 'chai', 'amr', 'apnr', 'kno', 'keno',
     'kot', 'kotto', 'ace', 'asay', 'aso', 'kmn', 'hoilo', 'hoise', 'mase', 'vai', 'samner', 'soptahe', 'dibo', 'kase',
-    'manush', 'sondha', 'mile', 'hbe', 'tka',
+    'manush', 'sondha', 'mile', 'hbe', 'tka', 'tarikhe', 'niche', 'nambe', 'shesh', 'jodi', 'deri', 'kobe', 'din', 'por',
 }
 PHRASE_BOOST = (
     ('how is my business', 'summary', 2), ('how s business', 'summary', 2), ('how is business', 'summary', 2),
@@ -88,6 +93,13 @@ WINDOWS = (
 )
 HORIZON_30 = re.compile(r'\b(?:30|thirty|month|months|mash|mashe|tirish)\b|৩০|ত্রিশ|মাস', re.I)
 
+# "When do I run out?" and "lowest in the next 30 days" are about the coming days, even when "cash" or "balance" is the main word.
+LOW_POINT = re.compile(r"\b(?:lowest|minimum)\b.{0,30}\b(?:cash|balance|money)\b|\b(?:cash|balance|money)\b.{0,40}\b(?:lowest|below|under|run(?:s|ning)? (?:out|short|low)|finish)\b"
+                       r"|\b(?:run|running|fall|go|drop)\b.{0,20}\b(?:out of (?:cash|money)|short of (?:cash|money)|below)\b"
+                       r"|\b(?:cash|taka|reserve|balance)\b.{0,30}\b(?:niche nam\w*|shesh ho\w*|sesh ho\w*|furiye\w*|kom porbe)\b|\bsobche\w* kom\b.{0,30}\b(?:cash|taka|thakbe)\b"
+                       r"|(?:নগদ|টাকা|ক্যাশ|ব্যালেন্স|ব্যালান্স).{0,40}(?:নিচে নাম|শেষ হ|ফুরি|কম পড়বে|কম পড়বে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)", re.I)
+LATER = re.compile(r'\b(?:in|after|next) (?:the next )?\d{1,2} (?:days?|weeks?)\b|\b\d{1,2} din (?:por|pore|e)\b|[\d০-৯]{1,2} দিন (?:পর|পরে)\b|আগামী [\d০-৯]{1,2} দিন', re.I)
+
 SMALL_TALK = (
     ('greet', ('hi', 'hello', 'hey', 'hlw', 'helo', 'hii', 'yo', 'salam', 'slm', 'assalamualaikum', 'assalamu alaikum',
                'asalamualaikum', 'salamualaikum', 'as salamu alaikum', 'good morning', 'good evening', 'good afternoon',
@@ -131,6 +143,11 @@ CLARIFY_ONLY = {'koto', 'kto', 'kot', 'kotto', 'how', 'much', 'taka', 'tk', 'ক
 # Tax and VAT are advice questions, not ledger look-ups ("VAT koto dite hoy" is not about supplier bills).
 TAX = re.compile(r'\b(?:vat|tax|taxes|nbr|tin|ait)\b|ভ্যাট|আয়কর|আয়কর|কর কত', re.I)
 FIGURE_QUESTION = re.compile(r'\b(?:koto|kto|kot|kotto|how much|how many)\b|কত', re.I)
+MINE = re.compile(r'\b(?:my|our|amar|amr|amader)\b|আমার|আমাদের', re.I)
+WHY = re.compile(r'\b(?:why|explain|difference|keno|parthokko|should)\b|কেন|পার্থক্য', re.I)
+PROFIT = re.compile(r'\b(?:profit|profits|lav|labh|laabh|munafa)\b(?! (?:per|margin))|লাভ|মুনাফা', re.I)
+# "What is my income?" asks for the figure, so these words do not make it a how-to question.
+ASKING = re.compile(r"\bwhat(?: is| are|'s)\b|\bki\W*$|কী\W*$|কি\W*$", re.I)
 QUESTION = re.compile(r'[?？]|\b(?:koto|kto|kot|kotto|how much|how many|what|when|which|who|kobe|ki|kindly|please)\b'
                       r'|কত|কী|কি|কবে|কখন|জানতে চাই|জানাবেন', re.I)
 
@@ -152,6 +169,7 @@ class Parsed:
     no: bool = False
     record_like: bool = False
     question: bool = False
+    low_point: bool = False
     scores: dict = field(default_factory=dict)
 
 
@@ -246,16 +264,24 @@ def parse(text):
         topic, score = max(scores.items(), key=lambda item: (item[1], item[0] == 'summary'))
         if score >= 2.5 or (len(tokens) <= 2 and score >= 2):  # a bare "cash" or "balance" is still a question
             parsed.topic, parsed.score = topic, score
+    if not parsed.record_like and parsed.topic in (None, 'balance', 'forecast'):
+        if LOW_POINT.search(text):
+            parsed.topic, parsed.low_point = 'forecast', True
+        elif parsed.topic == 'balance' and LATER.search(text):
+            parsed.topic = 'forecast'
     if not FIGURE_QUESTION.search(text) and not parsed.record_like:  # "how much…" is always about the books
         from api.app.chat.guide import HOW_WORDS, match
         guide = match(normalized, tokens, text)
         # A how-to word wins over a books topic ("bill kivabe add korbo"); otherwise the books answer first.
-        if guide and (HOW_WORDS.search(text) or not parsed.topic):
+        how = ASKING.sub('', text) if parsed.topic not in (None, 'summary') and MINE.search(text) else text
+        if guide and (HOW_WORDS.search(how) or not parsed.topic):
             parsed.guide, parsed.topic = guide, None
             return parsed
     if parsed.topic is None and not parsed.record_like:
         short = len(tokens) <= 6
         for intent, phrases in SMALL_TALK:
+            if intent == 'ack' and parsed.question:  # "what is a good reserve?"
+                continue
             if any(has_phrase(normalized, p) for p in phrases) and (short or intent in ('who', 'help', 'how_are_you')):
                 parsed.small_talk = intent
                 break

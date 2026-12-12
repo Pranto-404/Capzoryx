@@ -2,6 +2,7 @@
 
 | Guide | What it covers |
 | --- | --- |
+| [Live documentation](https://capzoryx.vercel.app/docs) | Pitch, features, architecture, AI layer, evaluations and changelog on one page. Source: [site/index.md](site/index.md) |
 | [IDEA_DRAFT.md](IDEA_DRAFT.md) | Our idea, process diagrams, what we build next, tools and the plan |
 | [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) | How the system is put together, data, AI and the planned parts |
 | [BUILD.md](BUILD.md) | Building and deploying the website, API and Android app |
@@ -18,4 +19,7 @@
 | [UX_AUDIT.md](UX_AUDIT.md) | Interface audit findings, fixes and review results |
 | [INCIDENT.md](INCIDENT.md) | Incident runbook: read-only mode, rollback, key handling |
 | [RESOURCES.md](RESOURCES.md) | Free services and their limits |
+| [../evals/README.md](../evals/README.md) | How each evaluation is run and what it can and cannot show |
+| [../AGENTS.md](../AGENTS.md) | Rules and map for AI coding agents and new contributors |
+| [../skills/capzoryx-lender-review/SKILL.md](../skills/capzoryx-lender-review/SKILL.md) | Agent skill for a lender reading a shared credit view |
 | [../SECURITY.md](../SECURITY.md) | Data handling and reporting a security problem |

@@ -41,3 +41,15 @@ python -m evals.voice.run /path/to/independent-clips --training-manifest /path/t
 ```
 
 The output contains the corpus checksum, field accuracies, model, speech service and p95 latency. Set `SAFELEDGER_ASR_EVAL_JSON` to this measured report once the independent gate passes. The production API checks the same model and host, at least 90% amount and kind accuracy, 80% counterparty accuracy, and p95 below six seconds. Owners then enable Smart assist and explicitly send each reviewed clip. Audio stays in request memory. The transcript opens as editable text before record confirmation.
+
+## Guide search
+
+`python -m evals.knowledge --set test` scores each retrieval step against the one before it. `--dense` adds question vectors from a local Ollama with `bge-m3`. The development set (60 questions, 12 off topic) was used for tuning. The test set (40 questions, 10 off topic) was written before it was first scored. After that, two rules changed using the development set only (Bangla word endings, and a match on a word that names one article), and the test set was scored again. The same author wrote the articles and the questions, so real owners will score lower.
+
+## Models
+
+`python -m evals.models --models gemma3:4b llama3.2` compares open models running in a local Ollama: reading entries, the owner's figures, guide answers and safety. Rules score the replies. The report in `results/models.json` keeps every reply and verdict. `held_back` says whether the production checks would have dropped that reply.
+
+Reasoning models get 2,500 extra tokens to think and the sampling their makers recommend. JSON mode is off for them, because it made them write blanks until the limit.
+
+After changing a report, run `python scripts/build_docs.py`.

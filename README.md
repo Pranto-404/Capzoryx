@@ -9,8 +9,9 @@ A free AI finance copilot for small shops in Bangladesh. It tells an owner wheth
 next bill is due, answers in Bangla, Banglish or English like a person would, and never moves money.</p>
 
 <p align="center">
-  <a href="https://capzoryx-competition.onrender.com/demo"><b>Live judge demo</b></a> &nbsp;·&nbsp;
-  <a href="https://capzoryx-competition.onrender.com/"><b>Open the workspace</b></a> &nbsp;·&nbsp;
+  <a href="https://capzoryx.vercel.app/demo"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="https://capzoryx.vercel.app"><b>Open the app</b></a> &nbsp;·&nbsp;
+  <a href="https://capzoryx.vercel.app/docs"><b>Pitch and documentation</b></a> &nbsp;·&nbsp;
   <a href="https://t.me/CapzoryxBot"><b>Chat on Telegram</b></a> &nbsp;·&nbsp;
   <a href="docs/DEMO.md">Demo walkthrough</a> &nbsp;·&nbsp;
   <a href="docs/IDEA_DRAFT.md">Idea and plan</a> &nbsp;·&nbsp;
@@ -33,7 +34,7 @@ Built by **Team Capzoryx** · project start **21 November 2026**.
 
 | Task | Try it live | What to verify |
 | --- | --- | --- |
-| **One week of spending from one voice note** | On the [judge demo](https://capzoryx-competition.onrender.com/demo), choose **Seven-day spending sample**, then **Make drafts**. | Seven dated drafts with **Tk 21,950** in spending. Edit an amount or exclude a draft before confirming the preview. |
+| **One week of spending from one voice note** | On the [demo page](https://capzoryx.vercel.app/demo), choose **Seven-day spending sample**, then **Make drafts**. | Seven dated drafts with **Tk 21,950** in spending. Edit an amount or exclude a draft before confirming the preview. |
 | **Cash Radar for late customer payments** | On the same page, switch between **Customer usually pays late** and **Overdue payment may still arrive**. | The first case is an **Alert** for **Tk 20,000 below reserve**. The second is a **Watch**. Compare recorded cash, the expected collection forecast and the stress case. |
 
 The public demo uses fictional records. To record your own voice note, open a workspace, enable **Settings → Smart assist** and choose **Add records → Voice note**. You can replay the recording, request a second transcription, edit the text, review each draft and save the selected records together. [Competition brief and verification](docs/COMPETITION.md)
@@ -89,7 +90,7 @@ Each promise in the submitted idea document, and where it is implemented.
 |---|---|
 | Capture by photo, text or voice, in the owner's language; nothing is saved until the owner confirms | Photo: on-device reading in `web/src/billPhoto.ts` (`readPhotoText`, `draftFromBill`), then the two-pass server reader `api/app/assist.py` (`scan`, `_read_photo`, `_scan_issues`). Text: `web/src/recordParser.ts`, `api/app/assist.py` (`normalize_draft`). Voice: `api/app/voice_batch.py` (`transcribe`, `split_note`, `checked_drafts`), `web/src/VoiceNote.tsx`. Saving: `api/app/inputs.py` (`add_record`, `add_records`, atomic and idempotent) |
 | Cash radar: a 30-day outlook naming the day cash falls below the reserve | `api/app/services/finance.py` (`project_cashflow`), `api/app/services/radar.py` (`expectations`, `outlook`), `web/src/CashRadar.tsx`, alerts in `api/app/notifications/scheduler.py` |
-| Gap-fixer agent with typed tools that proposes and never pays | `api/app/agents/runner.py` (`run_task`, `parse_calls`), `api/app/agents/schema.py`, `api/app/copilot/gapfix.py` (`best_plan`), `api/app/copilot/plans.py` |
+| Gap plan found by code, and an invoice agent with typed tools that proposes and never pays | `api/app/agents/runner.py` (`run_task`, `parse_calls`), `api/app/agents/schema.py`, `api/app/copilot/gapfix.py` (`best_plan`), `api/app/copilot/plans.py` |
 | True loan cost: a "9% flat" offer is about 17.7% a year | `api/app/services/financing.py` (`repayment_schedule`, `effective_annual_rate_bps`); checked by `api/tests/test_idea_claims.py` |
 | Cash-flow passport with a signed hash chain that a lender can verify | `api/app/passport.py`, `api/app/security.py` (audit chain, `signed`, `valid_signature`), `web/src/Passport.tsx` |
 | 37 languages, right-to-left for Arabic and Urdu, Bangla reviewed by a person | `web/src/i18n.tsx` (`LANGUAGES`), `api/app/i18n.py`, `web/public/locales/bn.json` |
@@ -116,15 +117,31 @@ Each promise in the submitted idea document, and where it is implemented.
 ```mermaid
 flowchart LR
     M[Owner's message<br/>Bangla · Banglish · English] --> U[Understanding<br/>typos, slang, formal]
-    U -->|figures, greetings,<br/>entries| E[Finance engine<br/>exact numbers]
-    U -->|open question| H[Hisab-Chat<br/>our own model]
+    U -->|figures, what-if,<br/>greetings, entries| E[Finance engine<br/>exact numbers]
+    U -->|open question| K[Guide search<br/>17 articles, cited]
+    K --> H[Hisab-Chat<br/>our own model]
     H -.->|asleep or busy| F[Free API models<br/>Groq · Gemini · OpenRouter …]
     E --> R[Reply in the owner's language]
     H --> V{Number check}
     F --> V
-    V -->|every amount is in the books| R
+    V -->|every amount is in the books or the guide| R
     V -->|invented amount| X[Dropped]
 ```
+
+**Guide search (RAG), `api/app/knowledge/`.** Topic-based chunks with a context note each, ranked by words, spelling, a
+concept graph and optional local vectors, then fused. If nothing matches well enough it returns nothing. On 40 test
+questions the right article is in the top three 92.5% of the time, against 55% for equal-size chunks with BM25 alone.
+`python -m evals.knowledge`
+
+**Questions across records, `api/app/chat/links.py`.** "What if Karim pays 10 days late?" follows customer → invoice →
+cash day → supplier bills with the same forecast code as the Cash flow page. No model is involved.
+
+**Model comparison, `evals/models.py`.** Five open models run locally through Ollama on 60 cases with the production
+prompts and checks. Results, limits and every reply: [documentation](https://capzoryx.vercel.app/docs#evaluation-across-models).
+
+**Reply checks, `api/app/chat/llm.py`.** A reply is dropped if it invents an amount, claims it paid or changed something,
+repeats a PIN or its own instructions, or is in the wrong script. Orders such as "approve this bill" are answered by code
+and never reach a model.
 
 Training Hisab-Chat (`ml/hisab_chat/`):
 
@@ -190,6 +207,7 @@ Set these on the backend (Render). `.env.example` lists every option.
 | `SAFELEDGER_PUBLIC_URL`, `SAFELEDGER_CORS_ORIGINS` | Public site address and allowed origins. |
 | `SAFELEDGER_TELEGRAM_ENABLED`, `_BOT_TOKEN`, `_BOT_USERNAME`, `_WEBHOOK_SECRET`, `_WEBHOOK_URL` | Telegram bot ([guide](docs/TELEGRAM.md)). |
 | `CAPZORYX_CHAT_HISAB_URL`, `CAPZORYX_CHAT_HISAB_KEY` | Hisab-Chat on its Hugging Face Space. |
+| `CAPZORYX_CHAT_OLLAMA_URL`, `CAPZORYX_KNOWLEDGE_OLLAMA_URL` | Optional local models through Ollama, loopback only: chat answers, and question vectors for guide search. |
 | `CAPZORYX_CHAT_GROQ_KEY`, `_GEMINI_KEY`, `_CEREBRAS_KEY`, `_OPENROUTER_KEY`, `_MISTRAL_KEY`, `_GITHUB_KEY`, `_SAMBANOVA_KEY` | Optional free AI fallbacks for open conversation, tried in this order after the own model. The first one that answers also rewrites the own model's replies into one voice (`CAPZORYX_CHAT_POLISH=0` turns that off). See docs/AI_KEYS.md. |
 | `SAFELEDGER_MAIL_RELAY_URL`, `SAFELEDGER_MAIL_RELAY_SECRET`, `SAFELEDGER_MAIL_FROM` | Email codes and bill reminders ([guide](docs/EMAIL-REMINDERS.md)). |
 | `SAFELEDGER_VAPID_*`, `SAFELEDGER_FCM_SERVICE_ACCOUNT_JSON` | Web and Android push ([guide](docs/PUSH.md)). |
@@ -201,6 +219,9 @@ Set these on the backend (Render). `.env.example` lists every option.
 ```text
 api/app/            FastAPI service: accounts, ledger, forecasts, receivables, passport
 api/app/chat/       conversation brain, free-first model chain, in-app chat
+api/app/knowledge/  guide articles, their search index and the builder
+evals/              retrieval, model and extraction evaluations with committed results
+skills/             an agent skill for lenders using the MCP server
 api/app/notifications/  Telegram bot, payment SMS inbox, email, push, scheduler
 api/tests/          Backend unit and integration tests
 web/src/            React app (website, installable PWA and Android share one codebase)
@@ -220,6 +241,7 @@ Latest results, what each test covers, and the bugs the last audit found: [docs/
 - `node scripts/check_rahim_browser.cjs`: a real browser signs up, records cash, plans a collection, issues and
   revokes a passport, and saves only after confirmation.
 - `node scripts/check_voice_batch_browser.cjs`: one voice note becomes several drafts that are edited and saved together.
+- `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and five open models on the same cases.
 - `python -m evals.run --suite smoke`: extraction accuracy and the on-device assistant's held-out scores.
 - CI runs all of these on every pull request, plus dependency audits and a secret scan.
 
@@ -230,7 +252,7 @@ OTPs into the app or the bot; Capzoryx never asks for them.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Documentation lives in [docs/INDEX.md](docs/INDEX.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents start with [AGENTS.md](AGENTS.md). Documentation lives in [docs/INDEX.md](docs/INDEX.md).
 
 ## License
 
