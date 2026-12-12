@@ -162,6 +162,7 @@ class Index:
         for a in articles().values():
             for t in tokens(' '.join((a.title, a.ask, *a.concepts))):
                 self.owners[t].add(a.slug)
+        self.phrases = {(frozenset(tokens(p)), a.slug) for a in articles().values() for p in a.ask.split(',')}  # questions written with the article
         self.grams = [trigrams(t) for t in self.texts]
         self.seen = Counter(t for doc in self.terms for t in doc)
         self.average = sum(sum(d.values()) for d in self.terms) / len(chunks)
@@ -238,9 +239,12 @@ class Index:
 
     def sure(self, text, passages):
         """True when words and spelling both rank the same article first. Only then is a passage shown without a model."""
-        words, spelled = self.by_words(tokens(text)), self.by_trigrams(text)
-        if not passages or not words or not spelled:
-            return False
+        asked = tokens(text)
+        words, spelled = self.by_words(asked), self.by_trigrams(text)
+        if not passages or not words or not spelled or len(asked) == 2 and not all(self.seen[t] for t in asked):
+            return False  # "the capital of Peru" shares one word with working capital and nothing else
+        if (frozenset(asked), passages[0].chunk.article) in self.phrases:
+            return True
         tops = {self.chunks[max(s, key=lambda i: (s[i], -i))].article for s in (words, spelled)}
         return tops == {passages[0].chunk.article}
 

@@ -201,7 +201,7 @@ def test_public_status_has_totals_only(world):
     signup(c, 'private_name_owner')
     ask(c, 'cash koto?')
     body = c.get('/api/public/status').json()
-    assert body['answers_by_route'] == {'books': None} and body['guide_articles'] == 17  # under 5 is hidden
+    assert body['answers_by_route'] == {'books': None} and body['guide_articles'] == 18  # under 5 is hidden
     assert 'private_name' not in json.dumps(body)
     public_status._saved.clear()
 
@@ -226,3 +226,18 @@ def test_late_customer_answer_names_the_bill_at_risk(world):
                 due_on=str(today + timedelta(days=5)), expected_revision=revision).status_code == 201
     text = ask(c, 'what if Meghna pays 10 days late?')['text']
     assert 'Padma Fabrics: ৳3,000' in text and '3,000 short' in text and 'call Meghna Stores' in text
+
+
+def test_a_general_question_sends_no_books_and_is_asked_once(world, providers, monkeypatch):
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'g')
+    monkeypatch.setattr(llm, 'SAVED', {})
+    c, _ = world
+    signup(c, 'general_owner')
+    seen = route(monkeypatch, {'api.groq.com': (200, 'A guarantor promises to repay the loan if you cannot.')})
+    ask(c, 'cash koto?')
+    for _ in range(3):
+        assert 'guarantor' in ask(c, 'What is a guarantor?')['text']
+    assert len(seen) == 1 and len(seen[0][1]['messages']) == 2  # no earlier chat, no second call
+    assert 'Facts about the owner' not in seen[0][1]['messages'][0]['content']
+    ask(c, '500')
+    assert len(seen) == 1

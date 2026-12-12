@@ -115,6 +115,21 @@ def answer(db, business, role, question):
     return compute(db,business,kind,window,entity,ds)
 
 
+def window_days(window, opening):
+    """First and last day of a named window. "m11" is the latest November that has started."""
+    today=today_bd()
+    first=today.replace(day=1)
+    week=today-timedelta(days=(today.weekday()+2)%7)  # Bangladesh weeks start on Saturday.
+    last=first-timedelta(days=1)
+    if window and window[0]=='m' and window[1:].isdigit():
+        month=int(window[1:])
+        start=first.replace(month=month,year=first.year-(month>first.month))
+        return start,min(today,(start+timedelta(days=31)).replace(day=1)-timedelta(days=1))
+    return {'today':(today,today),'yesterday':(today-timedelta(days=1),)*2,'this_week':(week,today),
+            'last_week':(week-timedelta(days=7),week-timedelta(days=1)),'this_month':(first,today),
+            'last_month':(last.replace(day=1),last),'this_year':(today.replace(month=1,day=1),today)}.get(window,(opening,today))
+
+
 def compute(db, business, kind, window=None, entity=None, ds=None):
     """Figure for an already-understood question. Windows apply to income and expenses only."""
     ds=ds or sec.runtime_dataset(db,business)
@@ -124,19 +139,7 @@ def compute(db, business, kind, window=None, entity=None, ds=None):
         result=snapshot(ds)
         amount,sources=result['balance_minor'],result['source_ids']
     elif kind in ('income','expenses'):
-        start,end=ds.opening_on,today_bd()
-        first=end.replace(day=1)
-        if window=='today':
-            start=end
-        elif window=='yesterday':
-            start=end=end-timedelta(days=1)
-        elif window=='this_week':
-            start=end-timedelta(days=(end.weekday()+2)%7)  # Bangladesh weeks start on Saturday.
-        elif window=='this_month':
-            start=first
-        elif window=='last_month':
-            end=first-timedelta(days=1)
-            start=end.replace(day=1)
+        start,end=window_days(window,ds.opening_on)
         direction='inflow' if kind=='income' else 'outflow'
         rows=[e for e in ds.events if e.direction==direction and e.status=='cleared' and start<=e.effective_on<=end]
         amount=sum(e.amount_minor for e in rows)

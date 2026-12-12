@@ -144,6 +144,10 @@ def hook(token: str, payload: dict, request: Request, db=Depends(db_connection))
     if not 30 <= len(token) <= 64 or not token.replace('-', '').replace('_', '').isalnum():
         sec.fail(404, 'NOT_FOUND')
     digest = sec.signature('sms-feed', token)
+    # Only a real address may use the shared limit. Guessed addresses have their own, and never open a write transaction.
+    if not db.execute('SELECT 1 FROM sms_feeds WHERE token_hash=?', (digest,)).fetchone():
+        sec.budgets(db, [('sms-miss:' + sec.client_keys(request)[1], 30)])
+        sec.fail(404, 'NOT_FOUND')
     sec.budgets(db, [('sms-hook:' + digest[:16], 30), ('sms-hook-all', 300)])
     text = next((payload[k] for k in ('text', 'message', 'body', 'msg', 'content') if isinstance(payload.get(k), str)), '')
     sender = next((payload[k] for k in ('from', 'sender', 'address', 'number') if isinstance(payload.get(k), str)), '')

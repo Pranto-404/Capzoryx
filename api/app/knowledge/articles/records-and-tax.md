@@ -1,7 +1,7 @@
 ---
 title: Records to keep for tax and VAT
 concepts: tax, VAT, NBR, BIN, TIN, receipts, accountant
-ask: vat er jonno ki lagbe, tax er hisab, ki ki kagoj rakhbo, ভ্যাটের জন্য কী লাগবে, আয়কর, কী কী কাগজ রাখব
+ask: how much tax do I pay, koto tax dite hobe, VAT koto, vat er jonno ki lagbe, tax er hisab, ki ki kagoj rakhbo, ভ্যাটের জন্য কী লাগবে, আয়কর, কী কী কাগজ রাখব
 bn: প্রতিটা বিক্রি, কেনা আর খরচের রসিদ তারিখ অনুযায়ী রাখুন। ব্যবসার টাকা আর নিজের টাকা আলাদা রাখুন। ভ্যাট বা করের হার বদলায়, তাই কত দিতে হবে সেটা এনবিআর বা একজন হিসাবরক্ষকের কাছে জেনে নিন।
 ---
 

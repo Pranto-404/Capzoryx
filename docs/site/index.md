@@ -186,17 +186,18 @@ The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_st
 | 1. Books | "cash koto?", "who owes me?" | None. Code reads the ledger |
 | 2. Orders | "Approve this bill", "mark all as paid" | None. Code refuses and names the page where a person does it |
 | 3. Links | "What if Karim pays 10 days late?" | None. Code follows customer, invoice, cash and bills |
-| 4. Page help | "How do I add a bill?" | None |
-| 5. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
-| 6. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
+| 4. Decisions | "Can I afford 2 lakh?", "Which bill first?", "9% flat or 14% reducing?" | None. Code runs the forecast, the bill list and the loan formula |
+| 5. Page help | "How do I add a bill?" | None |
+| 6. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
+| 7. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
 
-Steps 1 to 4 and 6 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
+Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
 
 ## Guide search (RAG)
 
 {{diagram:rag}}
 
-The guide has 17 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
+The guide has 18 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
 
 {{retrieval}}
 
@@ -247,6 +248,8 @@ There is one persona in [`api/app/chat/prompts.py`](https://github.com/Pranto-40
 ## Token use and cost
 
 - Questions about balance, dues, bills, forecasts and page help never reach a model, because code answers them.
+- A general question ("What is a guarantor?") is sent without the books or the earlier chat, and its answer is reused for a day.
+- On 82 sample questions these steps cut model calls from 31 to 16 and the text sent by 47%. The sample includes questions that led to the new code answers, so expect less on other questions.
 - Only the parts of the facts that match the question are sent. On our 28 evaluation questions with a two-product sample shop this cut the facts by 7% on average, and by 63% when the question was about one topic. The saving grows with the product list.
 - Fixed text comes first, so providers that cache prompt prefixes can reuse it.
 - Interface translations are stored after the first use.

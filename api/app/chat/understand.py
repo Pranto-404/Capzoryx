@@ -33,6 +33,8 @@ PHRASE_BOOST = (
     ('how are things', 'summary', 2.5), ('how am i doing', 'summary', 2.5), ('what s new', 'summary', 1.5),
     ('how much do i have', 'balance', 2), ('koto ache', 'balance', 1), ('কত আছে', 'balance', 1),
     ('কত টাকা আছে', 'balance', 2.5), ('koto taka ache', 'balance', 2.5), ('koto taka ase', 'balance', 2.5),
+    ('kache taka pabe', 'payables', 4), ('কাছে টাকা পাবে', 'payables', 4), ('taka deyni', 'receivables', 3), ('taka dey ni', 'receivables', 3),
+    ('টাকা দেয়নি', 'receivables', 3), ('টাকা দেয় নি', 'receivables', 3), ('has not paid', 'receivables', 3), ('hasn t paid', 'receivables', 3),
     ('dite hobe', 'payables', 2), ('দিতে হবে', 'payables', 2), ('owe me', 'receivables', 1.5),
     ('pete hobe', 'receivables', 2), ('পেতে হবে', 'receivables', 2), ('cash flow', 'forecast', 1),
     ('hate koto', 'balance', 1.5), ('hate kot', 'balance', 1.5), ('cash position', 'balance', 2), ('current cash', 'balance', 1.5),
@@ -85,19 +87,25 @@ LIST_WORDS = {'who', 'which', 'list', 'top', 'biggest', 'largest', 'most', 'whom
 
 WINDOWS = (
     ('today', ('today', 'aj', 'aaj', 'ajke', 'aajke', 'আজ', 'আজকে', 'আজকের')),
-    ('yesterday', ('yesterday', 'gotokal', 'gatkal', 'kalke', 'গতকাল', 'গতকালের')),
+    ('yesterday', ('yesterday', 'gotokal', 'gatkal', 'kalke', 'kal', 'kalker', 'গতকাল', 'গতকালের', 'কাল', 'কালকে', 'কালকের')),
     ('this_week', ('this week', 'ei shoptah', 'ei shoptahe', 'ei saptahe', 'ei week', 'এই সপ্তাহে', 'এই সপ্তাহ', 'চলতি সপ্তাহে')),
+    ('last_week', ('last week', 'previous week', 'goto shoptah', 'goto shoptahe', 'goto saptahe', 'goto week', 'গত সপ্তাহে', 'গত সপ্তাহ')),
     ('last_month', ('last month', 'previous month', 'goto mash', 'goto mashe', 'gelo mash', 'gelo mashe',
                     'গত মাসে', 'গত মাস', 'গত মাসের', 'আগের মাসে')),
     ('this_month', ('this month', 'ei mash', 'ei mashe', 'ei month', 'cholti mash', 'এই মাসে', 'এই মাস', 'এ মাসে', 'চলতি মাসে')),
+    ('this_year', ('this year', 'ei bochor', 'ei bochhor', 'এই বছর', 'এ বছর')),
 )
+MONTH_NAMES = ('january', 'february', 'march', 'april', 'may', 'june',
+               'july', 'august', 'september', 'october', 'november', 'december')
+BN_MONTH_NAMES = ('জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর')
 HORIZON_30 = re.compile(r'\b(?:30|thirty|month|months|mash|mashe|tirish)\b|৩০|ত্রিশ|মাস', re.I)
 
 # "When do I run out?" and "lowest in the next 30 days" are about the coming days, even when "cash" or "balance" is the main word.
 LOW_POINT = re.compile(r"\b(?:lowest|minimum)\b.{0,30}\b(?:cash|balance|money)\b|\b(?:cash|balance|money)\b.{0,40}\b(?:lowest|below|under|run(?:s|ning)? (?:out|short|low)|finish)\b"
                        r"|\b(?:run|running|fall|go|drop)\b.{0,20}\b(?:out of (?:cash|money)|short of (?:cash|money)|below)\b"
+                       r"|\b(?:enough|sufficient) (?:cash|money)\b|\bcan (?:i|we) (?:pay|cover)\b.{0,40}\b(?:salar\w+|wages|workers?|staff|rent|bills?|suppliers?)\b|\b(?:beton|bill|vara|bhara) (?:dite|dibar) parbo\b|\btaka (?:kom porbe|thakbe) (?:ki|to)\b"
                        r"|\b(?:cash|taka|reserve|balance)\b.{0,30}\b(?:niche nam\w*|shesh ho\w*|sesh ho\w*|furiye\w*|kom porbe)\b|\bsobche\w* kom\b.{0,30}\b(?:cash|taka|thakbe)\b"
-                       r"|(?:নগদ|টাকা|ক্যাশ|ব্যালেন্স|ব্যালান্স).{0,40}(?:নিচে নাম|শেষ হ|ফুরি|কম পড়বে|কম পড়বে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)", re.I)
+                       r"|(?:বেতন|বিল|ভাড়া|ভাড়া) দিতে (?:পারব|পারবো|পারি)|যথেষ্ট (?:টাকা|নগদ)|(?:নগদ|টাকা|ক্যাশ|ব্যালেন্স|ব্যালান্স).{0,40}(?:নিচে নাম|শেষ হ|ফুরি|কম পড়বে|কম পড়বে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)|সবচেয়ে কম.{0,30}(?:টাকা|নগদ|থাকবে)", re.I)
 LATER = re.compile(r'\b(?:in|after|next) (?:the next )?\d{1,2} (?:days?|weeks?)\b|\b\d{1,2} din (?:por|pore|e)\b|[\d০-৯]{1,2} দিন (?:পর|পরে)\b|আগামী [\d০-৯]{1,2} দিন', re.I)
 
 SMALL_TALK = (
@@ -144,8 +152,12 @@ CLARIFY_ONLY = {'koto', 'kto', 'kot', 'kotto', 'how', 'much', 'taka', 'tk', 'ক
 TAX = re.compile(r'\b(?:vat|tax|taxes|nbr|tin|ait)\b|ভ্যাট|আয়কর|আয়কর|কর কত', re.I)
 FIGURE_QUESTION = re.compile(r'\b(?:koto|kto|kot|kotto|how much|how many)\b|কত', re.I)
 MINE = re.compile(r'\b(?:my|our|amar|amr|amader)\b|আমার|আমাদের', re.I)
-WHY = re.compile(r'\b(?:why|explain|difference|keno|parthokko|should)\b|কেন|পার্থক্য', re.I)
-PROFIT = re.compile(r'\b(?:profit|profits|lav|labh|laabh|munafa)\b(?! (?:per|margin))|লাভ|মুনাফা', re.I)
+PERSONAL = re.compile(MINE.pattern + r'|\b(?:i|we|me|us|ami|amra|amake)\b|আমি|আমরা|আমাকে|\d|[০-৯]', re.I)
+WHY = re.compile(r'\b(?:why|explain|difference|different|keno|parthokko|should)\b|কেন|পার্থক্য', re.I)
+# Words after "spent on" that name a time or a size, not what the money was for.
+NOT_A_NOTE = {'it', 'this', 'that', 'average', 'month', 'week', 'today', 'yesterday', 'year', 'total', 'mot', 'ekhon', 'amar', 'amr', 'ami', 'mashe', 'mash', 'aj',
+              'ajke', 'kal', 'kalke', 'gotokal', 'ei', 'goto', 'shoptahe', 'আজ', 'কাল', 'গতকাল', 'আমার', 'আমি', 'মোট', 'মাসে', 'এখন', 'সপ্তাহে'} | set(MONTH_NAMES) | set(BN_MONTH_NAMES)
+PROFIT = re.compile(r'\b(?:profit|profits|profitable|lav|labh|laabh|munafa)\b(?! (?:per|margin))|লাভ|মুনাফা', re.I)
 # "What is my income?" asks for the figure, so these words do not make it a how-to question.
 ASKING = re.compile(r"\bwhat(?: is| are|'s)\b|\bki\W*$|কী\W*$|কি\W*$", re.I)
 QUESTION = re.compile(r'[?？]|\b(?:koto|kto|kot|kotto|how much|how many|what|when|which|who|kobe|ki|kindly|please)\b'
@@ -244,6 +256,9 @@ def parse(text):
         if any(has_phrase(normalized, p) for p in phrases):
             parsed.window = window
             break
+    else:
+        month = next((i for i, (en, bn) in enumerate(zip(MONTH_NAMES, BN_MONTH_NAMES), 1) if (en in tokens and en != 'may') or normalize(bn) in tokens), None)
+        parsed.window = f'm{month}' if month else None
     parsed.overdue = any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
         or has_phrase(normalized, 'past due')
     parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke')
@@ -262,7 +277,7 @@ def parse(text):
     parsed.scores = scores
     if scores and not TAX.search(text):
         topic, score = max(scores.items(), key=lambda item: (item[1], item[0] == 'summary'))
-        if score >= 2.5 or (len(tokens) <= 2 and score >= 2):  # a bare "cash" or "balance" is still a question
+        if score >= 2.5 or (len(tokens) <= 2 and (score >= 2 or parsed.overdue)):  # a bare "cash" or "balance" is still a question
             parsed.topic, parsed.score = topic, score
     if not parsed.record_like and parsed.topic in (None, 'balance', 'forecast'):
         if LOW_POINT.search(text):

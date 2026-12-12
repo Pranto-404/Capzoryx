@@ -118,7 +118,7 @@ Each promise in the submitted idea document, and where it is implemented.
 flowchart LR
     M[Owner's message<br/>Bangla · Banglish · English] --> U[Understanding<br/>typos, slang, formal]
     U -->|figures, what-if,<br/>greetings, entries| E[Finance engine<br/>exact numbers]
-    U -->|open question| K[Guide search<br/>17 articles, cited]
+    U -->|open question| K[Guide search<br/>18 articles, cited]
     K --> H[Hisab-Chat<br/>our own model]
     H -.->|asleep or busy| F[Free API models<br/>Groq · Gemini · OpenRouter …]
     E --> R[Reply in the owner's language]

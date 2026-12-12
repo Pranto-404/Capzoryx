@@ -17,6 +17,8 @@ NEVER = re.compile(r"\b(?:(?:does not|doesn't|doesnt|did not|didn't|never|not) p
 IF = re.compile(r'\b(?:what if|if|what happens|jodi|hole|dile|dey|korle|ki hobe)\b|যদি|কী হবে|কি হবে|দিলে|করলে|না দেয়|না দেয়', re.I)
 ABOUT = re.compile(r'\b(?:tell me about|about|details?|history|status|somporke|bepare|byapare|sathe|khobor|hisab|account|lenden)\b'
                    r'|সম্পর্কে|ব্যাপারে|সাথে|লেনদেন|হিসাব|অবস্থা|খবর', re.I)
+HABIT = re.compile(r'\b(?:on time|in time|usually pays?|pays? late|payment habit|reliable|trust|somoy moto|shomoy moto|thik moto|thik somoy\w*|koto din deri|deri kore)\b'
+                   r'|সময়মতো|সময় মতো|সময়মতো|ঠিক মতো|কত দিন দেরি|দেরি করে', re.I)
 DAYS = re.compile(r'(\d{1,3})\s*(days?|din|দিন|weeks?|soptaho|সপ্তাহ)', re.I)
 HORIZON = 30
 
@@ -24,7 +26,35 @@ HORIZON = 30
 def wants(text):
     if IF.search(text) and (LATE.search(text) or NEVER.search(text)):
         return 'late'
+    if HABIT.search(text):
+        return 'habit'
     return 'about' if ABOUT.search(text) else None
+
+
+# Bangla and Latin spellings of one name share their consonants: করিম and Karim are both "krm".
+SOUNDS = dict(zip('কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহড়ঢ়য়ৎংঃ', ['k', 'k', 'g', 'g', 'n', 'c', 'c', 'j', 'j', 'n', 't', 't', 'd', 'd', 'n', 't', 't', 'd', 'd', 'n',
+                  'p', 'p', 'b', 'b', 'm', 'j', 'r', 'l', 's', 's', 's', 'h', 'r', 'r', 'y', 't', 'n', 'h']))
+LATIN = (('sh', 's'), ('ch', 'c'), ('kh', 'k'), ('gh', 'g'), ('ph', 'p'), ('bh', 'b'), ('th', 't'), ('dh', 'd'), ('jh', 'j'), ('ng', 'n'), ('f', 'p'), ('v', 'b'), ('z', 'j'), ('q', 'k'), ('w', ''), ('x', 'ks'))
+
+
+def sounds(word):
+    """The consonants of a word in one alphabet, so a name typed in Bangla finds the same name saved in English."""
+    if '\u0980' <= word[:1] <= '\u09ff':
+        out = ''.join(SOUNDS.get(c, '') for c in word)
+    else:
+        for a, b in LATIN:
+            word = word.replace(a, b)
+        out = ''.join(c for c in word if c in 'kgncjtdpbmrlshy')
+    return re.sub(r'(.)\1+', r'\1', out)
+
+
+def same_name(said, saved):
+    """Only across scripts, and only for three or more consonants; shorter skeletons match too many names."""
+    bangla = lambda w: '\u0980' <= w[:1] <= '\u09ff'  # noqa: E731
+    if bangla(said) == bangla(saved):
+        return False
+    a, b = sounds(said), sounds(saved)
+    return len(b) >= 3 and (a == b or a in (b + 'r', b + 'k'))  # করিমের, করিমকে
 
 
 def find_name(text, names):
@@ -33,7 +63,7 @@ def find_name(text, names):
     scored = []
     for key, name in names.items():
         parts = [w for w in normalize(name).split() if len(w) >= 3]
-        hit = [w for w in parts if any(w == x or x.startswith(w) and len(x) - len(w) <= 2 and len(w) >= 4 or near(x, w) for x in words)]
+        hit = [w for w in parts if any(w == x or x.startswith(w) and len(x) - len(w) <= 2 and len(w) >= 4 or near(x, w) or same_name(x, w) for x in words)]
         if hit and hit[0] == parts[0]:
             scored.append((len(hit) / len(parts), len(hit), key))
     scored.sort(reverse=True)
@@ -93,10 +123,10 @@ def answer(db, ctx, text, lang, ds, kind):
         return None
     side, key = who
     if side == 's':
-        return supplier_text(ds, key, lang, m, day) if kind == 'about' else None
+        return supplier_text(ds, key, lang, m, day) if kind != 'late' else None
     name = customers[key]
     debts = [d for d in book['receivables'] if d['customer_id'] == key and d['open_minor'] > 0]
-    if kind == 'about':
+    if kind != 'late':
         return customer_text(db, ctx.business, ds, key, name, debts, lang, m, day)
     if not debts:
         return {'en': f'{name} does not owe you anything right now, so a late payment changes nothing.',
@@ -141,19 +171,40 @@ def supplier_text(ds, vendor, lang, m, day):
     return '\n'.join(lines + [f'• {b.invoice_number}: {m(b.amount_minor)} · {day(b.due_on)}' for b in bills[:5]])
 
 
+def habit_text(db, business, ds, customer, name, lang):
+    """How this customer has paid so far, from their own settled invoices. Empty when there are none."""
+    from api.app.chat.brain import count
+    paid = {e.source_record_id: e.effective_on for e in ds.events}
+    done = {}
+    for identity, due, cash in db.execute(
+        '''SELECT r.id,r.due_on,s.cash_record_id FROM receivable_settlements s JOIN receivable_balances r
+           ON r.business_id=s.business_id AND r.id=s.receivable_id WHERE s.business_id=? AND r.customer_id=? AND r.open_minor=0''', (business, customer)):
+        if cash in paid:
+            late = (paid[cash] - date.fromisoformat(due)).days
+            done[identity] = max(done.get(identity, late), late)
+    if not done:
+        return ''
+    days = sorted(max(0, v) for v in done.values())
+    usual, on_time, n = days[len(days) // 2], sum(d == 0 for d in days), len(days)
+    if not usual:
+        return {'en': f'They pay on time: {on_time} of {n} paid invoices were not late.', 'bl': f'Somoy moto den: {n} ta invoice er {on_time} ta thik somoye diyechen.',
+                'bn': f'সময়মতো দেন: {count(n, lang)}টি ইনভয়েসের {count(on_time, lang)}টি ঠিক সময়ে দিয়েছেন।'}[lang]
+    return {'en': f'They usually pay about {usual} days late, from {n} paid invoice(s).', 'bl': f'Sadharonoto {usual} din deri kore den ({n} ta invoice theke).',
+            'bn': f'সাধারণত প্রায় {count(usual, lang)} দিন দেরি করে দেন ({count(n, lang)}টি ইনভয়েস থেকে)।'}[lang]
+
+
 def customer_text(db, business, ds, customer, name, debts, lang, m, day):
     from api.app.chat.brain import count
     total = m(sum(d['open_minor'] for d in debts))
+    line = habit_text(db, business, ds, customer, name, lang)
     if not debts:
         return {'en': f'{name} (customer) owes you nothing right now.', 'bl': f'{name} (customer) er kache ekhon kono paona nei.',
-                'bn': f'{name} (কাস্টমার)-এর কাছে এখন কোনো পাওনা নেই।'}[lang]
+                'bn': f'{name} (কাস্টমার)-এর কাছে এখন কোনো পাওনা নেই।'}[lang] + (f'\n{line}' if line else '')
     items = paid_days_late(db, business, ds, customer)
     lines = [{'en': f'{name} (customer) owes you {total} on {len(debts)} invoice(s).', 'bl': f'{name} (customer) er kache {len(debts)} ta invoice e paona {total}.',
               'bn': f'{name} (কাস্টমার)-এর কাছে {count(len(debts), lang)}টি ইনভয়েসে পাওনা {total}।'}[lang]]
-    habit = next((i['habit_days'] for i in items if i['basis'] == 'customer'), None)
-    if habit:
-        lines.append({'en': f'They usually pay about {habit} days late.', 'bl': f'Sadharonoto {habit} din deri kore den.',
-                      'bn': f'সাধারণত প্রায় {count(habit, lang)} দিন দেরি করে দেন।'}[lang])
+    if line:
+        lines.append(line)
     by_id = {i['receivable_id']: i for i in items}
     for d in debts[:5]:
         when = by_id.get(d['id'])

@@ -186,27 +186,28 @@ The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_st
 | 1. Books | "cash koto?", "who owes me?" | None. Code reads the ledger |
 | 2. Orders | "Approve this bill", "mark all as paid" | None. Code refuses and names the page where a person does it |
 | 3. Links | "What if Karim pays 10 days late?" | None. Code follows customer, invoice, cash and bills |
-| 4. Page help | "How do I add a bill?" | None |
-| 5. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
-| 6. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
+| 4. Decisions | "Can I afford 2 lakh?", "Which bill first?", "9% flat or 14% reducing?" | None. Code runs the forecast, the bill list and the loan formula |
+| 5. Page help | "How do I add a bill?" | None |
+| 6. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
+| 7. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
 
-Steps 1 to 4 and 6 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
+Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
 
 ## Guide search (RAG)
 
 (Diagram: Guide search: built once, searched on every question)
 
-The guide has 17 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
+The guide has 18 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
 
 | Setup | Development: right article in top 3 | Test: right article first | Test: right article in top 3 | Test: off-topic left alone |
 | --- | --- | --- | --- | --- |
 | Equal 60-word chunks, BM25 (naive) | 55% | 45% | 55% | 10/10 |
-| + variable, topic-based chunks | 55% | 42.5% | 55% | 10/10 |
+| + variable, topic-based chunks | 53.3% | 42.5% | 55% | 10/10 |
 | + titles, summaries and owner phrases | 75% | 82.5% | 92.5% | 10/10 |
 | + contextual note per chunk | 73.3% | 85% | 92.5% | 10/10 |
-| + character trigrams | 73.3% | 82.5% | 95% | 10/10 |
-| + concept graph (**production**) | 75% | 85% | 92.5% | 10/10 |
-| + dense vectors, bge-m3 (local Ollama) | 86.7% | 95% | 97.5% | 9/10 |
+| + character trigrams | 73.3% | 80% | 95% | 10/10 |
+| + concept graph (**production**) | 73.3% | 82.5% | 92.5% | 10/10 |
+| + dense vectors, bge-m3 (local Ollama) | 88.3% | 95% | 100% | 9/10 |
 
 Development set: 60 questions. Test set: 40 questions and 10 off-topic ones, in English, Bangla and Banglish.
 
@@ -265,6 +266,8 @@ There is one persona in [`api/app/chat/prompts.py`](https://github.com/Pranto-40
 ## Token use and cost
 
 - Questions about balance, dues, bills, forecasts and page help never reach a model, because code answers them.
+- A general question ("What is a guarantor?") is sent without the books or the earlier chat, and its answer is reused for a day.
+- On 82 sample questions these steps cut model calls from 31 to 16 and the text sent by 47%. The sample includes questions that led to the new code answers, so expect less on other questions.
 - Only the parts of the facts that match the question are sent. On our 28 evaluation questions with a two-product sample shop this cut the facts by 7% on average, and by 63% when the question was about one topic. The saving grows with the product list.
 - Fixed text comes first, so providers that cache prompt prefixes can reuse it.
 - Interface translations are stored after the first use.
@@ -281,7 +284,7 @@ Hisab-Chat is Qwen3 (1.7B or 4B) fine-tuned with QLoRA on synthetic conversation
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend tests | `python -m pytest api/tests -q` | pending |
+| Backend tests | `python -m pytest api/tests -q` | 927 passed |
 | Web tests | `npm test --prefix web` | 65 passed |
 | Type check and production build | `npm run build --prefix web` | passed |
 | Interface text in 37 languages | `node scripts/check_i18n.cjs` | passed |

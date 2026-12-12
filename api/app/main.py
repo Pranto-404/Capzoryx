@@ -33,6 +33,7 @@ from api.app.agents.schema import create_schema as agent_schema
 from api.app.agents.errors import ProviderError
 from api.app.copilot import books
 from api.app.database import connect
+from api.app import pc_worker
 from api.app import accounts, inputs, financing, profile, workspaces, fx, assist, i18n, mailer, passport, receivables, payments, payment_profile, voice, hisab_hosted
 
 def _cors_origins() -> list[str]:
@@ -127,6 +128,7 @@ app.include_router(financing.router)
 app.include_router(mcp_read.router)
 app.include_router(lender_access.router)
 app.include_router(public_status.router)
+app.include_router(pc_worker.router)
 app.include_router(profile.router)
 app.include_router(workspaces.router)
 app.include_router(fx.router)

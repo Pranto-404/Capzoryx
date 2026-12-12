@@ -4,6 +4,7 @@ Order: Capzoryx's own Hisab-Chat model (served from the team's GPU or a free Spa
 provider is used only when its key is set, is skipped for a while after a quota or network error, and every answer
 passes a number check: a reply that states an amount not present in the owner's facts or message is discarded.
 """
+import hashlib
 import json
 import os
 import re
@@ -15,6 +16,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from api.app import pc_worker
 from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
@@ -59,6 +61,8 @@ class Provider:
 
     @property
     def model_name(self):
+        if self.name == 'pc':
+            return pc_worker.model()
         return self.env('MODEL') or _models.get(self.name) or self.model
 
     def discover(self, timeout=8):
@@ -76,6 +80,8 @@ class Provider:
             _models[self.name] = choice
 
     def configured(self):
+        if self.name == 'pc':
+            return pc_worker.online()
         if self.own:
             try:
                 parts = urlsplit(self.url)
@@ -90,6 +96,7 @@ class Provider:
 
 
 PROVIDERS = (
+    Provider('pc', '', ''),  # the team's own computer, reached by pc_worker.py; it gets the books only with the owner's consent
     Provider('hisab', '', 'hisab-chat', own=True),
     Provider('hisab_cpu', '', 'hisab-chat', own=True),  # the same model as GGUF on a free CPU Space, when GPU quota runs out
     Provider('ollama', '', 'gemma3:4b', own=True),  # open-weight models on this computer; see evals/models.py for the choice
@@ -227,6 +234,14 @@ def call(provider, messages, deadline):
         raise TimeoutError
     if provider.own and provider.env('MODE') == 'zerogpu':
         return call_space(provider, messages, timeout)
+    if provider.name == 'pc':
+        try:
+            text, spent = pc_worker.ask(messages, MAX_TOKENS, timeout)
+        except (RuntimeError, TimeoutError):
+            rest(provider, 30)
+            raise
+        usage.set(spent)
+        return clean(text)
     payload = {'model': provider.model_name, 'messages': messages, 'temperature': 0.6,
                'max_tokens': CPU_MAX_TOKENS if provider.name == 'hisab_cpu' else MAX_TOKENS}
     if provider.name == 'ollama':
@@ -326,13 +341,21 @@ def system_prompt(question, facts='', passages=''):
             + REPLY_IN.get(lang, ''))
 
 
+SAVED, SAVED_SECONDS = {}, 86400  # replies that hold no owner data; memory only
+
+
 def reply(question, history=(), facts='', share_facts=False, passages='', calls=None):
     """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time.
 
     `passages` is public guide text, so every provider may see it. `calls` collects one entry per model call for the log."""
     deadline = time.monotonic() + TOTAL_SECONDS
-    turns = [{'role': role, 'content': text[:400]} for role, text in list(history)[-6:]]
+    # The last two exchanges are enough to follow "and last month?"; a long earlier reply is cut short.
+    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in list(history)[-4:]]
     facts = relevant(facts, question)
+    # A general question ("what is a guarantor?") gets the same answer for everyone, so the model is asked once a day.
+    general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns else None
+    if general and general in SAVED and time.time() - SAVED[general][0] < SAVED_SECONDS:
+        return SAVED[general][1:]
     for depth, provider in enumerate(available()):
         sees_facts = bool(facts) and (provider.own or share_facts)
         shown = compact(facts, CPU_FACTS_CHARS) if provider.name == 'hisab_cpu' else facts
@@ -361,5 +384,9 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
             # The draft holds the owner's figures, so it goes to a cloud editor only when they allow cloud answers.
             if provider.own and POLISH and share_facts:
                 answer = polish(question, answer, deadline + POLISH_SECONDS)
+            if general:
+                if len(SAVED) >= 500:
+                    SAVED.clear()
+                SAVED[general] = (time.time(), answer, provider.name)
             return answer, provider.name
     return None, None

@@ -7,7 +7,7 @@ import re
 
 HOW_WORDS = re.compile(r'\b(?:how|where|what is|what are|what does|why|can i|kivabe|kibhabe|kemne|kemone|kothay|koi|ki|'
                        r'keno|shikhao|bujhiye|explain)\b|কীভাবে|কিভাবে|কোথায়|কোথায়|কী|কি|কেন|বুঝিয়ে|বুঝিয়ে', re.I)
-HOWTO = re.compile(HOW_WORDS.pattern + r'|\b(?:korbo|kori|korte|chai|nibo|diye|kaj kore)\b|[?？]|করব|চাই', re.I)
+HOWTO = re.compile(HOW_WORDS.pattern + r'|\b(?:korbo|kori|korte|chai|nibo|diye|kaj kore|likhe d(?:ao|in|en))\b|লিখে (?:দাও|দিন)|[?？]|করব|চাই', re.I)
 GENERIC = ('add_record', 'invoices')  # broad guides lose ties to specific ones such as voice or khata
 
 # key: (keywords, page, {lang: answer})
@@ -48,7 +48,7 @@ GUIDE = {
         'en': 'In Cash flow, Plan early collections compares up to three customer payments to close a cash gap. Accepting a plan creates collection tasks.',
         'bl': 'Cash flow page-e "Plan early collections" cash-er ghatti mitate tin-ta porjonto customer payment age tulte tulona kore. Plan nile collection task toiri hoy.',
         'bn': 'Cash flow পেজে "Plan early collections" নগদ ঘাটতি মেটাতে তিনটি পর্যন্ত গ্রাহকের পেমেন্ট আগে তোলার তুলনা করে। পরিকল্পনা নিলে আদায়ের কাজ তৈরি হয়।'}),
-    'reminder': (('reminder', 'remind', 'tagada', 'tagid', 'তাগাদা', 'রিমাইন্ডার'), 'Invoices', {
+    'reminder': (('reminder', 'remind', 'tagada', 'tagid', 'chaoar', 'chawar', 'তাগাদা', 'চাওয়ার', 'চাওয়ার', 'রিমাইন্ডার'), 'Invoices', {
         'en': 'Open the customer due and press Draft reminder. Capzoryx writes a polite message in the customer\'s language; you send it yourself by WhatsApp or SMS.',
         'bl': 'Customer-er baki khule Draft reminder chapun. Capzoryx bhodro bhashay message likhe dey; apni nije WhatsApp ba SMS-e pathan.',
         'bn': 'গ্রাহকের বাকি খুলে Draft reminder চাপুন। Capzoryx ভদ্র ভাষায় মেসেজ লিখে দেয়; আপনি নিজে WhatsApp বা SMS-এ পাঠান।'}),
@@ -76,6 +76,10 @@ GUIDE = {
         'en': 'Choose a language from the menu in the side bar or in Settings → Language. Capzoryx supports 37 languages; your records stay as you typed them.',
         'bl': 'Side bar-er menu ba Settings → Language theke bhasha bachun. 37-ta bhasha ache; apnar entry jemon likhechen temni thakbe.',
         'bn': 'সাইডবারের মেনু বা Settings → Language থেকে ভাষা বাছুন। ৩৭টি ভাষা আছে; আপনার এন্ট্রি যেমন লিখেছেন তেমনই থাকবে।'}),
+    'lender': (('bank', 'lender', 'credit', 'ব্যাংক', 'ব্যাংককে', 'ঋণদাতা'), 'Settings', {
+        'en': 'Settings → Connections → Share with a lender. You choose what the bank sees and for how long; it gets totals and a band from A to D, never names. A signed cash-flow passport with a QR code is the other way.',
+        'bl': 'Settings → Connections → Share with a lender. Bank ki dekhbe ar koto din, apni thik korben; tara mot hisab ar A theke D band dekhe, kono naam noy. QR code shoho cash-flow passport o dite paren.',
+        'bn': 'Settings → Connections → Share with a lender। ব্যাংক কী দেখবে আর কত দিন, আপনি ঠিক করবেন; তারা মোট হিসাব আর A থেকে D ব্যান্ড দেখে, কোনো নাম নয়। QR কোডসহ ক্যাশ-ফ্লো পাসপোর্টও দিতে পারেন।'}),
     'team': (('team', 'member', 'invite', 'share', 'sharing', 'staff', 'karmochari', 'সদস্য', 'শেয়ার'), 'Settings', {
         'en': 'Settings → Sharing → invite a person as approver, bookkeeper or viewer. Each role sees and does only what it should; you can remove access anytime.',
         'bl': 'Settings → Sharing theke kauke approver, bookkeeper ba viewer hishebe invite korun. Proti role shudhu nijer kaj korte pare; jokhon khushi access batil korte paren.',

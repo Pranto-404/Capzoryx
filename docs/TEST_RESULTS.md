@@ -1,6 +1,6 @@
 # Test results
 
-## 13 December 2026: guide search, model comparison and reply checks
+## 13 December 2026: guide search, model comparison, reply checks and an attack test
 
 The numbers for the current version are on the [documentation page](https://capzoryx.vercel.app/docs#testing), which is
 built from the committed reports in [`evals/results/`](../evals/results/).
@@ -10,6 +10,18 @@ built from the committed reports in [`evals/results/`](../evals/results/).
 - **Models:** five open models on the same 60 cases, with every reply published in `evals/results/models.json`.
 - **Faults found and fixed:** forecast questions such as "when will my cash run out?" were answered with today's balance,
   "approve this bill" could reach a model, and some replies came back in the wrong language.
+
+### Second pass: the same build tried as a finance manager and as an attacker
+
+- **Finance manager:** 70 questions to a fictional shop whose figures were worked out by hand. The worst fault: "when will my cash
+  run out?" assumed every customer pays on the due date, so it disagreed with the Cash Radar. It now gives both outlooks.
+  Questions about affording a purchase, which bill to pay first, where the money went and flat against reducing interest are now
+  answered by code (`api/app/chat/owner.py`). Tests: `api/tests/test_owner_questions.py`.
+- **Attacker, on a local copy only:** every endpoint without a session, another shop's ids on every endpoint, and 8,640 malformed
+  requests. No data crossed between shops. One request crashed (an oversized page number) and two public addresses could be
+  flooded until others were refused; all three are fixed. Tests: `api/tests/test_access_sweep.py`.
+- **Tokens:** on 82 sample questions, calls to a model fell from 31 to 16 and the text sent from 119,500 to 63,500 characters.
+  The sample includes the questions that led to the new answers, so expect a smaller saving on other questions.
 
 The rest of this page is the full audit of 24 November 2026.
 

@@ -1,7 +1,7 @@
 ---
 title: Cash radar and late customers
 concepts: cash radar, alert, watch, payment habit, doubtful money
-ask: customer deri kore taka dey, cash radar ki, alert ar watch, কাস্টমার দেরি করে টাকা দেয়, ক্যাশ রাডার কী, সতর্কতা
+ask: cash radar ar forecast er parthokko, how is cash radar different from the forecast, customer deri kore taka dey, cash radar ki, alert ar watch, কাস্টমার দেরি করে টাকা দেয়, ক্যাশ রাডার কী, সতর্কতা
 bn: ক্যাশ রাডার প্রতিটা কাস্টমার সাধারণত কত দিন দেরি করে তা শেখে, আর সেই অনুযায়ী টাকা আসার দিন ধরে। বাস্তব হিসাবে ১৪ দিনের মধ্যে টাকা কমে গেলে Alert, আর শুধু খারাপ পরিস্থিতিতে কমলে Watch দেখায়।
 ---
 
