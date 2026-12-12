@@ -131,7 +131,7 @@ DIAGRAMS = {
     }, [('ask', 'code', ''), ('ask', 'find', ''), ('find', 'model', ''), ('find', 'alone', ''), ('model', 'guard', ''), ('code', 'out', '', 750),
         ('guard', 'out', '', 750), ('alone', 'out', '', 750)]),
     'rag': svg('Guide search: built once, searched on every question', 940, 280, {
-        'art': (10, 20, 170, '18 articles', ['reviewed Markdown'], 'plain'),
+        'art': (10, 20, 170, '19 articles', ['reviewed Markdown'], 'plain'),
         'cut': (215, 20, 170, 'Topic-based chunks', ['35 to 95 words'], 'code'),
         'note': (420, 20, 230, 'Context note per chunk', ['written once by Gemma 3 4B'], 'ai'),
         'idx': (700, 20, 230, 'index.json', ['notes and bge-m3 vectors'], 'plain'),

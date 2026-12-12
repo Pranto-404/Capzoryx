@@ -7,7 +7,7 @@
       "setup": "Equal 60-word chunks, BM25 (naive)",
       "hit_at_1": 0.367,
       "hit_at_3": 0.55,
-      "mrr": 0.444,
+      "mrr": 0.436,
       "questions": 60,
       "by_language": {
         "bl": "9/15",
@@ -16,7 +16,7 @@
       },
       "answerable_kept": "28/60",
       "off_topic_refused": "11/12",
-      "shown_without_model_right": "13/17",
+      "shown_without_model_right": "14/17",
       "missed": [
         "k06",
         "k07",
@@ -51,16 +51,16 @@
       "setup": "+ variable, topic-based chunks",
       "hit_at_1": 0.367,
       "hit_at_3": 0.533,
-      "mrr": 0.442,
+      "mrr": 0.436,
       "questions": 60,
       "by_language": {
         "bl": "9/15",
         "bn": "1/16",
         "en": "22/29"
       },
-      "answerable_kept": "27/60",
+      "answerable_kept": "28/60",
       "off_topic_refused": "11/12",
-      "shown_without_model_right": "15/19",
+      "shown_without_model_right": "16/20",
       "missed": [
         "k06",
         "k07",
@@ -96,7 +96,7 @@
       "setup": "+ titles, summaries and owner phrases",
       "hit_at_1": 0.583,
       "hit_at_3": 0.75,
-      "mrr": 0.656,
+      "mrr": 0.65,
       "questions": 60,
       "by_language": {
         "bl": "11/15",
@@ -105,7 +105,7 @@
       },
       "answerable_kept": "40/60",
       "off_topic_refused": "11/12",
-      "shown_without_model_right": "26/29",
+      "shown_without_model_right": "25/28",
       "missed": [
         "k03",
         "k06",
@@ -127,17 +127,17 @@
     {
       "setup": "+ contextual note per chunk",
       "hit_at_1": 0.6,
-      "hit_at_3": 0.733,
-      "mrr": 0.658,
+      "hit_at_3": 0.7,
+      "mrr": 0.644,
       "questions": 60,
       "by_language": {
-        "bl": "11/15",
+        "bl": "10/15",
         "bn": "8/16",
-        "en": "25/29"
+        "en": "24/29"
       },
       "answerable_kept": "41/60",
-      "off_topic_refused": "11/12",
-      "shown_without_model_right": "27/29",
+      "off_topic_refused": "10/12",
+      "shown_without_model_right": "25/27",
       "missed": [
         "k03",
         "k06",
@@ -147,10 +147,12 @@
         "k14",
         "k16",
         "k18",
+        "k21",
         "k22",
         "k26",
         "k29",
         "k33",
+        "k40",
         "k48",
         "k50",
         "k56",
@@ -159,18 +161,18 @@
     },
     {
       "setup": "+ character trigrams",
-      "hit_at_1": 0.633,
+      "hit_at_1": 0.65,
       "hit_at_3": 0.733,
-      "mrr": 0.681,
+      "mrr": 0.683,
       "questions": 60,
       "by_language": {
         "bl": "11/15",
         "bn": "9/16",
         "en": "24/29"
       },
-      "answerable_kept": "48/60",
-      "off_topic_refused": "10/12",
-      "shown_without_model_right": "28/31",
+      "answerable_kept": "49/60",
+      "off_topic_refused": "9/12",
+      "shown_without_model_right": "26/30",
       "missed": [
         "k03",
         "k06",
@@ -192,19 +194,20 @@
     },
     {
       "setup": "+ concept graph (production)",
-      "hit_at_1": 0.633,
+      "hit_at_1": 0.617,
       "hit_at_3": 0.733,
-      "mrr": 0.678,
+      "mrr": 0.667,
       "questions": 60,
       "by_language": {
-        "bl": "12/15",
+        "bl": "11/15",
         "bn": "9/16",
-        "en": "23/29"
+        "en": "24/29"
       },
-      "answerable_kept": "48/60",
-      "off_topic_refused": "10/12",
-      "shown_without_model_right": "27/30",
+      "answerable_kept": "49/60",
+      "off_topic_refused": "9/12",
+      "shown_without_model_right": "24/28",
       "missed": [
+        "k03",
         "k06",
         "k08",
         "k09",
@@ -219,26 +222,27 @@
         "k48",
         "k50",
         "k56",
-        "k59",
-        "k60"
+        "k59"
       ]
     },
     {
       "setup": "+ dense vectors, bge-m3 (local Ollama)",
-      "hit_at_1": 0.733,
-      "hit_at_3": 0.883,
-      "mrr": 0.797,
+      "hit_at_1": 0.7,
+      "hit_at_3": 0.85,
+      "mrr": 0.769,
       "questions": 60,
       "by_language": {
-        "bl": "13/15",
+        "bl": "12/15",
         "bn": "12/16",
-        "en": "28/29"
+        "en": "27/29"
       },
-      "answerable_kept": "55/60",
-      "off_topic_refused": "10/12",
-      "shown_without_model_right": "28/32",
+      "answerable_kept": "56/60",
+      "off_topic_refused": "9/12",
+      "shown_without_model_right": "26/31",
       "missed": [
+        "k03",
         "k06",
+        "k12",
         "k14",
         "k18",
         "k22",

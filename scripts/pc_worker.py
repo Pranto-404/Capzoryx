@@ -16,7 +16,7 @@ import httpx
 
 KEY = Path.home() / '.capzoryx' / 'pc-worker.key'
 API = 'https://capzoryx-staging-api.onrender.com'
-OLLAMA = 'http://127.0.0.1:11434/v1/chat/completions'
+OLLAMA = 'http://127.0.0.1:11434/api/chat'
 
 
 def public(key):
@@ -35,13 +35,13 @@ def send(client, key, api, path, data):
 
 
 def generate(client, model, job):
-    reply = client.post(OLLAMA, json={'model': model, 'messages': job['messages'], 'max_tokens': job['max_tokens'], 'temperature': 0.4,
-                                      'reasoning_effort': 'none'})
+    """One reply with the settings the model was measured with. The default context would not fit on a 16 GB card."""
+    reply = client.post(OLLAMA, json={'model': model, 'messages': job['messages'], 'stream': False, 'keep_alive': '2h', 'think': False,
+                                      'options': {'num_predict': job['max_tokens'], 'num_ctx': 8192, 'temperature': 0.2}})
     reply.raise_for_status()
     data = reply.json()
-    spent = data.get('usage') or {}
-    return dict(id=job['id'], text=(data['choices'][0]['message'].get('content') or '')[:8000],
-                prompt_tokens=spent.get('prompt_tokens', 0), completion_tokens=spent.get('completion_tokens', 0))
+    return dict(id=job['id'], text=(data['message'].get('content') or '')[:8000],
+                prompt_tokens=data.get('prompt_eval_count') or 0, completion_tokens=data.get('eval_count') or 0)
 
 
 def run(api, model):

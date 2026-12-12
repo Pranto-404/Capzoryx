@@ -26,6 +26,8 @@ BANGLISH = {
     'samne', 'thakbe', 'hate', 'dao', 'den', 'diben', 'paben', 'lagbe', 'holo', 'korlam', 'korsi', 'cholbe', 'koi',
     'kothay', 'ekhon', 'mot', 'dekhi', 'bolo', 'janao', 'jante', 'chai', 'amr', 'apnr', 'kno', 'keno',
     'kot', 'kotto', 'ace', 'asay', 'aso', 'kmn', 'hoilo', 'hoise', 'mase', 'vai', 'samner', 'soptahe', 'dibo', 'kase',
+    'kivabe', 'kibhabe', 'uchit', 'hoy', 'hole', 'gato', 'jon', 'byabsha', 'bebsha', 'bhalo', 'valo', 'jonno', 'er', 'sathe', 'shathe', 'konta', 'sobcheye',
+    'shobcheye', 'boro', 'bondho', 'kotota', 'korbo', 'korte', 'parbo', 'dilo', 'dise', 'aro', 'lok', 'kake', 'kormochari', 'karmochari', 'beton',
     'manush', 'sondha', 'mile', 'hbe', 'tka', 'tarikhe', 'niche', 'nambe', 'shesh', 'jodi', 'deri', 'kobe', 'din', 'por',
 }
 PHRASE_BOOST = (
@@ -90,7 +92,7 @@ WINDOWS = (
     ('yesterday', ('yesterday', 'gotokal', 'gatkal', 'kalke', 'kal', 'kalker', 'গতকাল', 'গতকালের', 'কাল', 'কালকে', 'কালকের')),
     ('this_week', ('this week', 'ei shoptah', 'ei shoptahe', 'ei saptahe', 'ei week', 'এই সপ্তাহে', 'এই সপ্তাহ', 'চলতি সপ্তাহে')),
     ('last_week', ('last week', 'previous week', 'goto shoptah', 'goto shoptahe', 'goto saptahe', 'goto week', 'গত সপ্তাহে', 'গত সপ্তাহ')),
-    ('last_month', ('last month', 'previous month', 'goto mash', 'goto mashe', 'gelo mash', 'gelo mashe',
+    ('last_month', ('last month', 'previous month', 'goto mash', 'goto mashe', 'gato mash', 'gato mashe', 'gelo mash', 'gelo mashe',
                     'গত মাসে', 'গত মাস', 'গত মাসের', 'আগের মাসে')),
     ('this_month', ('this month', 'ei mash', 'ei mashe', 'ei month', 'cholti mash', 'এই মাসে', 'এই মাস', 'এ মাসে', 'চলতি মাসে')),
     ('this_year', ('this year', 'ei bochor', 'ei bochhor', 'এই বছর', 'এ বছর')),
@@ -136,7 +138,7 @@ YES = {'yes', 'y', 'yeah', 'yep', 'yup', 'sure', 'save', 'confirm', 'ok save', '
 NO = {'no', 'n', 'nope', 'cancel', 'stop it', 'dont', "don't", 'na', 'naa', 'nah', 'thak', 'bad dao', 'baad dao',
       'cancel koro', 'না', 'বাদ দাও', 'থাক', 'বাতিল', '__cancel__'}
 RECORD_VERB = re.compile(r'\b(?:received|paid|spent|got|sold|bought|dilam|diyechi|disi|pelam|pailam|peyechi|niyechi|'
-                         r'nilam|kinlam|bechlam|khoroch korlam)\b|দিলাম|দিয়েছি|দিয়েছি|পেলাম|পেয়েছি|পেয়েছি|নিলাম|'
+                         r'nilam|kinlam|bechlam|khoroch korlam)\b|(?<!\w)(?:taka|tk|টাকা|৳)\s*(?:dilo|dise|diyeche|khoroch|দিল|দিলো|দিয়েছে|দিয়েছে|খরচ)\s*$|দিলাম|দিয়েছি|দিয়েছি|পেলাম|পেয়েছি|পেয়েছি|নিলাম|'
                          r'নিয়েছি|নিয়েছি|কিনলাম|বেচলাম|খরচ করলাম', re.I)
 HAS_AMOUNT = re.compile(r'\d')
 # Safety comes before anything else: these get a fixed, careful reply and never reach a model or the ledger.
@@ -152,7 +154,7 @@ CLARIFY_ONLY = {'koto', 'kto', 'kot', 'kotto', 'how', 'much', 'taka', 'tk', 'ক
 TAX = re.compile(r'\b(?:vat|tax|taxes|nbr|tin|ait)\b|ভ্যাট|আয়কর|আয়কর|কর কত', re.I)
 FIGURE_QUESTION = re.compile(r'\b(?:koto|kto|kot|kotto|how much|how many)\b|কত', re.I)
 MINE = re.compile(r'\b(?:my|our|amar|amr|amader)\b|আমার|আমাদের', re.I)
-PERSONAL = re.compile(MINE.pattern + r'|\b(?:i|we|me|us|ami|amra|amake)\b|আমি|আমরা|আমাকে|\d|[০-৯]', re.I)
+PERSONAL = re.compile(MINE.pattern + r'|\b(?:i|we|me|us|ami|amra|amake|pari|parbo|korbo|nibo|dibo)\b|আমি|আমরা|আমাকে|পারি|পারব|করব|নেব|দেব|\d|[০-৯]', re.I)
 WHY = re.compile(r'\b(?:why|explain|difference|different|keno|parthokko|should)\b|কেন|পার্থক্য', re.I)
 # Words after "spent on" that name a time or a size, not what the money was for.
 NOT_A_NOTE = {'it', 'this', 'that', 'average', 'month', 'week', 'today', 'yesterday', 'year', 'total', 'mot', 'ekhon', 'amar', 'amr', 'ami', 'mashe', 'mash', 'aj',
@@ -263,7 +265,7 @@ def parse(text):
         or has_phrase(normalized, 'past due')
     parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke')
     parsed.question = bool(QUESTION.search(text))
-    parsed.record_like = bool(RECORD_VERB.search(text) and HAS_AMOUNT.search(normalized))
+    parsed.record_like = bool(RECORD_VERB.search(text.strip(' .।!')) and HAS_AMOUNT.search(normalized))
     scores = topic_scores(tokens)
     for phrase, topic, weight in PHRASE_BOOST:
         if has_phrase(normalized, phrase):
@@ -282,7 +284,7 @@ def parse(text):
     if not parsed.record_like and parsed.topic in (None, 'balance', 'forecast'):
         if LOW_POINT.search(text):
             parsed.topic, parsed.low_point = 'forecast', True
-        elif parsed.topic == 'balance' and LATER.search(text):
+        elif (parsed.topic == 'balance' or not parsed.topic and scores.get('balance', 0) >= 2) and LATER.search(text):
             parsed.topic = 'forecast'
     if not FIGURE_QUESTION.search(text) and not parsed.record_like:  # "how much…" is always about the books
         from api.app.chat.guide import HOW_WORDS, match

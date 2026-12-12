@@ -14,10 +14,11 @@ UNIT = '|'.join(sorted(MULTIPLIERS, key=len, reverse=True))
 AMOUNT = re.compile(rf'(?<![\d.])(\d[\d,]*(?:\.\d+)?)\s*({UNIT})?(?!\w|\s*%|\s*(?:days?|din|months?|mash|weeks?|years?|bochor|দিন|মাস|বছর))', re.I)
 RATE = r'(\d{1,2}(?:\.\d+)?)\s*(?:%|percent|shotangsho|শতাংশ|পারসেন্ট)?\s*'
 FLAT = re.compile(RATE + r'(?:interest\s*)?(?:flat|ফ্ল্যাট)', re.I)
+PLAIN_RATE = re.compile(r'\b(?:loan|rin|borrow)\b.*?(\d{1,2}(?:\.\d+)?)\s*(?:%|percent)|(\d{1,2}(?:\.\d+)?)\s*(?:%|percent)(?=.*\b(?:loan|rin)\b)|(?:ঋণ|লোন).*?(\d{1,2}(?:\.\d+)?)\s*(?:%|শতাংশ)', re.I)
 REDUCING = re.compile(RATE + r'(?:interest\s*)?(?:reducing|diminishing|declining|রিডিউসিং|ক্রমহ্রাসমান)', re.I)
 TERM = re.compile(r'(\d{1,2})\s*(months?|mash|mas|মাস|years?|bochor|bosor|বছর)', re.I)
 
-AFFORD = re.compile(r'\b(?:can i|could i|can we|should i|is it safe to)\b.{0,30}\b(?:afford|buy|spend|pay|invest|order|withdraw)\b|\bafford\b'
+AFFORD = re.compile(r'\b(?:can i|could i|can we|should i|is it safe to)\b(?!.{0,30}\b(?:get|make|ask|have)\b.{0,20}\b(?:customers?|buyers?|clients?|them)\b).{0,30}\b(?:afford|buy|spend|pay|invest|order|withdraw)\b|\bafford\b'
                     r'|\b(?:kinte|khoroch korte|dite|tulte|order korte)\b.{0,12}\b(?:parbo|pari|parbo ki)\b|(?:কিনতে|খরচ করতে|দিতে|তুলতে) (?:পারব|পারবো|পারি)', re.I)
 FIRST = re.compile(r'\b(?:bill|bills|supplier|suppliers|pay|whom)\b.{0,25}\b(?:first|urgent)\b|\b(?:kon|kar|kake)\b.{0,20}\bage\b'
                    r'|কোন বিল.{0,12}(?:আগে|প্রথমে)|কাকে আগে|কার বিল আগে', re.I)
@@ -27,6 +28,16 @@ TOP = re.compile(r'\b(?:biggest|largest|most|highest|top|where|kothay|kothai|kon
 ON = re.compile(r'\b(?:spend|spent|expense|expenses|cost|costs|paid)\b.{0,25}?\b(?:on|for)\s+(?:the |my )?([a-z][a-z ]{2,30}?)(?:\s+(?:this|last|in|so far|today|yesterday)\b|\W*$)', re.I)
 SPENT_IN = re.compile(r'^\W*(?:(?:ei|goto|aj|ajke) ?(?:mash|mashe|shoptah\w*)? )?([a-zঀ-৿]{3,20})\s*(?:er jonno|e|te|এ|তে|র জন্য)?\s+(?:koto|কত)\s+(?:taka |টাকা )?(?:khoroch|khorch|খরচ)', re.I)
 
+STAFF = re.compile(r'\b(?:employees?|staff|workers?|kormochari|karmochari|salar(?:y|ies)|wages|beton)\b|কর্মচারী|কর্মী|বেতন', re.I)
+STAFF_ASK = re.compile(r'\b(?:who|list|how many|how much|koto|total|unpaid|baki|ke ke|kara)\b|কত|কে কে|কারা|তালিকা|বাকি', re.I)
+RUNWAY = re.compile(r'\b(?:how (?:long|many (?:days|weeks|months))|koto ?din)\b.{0,40}\b(?:last|survive|run|cholbe|cholte|tikbo|tikbe)\b|\brunway\b'
+                    r'|\b(?:no|without|zero) sales\b|\bbikri (?:bondho|na) (?:hole|thakle|hoile)\b|কত ?দিন.{0,20}(?:চলবে|চলতে|টিকব)|বিক্রি (?:বন্ধ|না) হলে', re.I)
+CALL = re.compile(r'\b(?:which|kon) customers?\b.{0,30}\b(?:risk\w*|jhuki\w*)\b|\b(?:who|whom|which customer)\b.{0,25}\b(?:call|chase|remind|phone|follow up)\b|\b(?:kake|kon customer)\b.{0,20}\b(?:phone|call|tagada)\b'
+                  r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)', re.I)
+CAUSE = re.compile(r'\b(?:why|keno|reason)\b|কেন', re.I)
+MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|costs?)\b.{0,30}\b(?:down|less|lower|drop\w*|fall\w*|fell|up|more|high\w*|increase\w*|kom\w*|beshi|bar\w*)\b'
+                   r'|\b(?:kom|beshi)\b.{0,20}\b(?:cash|taka|khoroch)\b|(?:নগদ|টাকা|খরচ).{0,20}(?:কম|বেশি|বেড়ে|বাড়)', re.I)
+
 
 def wants(text, p):
     """Which of these questions the message asks, or None."""
@@ -35,6 +46,16 @@ def wants(text, p):
         return 'loan'
     if p.record_like and not p.question:
         return None
+    if PLAIN_RATE.search(normalize_percent(text)) and not REDUCING.search(normalize_percent(text)):
+        return 'loan'
+    if RUNWAY.search(text):
+        return 'runway'
+    if CALL.search(text):
+        return 'call'
+    if STAFF.search(text) and STAFF_ASK.search(text) and not AFFORD.search(text) and not p.low_point and not TOP.search(text) and not ON.search(text):
+        return 'staff'
+    if CAUSE.search(text) and MOVED.search(text) and p.window:
+        return 'cause'
     if FIRST.search(text) and (p.topic in (None, 'payables') or 'age' in p.tokens):
         return 'first'
     if AFFORD.search(text):
@@ -148,7 +169,110 @@ def answer(db, ctx, text, p, lang, ds, kind):
         return bills(ds, kind, lang, m, day)
     if kind == 'compare':
         return compare(ds, lang, m)
+    if kind == 'runway':
+        return runway(db, ctx.business, ds, lang, m)
+    if kind == 'call':
+        return call(db, ctx, ds, lang, m, day)
+    if kind == 'staff':
+        return staff(db, ctx, lang, m)
+    if kind == 'cause':
+        return cause(db, ctx, ds, text, p, lang, m)
     return spent(db, ctx, ds, text, p, lang, m)
+
+
+def runway(db, business, ds, lang, m):
+    """How long today's cash covers the usual daily spending if no money comes in. Uses the last 90 days, or fewer for new books."""
+    from api.app.chat.brain import count, figure
+    out = [e for e in ds.events if e.direction == 'outflow' and e.status == 'cleared' and ds.as_of - timedelta(days=90) < e.effective_on <= ds.as_of]
+    span = min(90, (ds.as_of - min((e.effective_on for e in out), default=ds.as_of)).days + 1)
+    cash, spend = figure(db, business, 'balance', None, ds)['amount_minor'], sum(e.amount_minor for e in out)
+    big = max((e.amount_minor for e in out), default=0)
+    once = big if len(out) > 3 and big * 5 > spend * 2 else 0  # one machine is not a daily cost
+    spend -= once
+    if not spend or span < 14:
+        return {'en': 'I need at least two weeks of expenses to work that out. Keep recording what you spend.',
+                'bl': 'Eta ber korte ontoto dui shoptaher khoroch lage. Khoroch likhte thakun.', 'bn': 'এটা বের করতে অন্তত দুই সপ্তাহের খরচ লাগে। খরচ লিখতে থাকুন।'}[lang]
+    owed = sum(b.amount_minor for b in ds.invoices if b.status == 'open')
+    each, days, left = spend // span // 100 * 100, max(0, cash) * span // spend, max(0, cash - owed) * span // spend
+    n, rest, back = count(days, lang), count(left, lang), count(span, lang)
+    text = {'en': f'With no sales at all, {m(cash)} covers about {n} days. You spent about {m(each)} a day over the last {back} days.',
+            'bl': f'Kono bikri na hole {m(cash)} diye pray {n} din cholbe. Goto {back} dine din-e gore {m(each)} khoroch hoyeche.',
+            'bn': f'কোনো বিক্রি না হলে {m(cash)} দিয়ে প্রায় {n} দিন চলবে। গত {back} দিনে দিনে গড়ে {m(each)} খরচ হয়েছে।'}[lang]
+    if once:
+        text += {'en': f' One large payment of {m(once)} is left out of that average.', 'bl': f' Ekbar-er boro khoroch {m(once)} ei gore dhora hoy ni.',
+                 'bn': f' একবারের বড় খরচ {m(once)} এই গড়ে ধরা হয়নি।'}[lang]
+    if not owed:
+        return text
+    if cash <= owed:
+        return text + {'en': f' Open supplier bills of {m(owed)} are more than the cash you have.', 'bl': f' Kintu supplier-der khola bill {m(owed)}, ja hater cash er cheye beshi.',
+                       'bn': f' কিন্তু সাপ্লায়ারদের খোলা বিল {m(owed)}, যা হাতের নগদের চেয়ে বেশি।'}[lang]
+    return text + {'en': f' If you also pay the open supplier bills of {m(owed)}, it covers about {rest} days.',
+                   'bl': f' Supplier-der khola bill {m(owed)} shodh korle cholbe pray {rest} din.',
+                   'bn': f' সাপ্লায়ারদের খোলা বিল {m(owed)} শোধ করলে চলবে প্রায় {rest} দিন।'}[lang]
+
+
+def call(db, ctx, ds, lang, m, day):
+    """Which customer to chase first: money already late, then money that will probably come late, the larger first."""
+    from api.app.receivables import customer_book
+    from api.app.services.radar import expected
+    if ctx.role != 'owner':
+        return None
+    names = {c['id']: c['name'] for c in customer_book(db, ctx.business)['customers'] if c['name']}
+    people = {}
+    for i in expected(db, ctx.business, ds, ds.as_of):
+        due, likely = date.fromisoformat(i['due_on']), date.fromisoformat(i['expected_on'])
+        late = due < ds.as_of
+        if late or likely > due:
+            seen = people.setdefault(i['customer_id'], [False, 0, due, likely])
+            people[i['customer_id']] = [seen[0] or late, seen[1] + i['amount_minor'], min(seen[2], due), max(seen[3], likely)]
+    rows = sorted(people.items(), key=lambda r: (not r[1][0], -r[1][1]))[:3]
+    if not rows:
+        return {'en': 'Nobody is late, and no open invoice looks likely to be. No call is needed today.', 'bl': 'Keu deri koreni, ar deri howar moto khola invoice o nei. Aj phone korar dorkar nei.',
+                'bn': 'কেউ দেরি করেনি, আর দেরি হওয়ার মতো খোলা ইনভয়েসও নেই। আজ ফোন করার দরকার নেই।'}[lang]
+    from api.app.chat.brain import count
+    head = {'en': 'Call in this order:', 'bl': 'Ei krome phone korun:', 'bn': 'এই ক্রমে ফোন করুন:'}[lang]
+    lines = []
+    for n, (who, (late, owed, due, likely)) in enumerate(rows, 1):
+        why = {'en': f'overdue since {day(due)}' if late else f'due {day(due)}, but usually pays late, so expect about {day(likely)}',
+               'bl': f'{day(due)} theke bokeya' if late else f'tarikh {day(due)}, kintu shadharonoto deri kore, asha kora jay {day(likely)}',
+               'bn': f'{day(due)} থেকে বকেয়া' if late else f'তারিখ {day(due)}, কিন্তু সাধারণত দেরি করে, আশা করা যায় {day(likely)}'}[lang]
+        lines.append(f'{count(n, lang)}. {names.get(who, "?")}: {m(owed)} · {why}')
+    return '\n'.join([head, *lines])
+
+
+def staff(db, ctx, lang, m):
+    """Who is on the payroll and what is still unpaid this month. Owner only, like the Payroll page."""
+    from api.app import payroll
+    from api.app.accounts import today_bd
+    from api.app.chat.brain import count
+    if ctx.role != 'owner':
+        return {'en': 'Only the owner can see payroll.', 'bl': 'Beton er hisab shudhu owner dekhte paren.', 'bn': 'বেতনের হিসাব শুধু মালিক দেখতে পারেন।'}[lang]
+    people = [e for e in payroll.employees(db, ctx.business) if e['status'] == 'active']
+    if not people:
+        return {'en': 'No employee is on the Payroll page yet. Open Payroll → Add employee, and I can answer this.',
+                'bl': 'Payroll page-e ekhono kono kormochari nei. Payroll → Add employee diye jog korun, tarpor ami bolte parbo.',
+                'bn': 'Payroll পেজে এখনো কোনো কর্মচারী নেই। Payroll → Add employee দিয়ে যোগ করুন, তারপর আমি বলতে পারব।'}[lang]
+    paid = {r[0] for r in db.execute("SELECT employee_id FROM payroll_payments WHERE business_id=? AND period=? AND kind='salary'", (ctx.business, str(today_bd())[:7])).fetchall()}
+    total, due = sum(e['salary_minor'] for e in people), sum(e['salary_minor'] for e in people if e['id'] not in paid)
+    n = count(len(people), lang)
+    head = {'en': f'{n} active {"employee" if len(people) == 1 else "employees"}, {m(total)} a month. Still to pay this month: {m(due)}.',
+            'bl': f'{n} jon kormochari, mashe mot beton {m(total)}. Ei mashe dite baki {m(due)}.',
+            'bn': f'{n} জন কর্মচারী, মাসে মোট বেতন {m(total)}। এই মাসে দিতে বাকি {m(due)}।'}[lang]
+    done = {'en': 'paid', 'bl': 'deya hoyeche', 'bn': 'দেওয়া হয়েছে'}[lang]
+    return '\n'.join([head] + [f'• {e["name"]}: {m(e["salary_minor"])}' + (f' · {done}' if e['id'] in paid else '') for e in people[:8]])
+
+
+def cause(db, ctx, ds, text, p, lang, m):
+    """Why cash moved in a period: what came in, what went out and the biggest costs. The reasons come from the entries, not a guess."""
+    from api.app.chat.brain import window_text
+    from api.app.copilot.books import window_days
+    start, end = window_days(p.window, ds.opening_on)
+    came, went = (sum(e.amount_minor for e in ds.events if e.direction == d and e.status == 'cleared' and start <= e.effective_on <= end) for d in ('inflow', 'outflow'))
+    when, gap = window_text(lang, p.window), came - went
+    head = {'en': f'Money in {when} was {m(came)} and money out was {m(went)}, so cash went {"up" if gap >= 0 else "down"} by {m(abs(gap))}.',
+            'bl': f'{when.capitalize()} esheche {m(came)} ar khoroch {m(went)}, tai cash {m(abs(gap))} {"bereche" if gap >= 0 else "komeche"}.',
+            'bn': f'{when} এসেছে {m(came)} আর খরচ {m(went)}, তাই নগদ {m(abs(gap))} {"বেড়েছে" if gap >= 0 else "কমেছে"}।'}[lang]
+    return head + ('\n' + spent(db, ctx, ds, '', p, lang, m) if went and ctx.role == 'owner' else '')
 
 
 def afford(db, business, ds, value, lang, m, day):
@@ -276,6 +400,8 @@ def loan(text, lang):
     said = normalize_percent(text)
     flat, other, term = FLAT.search(said), REDUCING.search(said), TERM.search(said)
     months = 12 if not term else int(term[1]) * (1 if term[2][0].lower() in 'mম' else 12)
+    if not flat and 2 <= months <= 60:
+        return plain_loan(said, months, lang)
     if not flat or not 2 <= months <= 60:
         return None
     rate = Fraction(flat[1])
@@ -298,6 +424,22 @@ def loan(text, lang):
     last = {'en': 'Fees are not counted. Put both offers into Loans to include them.' if other else 'Fees are not counted. Open Loans to add them.',
             'bl': 'Fee dhora hoy ni. Fee shoho dekhte Loans page-e offer likhun.', 'bn': 'ফি ধরা হয়নি। ফি সহ দেখতে Loans পেজে অফার লিখুন।'}[lang]
     return ' '.join(x for x in (first, second, last) if x)
+
+
+def plain_loan(said, months, lang):
+    """A loan rate with no word on how interest is charged: show both meanings, because the cost is very different."""
+    from api.app.chat.brain import count
+    rate = Fraction(next(g for g in PLAIN_RATE.search(said).groups() if g))
+    if not 0 < rate <= 60:
+        return None
+    n, shown = count(months, lang), count(f'{float(rate):g}', lang)
+    flat, real = count(yearly(rate * months / 12, months, 'flat_per_term'), lang), count(yearly(rate, months, 'annual_reducing'), lang)
+    return {'en': f'First ask the lender if {shown}% is flat or reducing. Over {n} months, {shown}% flat really costs about {flat}% a year, and {shown}% reducing about {real}%. '
+                  'Fees are not counted. Write the offer in Loans to add them and to see if your cash can carry the instalments.',
+            'bl': f'Age bank ke jiggesh korun {shown}% flat na reducing. {n} mashe {shown}% flat er ashol khoroch bochhore pray {flat}%, ar reducing hole pray {real}%. '
+                  'Fee dhora hoy ni. Loans page-e offer likhle fee shoho khoroch ar kisti apnar cash-e kulabe kina dekhbe.',
+            'bn': f'আগে ব্যাংককে জিজ্ঞেস করুন {shown}% ফ্ল্যাট না রিডিউসিং। {n} মাসে {shown}% ফ্ল্যাটের আসল খরচ বছরে প্রায় {flat}%, আর রিডিউসিং হলে প্রায় {real}%। '
+                  'ফি ধরা হয়নি। Loans পেজে অফার লিখলে ফি সহ খরচ আর কিস্তি আপনার নগদে কুলাবে কিনা দেখা যাবে।'}[lang]
 
 
 def yearly(rate, months, kind):

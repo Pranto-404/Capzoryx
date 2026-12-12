@@ -124,3 +124,44 @@ def test_help_and_finance_words(shop):
                                         ('in 15 days', None), ('12%', None), ('12 months', None)])
 def test_amount_in_a_question(text, value):
     assert owner.amount(text) == value
+
+
+def test_days_left_without_sales_uses_daily_costs_only(shop):
+    """440,000 of fabric and 180,000 of wages in the last 69 days is 8,985 a day. The one machine is not a daily cost."""
+    said = shop('how many days can I survive without sales')['text']
+    assert 'about 16 days' in said and '৳8,985 a day over the last 69 days' in said and '৳10,60,000 is left out' in said
+    assert 'pray 16 din' in shop('bikri bondho hole koto din cholbe')['text'] and '১৬ দিন' in shop('বিক্রি বন্ধ হলে কত দিন চলবে')['text']
+
+
+def test_who_to_call_first_puts_late_money_before_large_money(shop):
+    said = shop('who should I call first today')['text'].split('\n')
+    assert said[1].startswith('1. Meghna Stores: ৳80,000 · overdue') and said[2].startswith('2. Karim Traders: ৳6,00,000')
+    assert 'Karim Traders' in shop('karim ke aro baki dibo?')['text'] and '20 din deri' in shop('Karim ki time e taka dey?')['text']
+
+
+def test_why_cash_fell_names_the_entries(shop):
+    said = shop('why did my cash go down last month')['text']
+    assert 'went down by ৳6,30,000' in said and 'New sewing machines' in said
+    assert shop('gato mashe khoroch beshi keno')['text'].startswith('Goto mashe esheche')
+
+
+def test_loan_rate_without_its_kind_shows_both_costs(shop):
+    said = shop('should I take a loan of 5 lakh at 12% for 12 months')['text']
+    assert 'flat or reducing' in said and '24.1%' in said and '12.7%' in said
+
+
+def test_payroll_questions(shop):
+    assert 'No employee is on the Payroll page' in shop('who are my employees')['text']
+    c = shop.__closure__[0].cell_contents
+    for name, pay in (('Hasina Begum', 1200000), ('Jalal Uddin', 1500000)):
+        assert c.post('/api/payroll/employees', json={'name': name, 'designation': 'Operator', 'salary_minor': pay}).status_code == 201
+    said = shop('how much salary do I pay per month')['text']
+    assert said.startswith('2 active employees, ৳27,000 a month. Still to pay this month: ৳27,000.') and 'Hasina Begum: ৳12,000' in said
+    assert shop('কর্মচারীদের বেতন কত?')['text'].startswith('২ জন কর্মচারী')
+
+
+def test_an_expense_said_without_a_verb_is_an_entry_not_a_question(shop):
+    for text in ('চা বাবদ ৫০০ টাকা খরচ', 'Karim 5000 taka dilo'):
+        assert understand.parse(text).record_like, text
+    for text in ('Karim koto taka dilo', 'এই মাসে কত টাকা খরচ', 'jodi Karim 5000 na dey'):
+        assert not understand.parse(text).record_like, text

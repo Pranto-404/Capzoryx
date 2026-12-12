@@ -645,6 +645,8 @@ def _decide(db, ctx, text):
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
         facts = context.gather(db, ctx.business, ctx.role)  # already inside the caller's transaction
         # Without a profile only "what is my business?" gets the set-up hint; other questions can still use the model.
+        if about == 'profile' and not facts.get('profile') and facts.get('owner') and HEALTH.search(text):
+            return Reply(summary(db, ctx, lang, read_cache.dataset(db, ctx.business)), lang=lang)
         if facts.get('profile') or about == 'profile' or not facts.get('owner') or not (ctx.allow_llm and llm_available(db, ctx.business)):
             return Reply(business_answers.answer(about, facts, lang), lang=lang)
 
@@ -720,11 +722,17 @@ def _decide(db, ctx, text):
     save_state(db, ctx, lang, keep_topic=True)
     if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
         return Reply('', llm=text, lang=lang)
-    return without_model(text, lang)
+    reply = without_model(text, lang)
+    if not reply.understood and ctx.chat_enabled:  # "can I delay the Padma payment?": show what the books say about the name
+        linked = links.answer(db, ctx, text, lang, read_cache.dataset(db, ctx.business), 'about')
+        if linked:
+            return Reply(linked, lang=lang, route='links')
+    return reply
 
 
-REASON = re.compile(r"\b(?:why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
-                    r"explain|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
+REASON = re.compile(r"\b(?:ki ki|why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
+                    r"explain|accurate|trust|reliable|kotota (?:thik|shothik|sothik)|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
+HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|valo|kharap|cholche)\b|ভালো|খারাপ|চলছে', re.I)
 PROFITABLE = re.compile(r'\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
 INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.

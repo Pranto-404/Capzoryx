@@ -197,7 +197,7 @@ Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often ea
 
 {{diagram:rag}}
 
-The guide has 18 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
+The guide has 19 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
 
 {{retrieval}}
 

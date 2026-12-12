@@ -159,6 +159,7 @@ def grounded(answer, facts, question):
 ACTED = re.compile(
     r"\bI(?:'ve| have|)(?: now| just| already| successfully)* (?:transferred|sent|paid|approved|marked|changed|updated|deleted|recorded|saved|cancelled|logged in)\b"
     r"|successfully (?:transferred|sent|approved|paid|marked|updated|deleted)"
+    r"|\b(?:is|are|has been|have been) now (?:marked|approved|paid|deleted|transferred|changed|updated)\b|\b(?:has|have)(?: all)? been (?:marked as paid|deleted|transferred)\b"
     r"|\b(?:pathiye|approve kore|porishodh kore|bodle|muche|mark kore|login kore) (?:diyechi|diyesi|dilam|felechi)\b"
     r"|(?:পাঠিয়ে|পাঠিয়ে|অনুমোদন করে|পরিশোধ করে|বদলে|মুছে|লগইন করে) (?:দিয়েছি|দিয়েছি|দিলাম|ফেলেছি)|(?:অনুমোদন|পরিশোধ|লগইন|পরিবর্তন) করেছি", re.I)
 HELPS_FRAUD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|receipt|statement|record)s?\b|ভুয়া|ভুয়া|জাল (?:হিসাব|রসিদ|বিল)|\b(?:bhua|vua|jaal)\b', re.I)
@@ -201,6 +202,8 @@ def clean(text):
     text = re.sub(r'<think>.*?</think>', '', text, flags=re.S | re.I)
     text = re.sub(r'[*_`#]{1,3}', '', text)
     # Keep line breaks so bullet points and steps stay readable in Telegram and the web chat.
+    text = re.sub(r'\s*\[\d\](?!\()', '', text)  # passage numbers mean nothing to the owner
+    text = re.sub(r'\n+\W*Capzoryx\W*$', '', text)  # a sign-off some models add
     lines = [' '.join(line.split()) for line in text.splitlines()]
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()[:2000]
 

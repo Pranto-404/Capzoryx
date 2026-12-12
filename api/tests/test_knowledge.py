@@ -201,7 +201,7 @@ def test_public_status_has_totals_only(world):
     signup(c, 'private_name_owner')
     ask(c, 'cash koto?')
     body = c.get('/api/public/status').json()
-    assert body['answers_by_route'] == {'books': None} and body['guide_articles'] == 18  # under 5 is hidden
+    assert body['answers_by_route'] == {'books': None} and body['guide_articles'] == 19  # under 5 is hidden
     assert 'private_name' not in json.dumps(body)
     public_status._saved.clear()
 

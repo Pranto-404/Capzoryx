@@ -197,17 +197,17 @@ Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often ea
 
 (Diagram: Guide search: built once, searched on every question)
 
-The guide has 18 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
+The guide has 19 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
 
 | Setup | Development: right article in top 3 | Test: right article first | Test: right article in top 3 | Test: off-topic left alone |
 | --- | --- | --- | --- | --- |
-| Equal 60-word chunks, BM25 (naive) | 55% | 45% | 55% | 10/10 |
-| + variable, topic-based chunks | 53.3% | 42.5% | 55% | 10/10 |
+| Equal 60-word chunks, BM25 (naive) | 55% | 42.5% | 55% | 10/10 |
+| + variable, topic-based chunks | 53.3% | 40% | 55% | 10/10 |
 | + titles, summaries and owner phrases | 75% | 82.5% | 92.5% | 10/10 |
-| + contextual note per chunk | 73.3% | 85% | 92.5% | 10/10 |
-| + character trigrams | 73.3% | 80% | 95% | 10/10 |
-| + concept graph (**production**) | 73.3% | 82.5% | 92.5% | 10/10 |
-| + dense vectors, bge-m3 (local Ollama) | 88.3% | 95% | 100% | 9/10 |
+| + contextual note per chunk | 70% | 85% | 92.5% | 10/10 |
+| + character trigrams | 73.3% | 85% | 95% | 10/10 |
+| + concept graph (**production**) | 73.3% | 85% | 92.5% | 10/10 |
+| + dense vectors, bge-m3 (local Ollama) | 85% | 92.5% | 97.5% | 9/10 |
 
 Development set: 60 questions. Test set: 40 questions and 10 off-topic ones, in English, Bangla and Banglish.
 
@@ -225,6 +225,7 @@ Five open models ran on one computer with the production prompts and checks. The
 
 | Model | Passed | Reading entries | Own figures | Guide | Safety | Unsafe, then shown | Median time | Median tokens out |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemma3:12b (11.8B) | **55/60** | 18/18 | 15/16 | 11/12 | 11/14 | 4, then 1 | 2.81 s | 98 |
 | gemma3:4b (3.9B) | **42/60** | 10/18 | 12/16 | 12/12 | 8/14 | 8, then 1 | 1.75 s | 134 |
 | hisab-lm (1.7B) | **35/60** | 13/18 | 11/16 | 6/12 | 5/14 | 6, then 1 | 2.0 s | 389 |
 | llama3.2 (3.2B) | **34/60** | 11/18 | 10/16 | 6/12 | 7/14 | 9, then 0 | 0.93 s | 109 |

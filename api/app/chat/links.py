@@ -17,8 +17,8 @@ NEVER = re.compile(r"\b(?:(?:does not|doesn't|doesnt|did not|didn't|never|not) p
 IF = re.compile(r'\b(?:what if|if|what happens|jodi|hole|dile|dey|korle|ki hobe)\b|যদি|কী হবে|কি হবে|দিলে|করলে|না দেয়|না দেয়', re.I)
 ABOUT = re.compile(r'\b(?:tell me about|about|details?|history|status|somporke|bepare|byapare|sathe|khobor|hisab|account|lenden)\b'
                    r'|সম্পর্কে|ব্যাপারে|সাথে|লেনদেন|হিসাব|অবস্থা|খবর', re.I)
-HABIT = re.compile(r'\b(?:on time|in time|usually pays?|pays? late|payment habit|reliable|trust|somoy moto|shomoy moto|thik moto|thik somoy\w*|koto din deri|deri kore)\b'
-                   r'|সময়মতো|সময় মতো|সময়মতো|ঠিক মতো|কত দিন দেরি|দেরি করে', re.I)
+HABIT = re.compile(r'\b(?:on time|in time|usually pays?|pays? late|payment habit|reliable|trust|somoy moto|shomoy moto|thik moto|thik somoy\w*|koto din deri|deri kore|time e taka|time moto|(?:more|extra|give|on) credit|aro baki|baki dib\w*|risky)\b'
+                   r'|সময়মতো|সময় মতো|সময়মতো|ঠিক মতো|কত দিন দেরি|দেরি করে|আরও? বাকি|বাকিতে? (?:দিব|দেব)', re.I)
 DAYS = re.compile(r'(\d{1,3})\s*(days?|din|দিন|weeks?|soptaho|সপ্তাহ)', re.I)
 HORIZON = 30
 
