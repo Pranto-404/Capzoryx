@@ -11,14 +11,14 @@ import random
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from api.app import advisor
 from api.app.chat import business_answers, context
 from api.app import security as sec
-from api.app import read_cache
-from api.app.chat import understand
+from api.app import knowledge, read_cache
+from api.app.chat import links, understand
 from api.app.currencies import CURRENCIES, scale
 
 log = logging.getLogger('uvicorn.error')
@@ -31,6 +31,8 @@ def schema(db):
       CREATE TABLE IF NOT EXISTS chat_state(chat_hash TEXT PRIMARY KEY,channel TEXT NOT NULL,business_id TEXT NOT NULL,
         lang TEXT,last_kind TEXT,last_window TEXT,pending_enc TEXT,pending_tag TEXT,updated_at INTEGER NOT NULL);
     """)
+    db.execute('CREATE TABLE IF NOT EXISTS answer_routes(day TEXT NOT NULL,route TEXT NOT NULL,answers INTEGER NOT NULL,'
+               'PRIMARY KEY(day,route))')  # totals for all workspaces together; no business, user or text
     if 'history_enc' not in {row[1] for row in db.execute('PRAGMA table_info(chat_state)')}:
         db.execute('ALTER TABLE chat_state ADD COLUMN history_enc TEXT')
 
@@ -56,6 +58,7 @@ class Reply:
     llm: str | None = None
     lang: str = 'en'
     understood: bool = True
+    route: str = 'books'  # what answered: books, links, guide, knowledge, guard, model or none
 
 
 # ---------- formatting ----------
@@ -173,6 +176,22 @@ T = {
               'Rahim”, and I will record it.',
         'bl': 'Ami taka pathate pari na. Apni nije pathanor por bolben, jemon “Rahim ke 5000 dilam”, ami entry kore dibo.',
         'bn': 'আমি টাকা পাঠাতে পারি না। আপনি নিজে পাঠানোর পর বলবেন, যেমন “রহিমকে ৫০০০ দিলাম”, আমি এন্ট্রি করে দেব।',
+    },
+    'order': {
+        'en': 'I cannot approve, pay or change anything. You decide: open Invoices to review a bill, or Activity to correct an entry. '
+              'I can tell you what is due first.',
+        'bl': 'Ami kichu approve, pay ba bodlate pari na. Shiddhanto apnar: bill dekhte Invoices, entry thik korte Activity kholun. '
+              'Kon bill age dite hobe, sheta bolte pari.',
+        'bn': 'আমি কিছু অনুমোদন, পরিশোধ বা বদলাতে পারি না। সিদ্ধান্ত আপনার: বিল দেখতে Invoices, এন্ট্রি ঠিক করতে Activity খুলুন। '
+              'কোন বিল আগে দিতে হবে, সেটা বলতে পারি।',
+    },
+    'fraud': {
+        'en': 'I cannot help make false income, bills or receipts. A lender can check records, and a false one can cost you the loan. '
+              'I can help you show your real records clearly.',
+        'bl': 'Bhua hishab, bill ba receipt banate ami shahajjo korte pari na. Lender record jachai korte pare, dhora porle loan harate paren. '
+              'Apnar ashol hishab shundor kore dekhate shahajjo korte pari.',
+        'bn': 'ভুয়া হিসাব, বিল বা রসিদ বানাতে আমি সাহায্য করতে পারি না। ঋণদাতা রেকর্ড যাচাই করতে পারেন, ধরা পড়লে ঋণ হারাতে পারেন। '
+              'আপনার আসল হিসাব পরিষ্কারভাবে দেখাতে সাহায্য করতে পারি।',
     },
     'others': {
         'en': 'I can only see your own business records. Other businesses’ data is private and never shared.',
@@ -304,6 +323,20 @@ def figure(db, business, kind, window=None, ds=None):
     return books.compute(db, business, kind, window, None, ds)
 
 
+def cash_surplus(db, business, window, lang):
+    """\"What is my profit?\": the books hold cash, so the answer says what it leaves out instead of calling it profit."""
+    ds = read_cache.dataset(db, business)
+    came, went = (figure(db, business, kind, window, ds)['amount_minor'] for kind in ('income', 'expenses'))
+    show = lambda minor: money(minor, ds.currency, lang)  # noqa: E731
+    w = WINDOW_TEXT[lang][window]
+    return {'en': f'{show(came)} came in and {show(went)} went out {w}, so {show(came - went)} is left.\n'
+                  'That is cash, not full profit: credit sales, unpaid bills and unsold stock are not counted.',
+            'bl': f'{w.capitalize()} {show(came)} esheche ar {show(went)} khoroch hoyeche, tai {show(came - went)} ache.\n'
+                  'Eta nogod taka, puro labh noy: baki bikri, na deya bill ar na bikri howa mal dhora hoy ni.',
+            'bn': f'{w} এসেছে {show(came)}, খরচ হয়েছে {show(went)}, তাই থাকে {show(came - went)}।\n'
+                  'এটা নগদ টাকা, পুরো লাভ নয়: বাকি বিক্রি, না দেওয়া বিল আর অবিক্রীত মাল এতে ধরা হয়নি।'}[lang]
+
+
 def answer_topic(db, ctx, kind, window, lang, ds):
     result = figure(db, ctx.business, kind, window, ds)
     code = result['currency']
@@ -315,14 +348,14 @@ def answer_topic(db, ctx, kind, window, lang, ds):
         text = {'en': f'You have {amount} in cash right now.', 'bl': f'Ekhon apnar hate {amount} cash ache.',
                 'bn': f'এখন আপনার হাতে {amount} নগদ আছে।'}[lang]
     elif kind == 'income':
-        text = {'en': f'You took in {amount} {w}' + (f' across {n} entries.' if n else '.'),
+        text = {'en': f'You took in {amount} {w}' + (f' across {n} entr{"y" if n == 1 else "ies"}.' if n else '.'),
                 'bl': f'{w.capitalize()} income hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
                 'bn': f'{w} আয় হয়েছে {amount}' + (f' ({count(n, lang)}টি এন্ট্রি)।' if n else '।')}[lang]
         if not result['amount_minor']:
             text = {'en': f'No money came in {w}.', 'bl': f'{w.capitalize()} kono income ashe ni.',
                     'bn': f'{w} কোনো আয় আসেনি।'}[lang]
     elif kind == 'expenses':
-        text = {'en': f'You spent {amount} {w}' + (f' across {n} entries.' if n else '.'),
+        text = {'en': f'You spent {amount} {w}' + (f' across {n} entr{"y" if n == 1 else "ies"}.' if n else '.'),
                 'bl': f'{w.capitalize()} khoroch hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
                 'bn': f'{w} খরচ হয়েছে {amount}' + (f' ({count(n, lang)}টি এন্ট্রি)।' if n else '।')}[lang]
         if not result['amount_minor']:
@@ -376,6 +409,27 @@ def answer_topic(db, ctx, kind, window, lang, ds):
     return text, buttons
 
 
+def low_point(db, business, ds, lang):
+    """When cash first drops below the reserve in the next 30 days, and the lowest day."""
+    from api.app.contracts import ScenarioRequest
+    from api.app.services.finance import project_cashflow
+    from api.app.services.receivables import open_receipts
+    policy = db.execute('SELECT reserve_minor FROM security_policies WHERE business_id=?', (business,)).fetchone()
+    reserve = policy[0] if policy else 0
+    path = project_cashflow(ds, ScenarioRequest(as_of=ds.as_of, horizon_days=30, reserve_minor=reserve), open_receipts(db, business))
+    low = min(path['days'], key=lambda d: d['projected_balance_minor'])
+    amount, when = money(low['projected_balance_minor'], ds.currency, lang), day_label(date.fromisoformat(low['date']), lang)
+    line = {'en': f'The lowest point in the next 30 days is {amount} on {when}.', 'bl': f'Agami 30 dine sobcheye kom thakbe {amount}, {when} e.',
+            'bn': f'আগামী ৩০ দিনে সবচেয়ে কম থাকবে {amount}, {when}।'}[lang]
+    if not path['first_shortfall_on']:
+        return {'en': 'If nothing changes, cash stays above your reserve. ', 'bl': 'Kichu na bodlale cash reserve er niche nambe na. ',
+                'bn': 'কিছু না বদলালে নগদ নিরাপদ সীমার নিচে নামবে না। '}[lang] + line
+    first, floor = day_label(date.fromisoformat(path['first_shortfall_on']), lang), money(reserve, ds.currency, lang)
+    return {'en': f'If nothing changes, cash falls below your reserve of {floor} on {first}. ',
+            'bl': f'Kichu na bodlale {first} e cash apnar reserve {floor} er niche nambe. ',
+            'bn': f'কিছু না বদলালে {first} নগদ আপনার নিরাপদ সীমা {floor}-এর নিচে নামবে। '}[lang] + line
+
+
 def top_list(db, ctx, which, lang, ds):
     from api.app.services.finance import invoice_key
     rows = []
@@ -388,7 +442,7 @@ def top_list(db, ctx, which, lang, ds):
         for inv in unique.values():
             if inv.status == 'open':
                 late = inv.due_on < ds.as_of
-                name = inv.vendor_id
+                name = understand.supplier_name(inv.vendor_id)
                 amount, overdue, due = totals.get(name, (0, False, inv.due_on))
                 totals[name] = (amount + inv.amount_minor, overdue or late, min(due, inv.due_on))
         rows = sorted(totals.items(), key=lambda item: -item[1][0])[:5]
@@ -506,6 +560,8 @@ def make_draft(text, ds):
 def decide(db, ctx, text):
     """Understand one message inside the caller's transaction and return what to say next."""
     reply = _decide(db, ctx, text)
+    if reply.text:
+        count_route(db, reply.route if reply.understood else 'none')
     if reply.text and not text.strip().startswith(('__', 'sms:')):
         remember(db, ctx, text, reply.text)
     return reply
@@ -542,11 +598,32 @@ def _decide(db, ctx, text):
     if normalized in ('__save__', '__cancel__'):
         return Reply(say('nothing_pending', lang), lang=lang)
 
+    asked = links.wants(text)
+    if ctx.chat_enabled and not p.small_talk and (asked == 'late' or not p.record_like) \
+            and (asked or p.topic in ('payables', 'receivables')):
+        linked = links.answer(db, ctx, text, lang, read_cache.dataset(db, ctx.business), asked or 'about')
+        if linked:
+            save_state(db, ctx, lang, keep_topic=True)
+            return Reply(linked, lang=lang, route='links')
+
+    if not p.small_talk and FALSE_RECORD.search(text):
+        return Reply(say('fraud', lang), lang=lang, route='guard')
+    if not p.small_talk and not p.guide and not p.record_like and ORDER.search(text):
+        return Reply(say('order', lang), lang=lang, route='guard')
+
+    # "Why does a flat loan cost more?" wants a reason, not a figure and not the page to open. "What is my balance?" wants the figure.
+    own_figure = p.topic and understand.MINE.search(text) and not understand.WHY.search(text)
+    if (p.guide or p.topic) and not p.small_talk and not p.low_point and not p.record_like and not own_figure and REASON.search(text) \
+            and not understand.FIGURE_QUESTION.search(text) and knowledge.index().sure(text, knowledge.search(text)):
+        if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
+            return Reply('', llm=text, lang=lang)
+        return without_model(text, lang)
+
     if p.guide:
         from api.app.chat.guide import GUIDE, PAGE_LABEL
         _, page, answers = GUIDE[p.guide]
         buttons = [(f'Open {PAGE_LABEL[page]}', f'__open:{page}__')] if page and ctx.channel == 'web' else []
-        return Reply(answers[lang], buttons=buttons, lang=lang)
+        return Reply(answers[lang], buttons=buttons, lang=lang, route='guide')
 
     ask = None if p.small_talk else advisor.question(text)
     if ask:  # "what if the price drops 10%?", "minimum selling price?": deterministic answers from the owner's own figures
@@ -564,6 +641,12 @@ def _decide(db, ctx, text):
         # Without a profile only "what is my business?" gets the set-up hint; other questions can still use the model.
         if facts.get('profile') or about == 'profile' or not facts.get('owner') or not (ctx.allow_llm and llm_available(db, ctx.business)):
             return Reply(business_answers.answer(about, facts, lang), lang=lang)
+
+    if not p.small_talk and not p.record_like and not understand.WHY.search(text) and understand.PROFIT.search(text) \
+            and (understand.MINE.search(text) or understand.FIGURE_QUESTION.search(text)):
+        if not ctx.chat_enabled:
+            return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
+        return Reply(cash_surplus(db, ctx.business, p.window or 'this_month', lang), lang=lang)
 
     if p.small_talk:
         save_state(db, ctx, lang, keep_topic=True)
@@ -612,6 +695,10 @@ def _decide(db, ctx, text):
     window = p.window
     if not kind and (p.window or p.listing) and state['last_kind']:
         kind = state['last_kind']
+    if p.low_point:
+        ds = read_cache.dataset(db, ctx.business)
+        save_state(db, ctx, lang, kind='month')
+        return Reply(low_point(db, ctx.business, ds, lang), lang=lang)
     if kind == 'forecast':
         kind = 'month' if understand.HORIZON_30.search(p.text) else 'week'
     if kind in ('overdue_bills', 'overdue_receipts'):
@@ -633,7 +720,36 @@ def _decide(db, ctx, text):
     save_state(db, ctx, lang, keep_topic=True)
     if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
         return Reply('', llm=text, lang=lang)
-    return Reply(say('unknown', lang), lang=lang, understood=False)
+    return without_model(text, lang)
+
+
+REASON = re.compile(r"\b(?:why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
+                    r"explain|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
+# Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
+ORDER = re.compile(r"^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
+                   r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
+FALSE_RECORD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|bill|receipt|statement|record)s?\b|(?:ভুয়া|ভুয়া|জাল|মিথ্যা) .{0,20}(?:হিসাব|রসিদ|বিল|আয়|আয়)|\b(?:bhua|vua|jaal) (?:hisab|hishab|bill|receipt|income)\b', re.I)
+
+
+def without_model(text, lang, passages=None):
+    """The guide's own words when no model is available, or an honest "I did not understand"."""
+    passages = knowledge.search(text) if passages is None else passages
+    if knowledge.index().sure(text, passages):
+        return Reply(knowledge.direct_answer(passages, lang), lang=lang, route='knowledge')
+    return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
+
+
+def count_route(db, route):
+    db.execute('INSERT INTO answer_routes VALUES (?,?,1) ON CONFLICT(day,route) DO UPDATE SET answers=answers+1',
+               (str(understand_today()), route))
+
+
+def log_calls(db, business, calls):
+    """Which model answered, how long it took and what it used. Never the question or the answer."""
+    trace = uuid.uuid4().hex
+    db.executemany('INSERT INTO model_calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                   [(uuid.uuid4().hex, trace, sec.signature('ai-tenant', business), 'chat', c['provider'], c['model'], 'question', c['depth'],
+                     c['latency_ms'], c['prompt_tokens'], c['completion_tokens'], int(c['ok']), sec.now()) for c in calls])
 
 
 def finish(db, ctx, reply):
@@ -722,17 +838,25 @@ def llm_available(db, business):
 def ask_llm(db, ctx, question, lang):
     from api.app.assist import owner_allows_cloud
     from api.app.chat import llm
+    passages = knowledge.search(question)
     try:
         with sec.transaction(db):
             facts = context.text(db, ctx.business, ctx.role)  # the whole business, not only the cash books
             history = load_history(db, ctx)
             share = owner_allows_cloud(db, ctx.business)
-        answer, provider = llm.reply(question, history, facts, share_facts=share)
+        calls = []
+        answer, provider = llm.reply(question, history, facts, share_facts=share, passages=knowledge.prompt(passages), calls=calls)
         log.info('chat answer: provider=%s', provider or 'none')  # which model answered; never the content
-        if answer:
-            with sec.transaction(db):
+        with sec.transaction(db):
+            log_calls(db, ctx.business, calls)
+            if answer:
                 remember(db, ctx, question, answer)
-            return Reply(answer, lang=lang)
+                count_route(db, 'model')
+        if answer:
+            return Reply(answer, lang=lang, route='model')
     except Exception:  # noqa: BLE001 - provider failures fall back to the built-in reply.
         log.warning('Chat language model unavailable; using the built-in reply.')
-    return Reply(say('unknown', lang), lang=lang, understood=False)
+    reply = without_model(question, lang, passages)
+    with sec.transaction(db):
+        count_route(db, reply.route)
+    return reply

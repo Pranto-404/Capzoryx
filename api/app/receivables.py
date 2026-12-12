@@ -167,7 +167,7 @@ def customer_book(db, business):
                                   phone=unseal(key, phone, identity + '/phone').decode() if tag == active_tag and phone else None))
     debts = db.execute("""SELECT id,customer_id,number,amount_minor,open_minor,issued_on,due_on
                           FROM receivable_balances WHERE business_id=? ORDER BY due_on,id""", (business,)).fetchall()
-    return dict(customers=customers, receivables=[dict(row) for row in debts])
+    return dict(customers=customers, receivables=[dict(zip(('id', 'customer_id', 'number', 'amount_minor', 'open_minor', 'issued_on', 'due_on'), row)) for row in debts])
 
 
 @router.get('/receivables')

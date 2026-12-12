@@ -22,6 +22,10 @@
       ]
     },
     {
+      "source": "/docs",
+      "destination": "/docs/index.html"
+    },
+    {
       "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }

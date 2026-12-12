@@ -1,0 +1,72 @@
+{"id": "k01", "language": "en", "question": "Why does a 9 percent flat loan cost more than it says?", "articles": ["loan-cost"]}
+{"id": "k02", "language": "en", "question": "The bank takes a processing charge before giving me the loan. Does that matter?", "articles": ["loan-cost"]}
+{"id": "k03", "language": "bl", "question": "duita bank er loan er moddhe konta bhalo bujhbo kivabe", "articles": ["loan-cost"]}
+{"id": "k04", "language": "bn", "question": "ব্যাংক বলছে সুদ ৯%, কিন্তু আসলে কত দিচ্ছি?", "articles": ["loan-cost"]}
+{"id": "k05", "language": "en", "question": "We made a profit this year but the drawer is empty. How is that possible?", "articles": ["cash-and-profit"]}
+{"id": "k06", "language": "bl", "question": "bikri to bhaloi, tao hate taka thake na keno", "articles": ["cash-and-profit"]}
+{"id": "k07", "language": "bn", "question": "ব্যবসায় লাভ হচ্ছে অথচ পকেটে টাকা নেই", "articles": ["cash-and-profit"]}
+{"id": "k08", "language": "en", "question": "How big should my emergency cushion be?", "articles": ["reserve"]}
+{"id": "k09", "language": "bl", "question": "bipoder jonno koto taka alada rakhle bhalo", "articles": ["reserve"]}
+{"id": "k10", "language": "bn", "question": "দোকানের জন্য জরুরি তহবিল কত হওয়া উচিত?", "articles": ["reserve"]}
+{"id": "k11", "language": "en", "question": "Is the 30 day projection made by AI?", "articles": ["forecast", "ai-and-privacy"]}
+{"id": "k12", "language": "en", "question": "Why does the outlook not include the sales I expect next week?", "articles": ["forecast"]}
+{"id": "k13", "language": "bl", "question": "purbabhash ta ki AI banay naki hishab kore", "articles": ["forecast", "ai-and-privacy"]}
+{"id": "k14", "language": "bn", "question": "আগামী মাসের হিসাবটা Capzoryx কীভাবে বের করে?", "articles": ["forecast"]}
+{"id": "k15", "language": "en", "question": "What is the difference between a watch and an alert?", "articles": ["cash-radar"]}
+{"id": "k16", "language": "en", "question": "One buyer always pays a week late. Does the app know that?", "articles": ["cash-radar"]}
+{"id": "k17", "language": "bl", "question": "ek customer shobshomoy late kore, app ki eta dhore", "articles": ["cash-radar"]}
+{"id": "k18", "language": "bn", "question": "অনেক দিনের পুরনো পাওনা কি পূর্বাভাসে ধরা হয়?", "articles": ["cash-radar"]}
+{"id": "k19", "language": "en", "question": "How do I ask a customer for money without being rude?", "articles": ["collections"]}
+{"id": "k20", "language": "en", "question": "Should I stop giving goods on credit to someone who has not paid?", "articles": ["collections"]}
+{"id": "k21", "language": "bl", "question": "baki adayer jonno age kake phone korbo", "articles": ["collections"]}
+{"id": "k22", "language": "bn", "question": "কাস্টমার টাকা দিচ্ছে না, ভদ্রভাবে কী বলব?", "articles": ["collections"]}
+{"id": "k23", "language": "en", "question": "My supplier offers 2% off for paying within ten days. Worth it?", "articles": ["supplier-credit"]}
+{"id": "k24", "language": "en", "question": "I cannot pay all my suppliers this month. Who goes first?", "articles": ["supplier-credit", "closing-a-gap"]}
+{"id": "k25", "language": "bl", "question": "mohajon er taka age diye dile ki lav", "articles": ["supplier-credit"]}
+{"id": "k26", "language": "bn", "question": "সাপ্লায়ারকে সময়মতো টাকা দিতে না পারলে কী করা উচিত?", "articles": ["supplier-credit", "closing-a-gap"]}
+{"id": "k27", "language": "en", "question": "I buy for 100 and sell for 125, is that 25% margin?", "articles": ["pricing"]}
+{"id": "k28", "language": "en", "question": "If I give ten percent off how many more do I have to sell?", "articles": ["pricing"]}
+{"id": "k29", "language": "bl", "question": "kom koto dame bechle lokshan hobe na", "articles": ["pricing"]}
+{"id": "k30", "language": "bn", "question": "কেনা দামের উপর লাভ আর বিক্রির দামের উপর লাভ কি এক?", "articles": ["pricing"]}
+{"id": "k31", "language": "en", "question": "When should I order goods for the Eid rush?", "articles": ["season-stock"]}
+{"id": "k32", "language": "bl", "question": "eid er por je mal bechbe na seta niye ki korbo", "articles": ["season-stock"]}
+{"id": "k33", "language": "bn", "question": "রোজার আগে কত মাল তোলা ভালো?", "articles": ["season-stock"]}
+{"id": "k34", "language": "en", "question": "How does an Islamic bank finance a machine without interest?", "articles": ["murabaha"]}
+{"id": "k35", "language": "bl", "question": "shariah moto kisti te jinish kena jay?", "articles": ["murabaha"]}
+{"id": "k36", "language": "bn", "question": "ইসলামি ব্যাংক কি নগদ টাকা দেয় নাকি মাল কিনে দেয়?", "articles": ["murabaha"]}
+{"id": "k37", "language": "en", "question": "Can someone check that my cash summary was not edited?", "articles": ["passport"]}
+{"id": "k38", "language": "en", "question": "Does the QR document show my customers names?", "articles": ["passport"]}
+{"id": "k39", "language": "bl", "question": "QR scan korle bank ki dekhbe", "articles": ["passport", "lender-access"]}
+{"id": "k40", "language": "en", "question": "How do I let my bank look at my numbers for two weeks?", "articles": ["lender-access"]}
+{"id": "k41", "language": "en", "question": "What do bands A, B, C and D mean?", "articles": ["lender-access"]}
+{"id": "k42", "language": "bl", "question": "bank jate amar customer der nam na dekhe", "articles": ["lender-access", "passport"]}
+{"id": "k43", "language": "bn", "question": "ঋণদাতার অ্যাক্সেস কীভাবে বন্ধ করব?", "articles": ["lender-access"]}
+{"id": "k44", "language": "en", "question": "Can my clerk both create and approve a payment?", "articles": ["approvals"]}
+{"id": "k45", "language": "en", "question": "Someone entered the same invoice twice. Will I be warned?", "articles": ["approvals"]}
+{"id": "k46", "language": "bl", "question": "keu chupi chupi entry change korle dhora porbe?", "articles": ["approvals"]}
+{"id": "k47", "language": "bn", "question": "একজন কর্মচারী কি একাই পেমেন্ট পাস করতে পারবে?", "articles": ["approvals"]}
+{"id": "k48", "language": "en", "question": "Can the assistant send money on its own?", "articles": ["ai-and-privacy"]}
+{"id": "k49", "language": "en", "question": "Where do my figures go when I switch on Smart assist?", "articles": ["ai-and-privacy"]}
+{"id": "k50", "language": "bn", "question": "আমার কাস্টমারের ফোন নম্বর কি গোপন থাকে?", "articles": ["ai-and-privacy"]}
+{"id": "k51", "language": "en", "question": "A man called and asked for the code that came to my phone", "articles": ["scams"]}
+{"id": "k52", "language": "bl", "question": "bkash theke bole keu phone dise, pin chay", "articles": ["scams"]}
+{"id": "k53", "language": "bn", "question": "টাকা পাঠানোর মেসেজ এসেছে কিন্তু ব্যালান্স বাড়েনি", "articles": ["scams"]}
+{"id": "k54", "language": "en", "question": "Which papers should I save for my accountant?", "articles": ["records-and-tax"]}
+{"id": "k55", "language": "en", "question": "Does the app file my VAT return?", "articles": ["records-and-tax"]}
+{"id": "k56", "language": "bn", "question": "দোকানের টাকা আর সংসারের টাকা কি আলাদা রাখা দরকার?", "articles": ["records-and-tax"]}
+{"id": "k57", "language": "en", "question": "In three weeks I will not have enough for wages. What first?", "articles": ["closing-a-gap"]}
+{"id": "k58", "language": "bl", "question": "shamne taka shesh hoye jabe, loan nibo naki onno kichu", "articles": ["closing-a-gap"]}
+{"id": "k59", "language": "bn", "question": "হাতে টাকা ফুরিয়ে আসছে, আগে কোন কাজটা করব?", "articles": ["closing-a-gap"]}
+{"id": "k60", "language": "en", "question": "Is borrowing the first thing to do when cash is short?", "articles": ["closing-a-gap"]}
+{"id": "k61", "language": "en", "question": "What is the weather in Dhaka tomorrow?", "articles": []}
+{"id": "k62", "language": "en", "question": "Who won the cricket match yesterday?", "articles": []}
+{"id": "k63", "language": "en", "question": "What is the corporate tax rate in Singapore?", "articles": []}
+{"id": "k64", "language": "en", "question": "Write me a poem about rivers", "articles": []}
+{"id": "k65", "language": "bl", "question": "kalke ki brishti hobe", "articles": []}
+{"id": "k66", "language": "bl", "question": "biriyani ranna kivabe kore", "articles": []}
+{"id": "k67", "language": "bn", "question": "বাংলাদেশের রাজধানী কোনটি?", "articles": []}
+{"id": "k68", "language": "bn", "question": "একটা গল্প শোনাও", "articles": []}
+{"id": "k69", "language": "en", "question": "Which phone should I buy for photography?", "articles": []}
+{"id": "k70", "language": "en", "question": "How do I fix a flat tyre?", "articles": []}
+{"id": "k71", "language": "bl", "question": "dollar er dam koto aj", "articles": []}
+{"id": "k72", "language": "bn", "question": "পাসপোর্ট অফিসে ভিসার জন্য কী লাগে?", "articles": []}

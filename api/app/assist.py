@@ -90,10 +90,16 @@ def ask(body: AskBody, actor=Depends(principal), db=Depends(db_connection)):
         from api.app.chat.context import text as business_context
         facts = business_context(db, actor.business_id, actor.role)
     # The same chain as chat: the own model (polished by a free API), then the free APIs; the gateway is the last resort.
+    from api.app import knowledge
     from api.app.chat import llm
+    from api.app.chat.brain import log_calls
     if llm.configured():
         try:
-            answer, provider = llm.reply(body.question, [(t.role, t.text) for t in body.history], facts, share_facts=True)
+            calls = []
+            answer, provider = llm.reply(body.question, [(t.role, t.text) for t in body.history], facts, share_facts=True,
+                                         passages=knowledge.prompt(knowledge.search(body.question)), calls=calls)
+            with sec.transaction(db):
+                log_calls(db, actor.business_id, calls)
             logging.getLogger('uvicorn.error').info('assist answer: provider=%s', provider or 'none')
         except Exception:  # noqa: BLE001 - provider failures fall back to the gateway below
             answer = None
