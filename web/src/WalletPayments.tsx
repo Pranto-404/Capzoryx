@@ -109,7 +109,7 @@ export default function WalletPayments({request,onSaved,businessId,userId}:{requ
     {error&&<p role="alert" className="error">{error}</p>}
     {events.map(event=><Review key={event.id} event={event} request={request} onChange={async()=>{await reload();await onSaved();}}/>)}
     {cursor&&<button type="button" className="secondary" disabled={busy} onClick={()=>void more()}>{t('Earlier wallet messages')}</button>}
-    <button type="button" className="secondary" aria-expanded={profile} onClick={()=>setProfile(!profile)}>{t('Merchant payment details')}</button>
+    <button type="button" className="secondary merchant-toggle" aria-expanded={profile} onClick={()=>setProfile(!profile)}>{t('Merchant payment details')}</button>
     {profile&&<PaymentProfile request={request} onSaved={onSaved}/>}
   </section>;
 }

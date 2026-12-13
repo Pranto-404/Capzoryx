@@ -20,9 +20,17 @@ def _month(d: date) -> str:
     return f'{d.year:04d}-{d.month:02d}'
 
 
+def records_start(ds) -> date:
+    """The first day with a record. A new workspace opens its books in 1970, which says nothing about the shop."""
+    return max(ds.opening_on, min((e.effective_on for e in ds.events if e.status == 'cleared'), default=ds.as_of))
+
+
 def monthly_cash_flow(ds) -> list[dict]:
-    """Cleared money in and out per calendar month, oldest first, for up to the last 12 months."""
-    start = max(ds.opening_on, date(ds.as_of.year - 1, ds.as_of.month, 1) + timedelta(days=31))
+    """Cleared money in and out per calendar month, from the first record, for up to the last 12 months.
+
+    The first month is partial when its records begin after the first week, so it does not distort the averages."""
+    begun = records_start(ds)
+    start = max(begun, date(ds.as_of.year - 1, ds.as_of.month, 1) + timedelta(days=31))
     start = date(start.year, start.month, 1)
     totals = defaultdict(lambda: [0, 0, 0])
     for e in ds.events:
@@ -37,7 +45,8 @@ def monthly_cash_flow(ds) -> list[dict]:
         receipts, expenses, count = totals[key]
         months.append(dict(month=key, receipts_minor=receipts, expenses_minor=expenses,
                            net_minor=receipts - expenses, record_count=count,
-                           partial=key == _month(ds.as_of) or (key == _month(ds.opening_on) and ds.opening_on.day > 1)))
+                           partial=key == _month(ds.as_of) or (key == _month(begun) and begun.day > 7)
+                                   or (key == _month(ds.opening_on) and ds.opening_on.day > 1)))
         cursor = date(cursor.year + (cursor.month == 12), cursor.month % 12 + 1, 1)
     return months
 

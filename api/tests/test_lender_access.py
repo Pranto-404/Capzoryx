@@ -3,7 +3,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from api.app.accounts import today_bd
-from api.app.services.credit import credit_profile, monthly_cash_flow
+from api.app.services.credit import credit_profile, monthly_cash_flow, records_start
 from api.app.services.finance import Dataset
 from api.tests.test_accounts import PASSWORD, signup, world
 from api.tests.test_manual_inputs import record
@@ -56,7 +56,9 @@ def test_band_rules_are_explained_and_need_three_full_months():
     thin = masked(monthly_cash_flow(patchy))
     assert all(m['receipts_minor'] is None for m in thin if m.get('hidden'))
     months = monthly_cash_flow(steady)
-    assert len(months) == 12 and months[-1]['partial'] and not any('vendor' in m for m in months)
+    new_shop = Dataset(**dict(steady.model_dump(mode='json'), opening_on='1970-01-01'))
+    assert records_start(new_shop).isoformat() == '2026-06-05' and [m['month'] for m in monthly_cash_flow(new_shop)][0] == '2026-06'
+    assert len(months) == 7 and months[-1]['partial'] and not any('vendor' in m for m in months)
 
 
 def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
@@ -89,6 +91,8 @@ def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
     profile = call('credit_profile')
     assert profile['balance_minor'] == 50_000 and profile['band'] == 'N' and 'lender' not in profile
     assert profile['suggested_max_instalment_minor'] is None
+    # Bill totals are a separate choice, so the summary must not carry them.
+    assert 'obligations' not in profile and '900' not in json.dumps(profile['checks'])
     owed = call('obligations')
     assert owed['overdue_bills_minor'] == 900 and owed['overdue_bills_count'] == 1
     text = json.dumps([profile, owed])
@@ -104,7 +108,7 @@ def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
     assert call('credit_profile')['balance_minor'] == 51_000  # a write invalidates the cached view
 
     rest = c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + key})
-    assert rest.status_code == 200 and set(rest.json()) == {'scopes', 'credit_profile', 'obligations'}
+    assert rest.status_code == 200 and set(rest.json()) == {'scopes', 'access_expires_at', 'credit_profile', 'obligations'}
     assert c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + key, 'Origin': 'https://evil.invalid'}).status_code == 403
     owner_key = c.post('/api/workspace/mcp-tokens', json={}).json()['token']
     assert c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + owner_key}).status_code == 401

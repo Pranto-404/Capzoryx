@@ -8,7 +8,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 BANGLA_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
-BENGALI = re.compile(r'[ঀ-৿]')
+BENGALI = re.compile(r'[ঁ-ৣ]')  # letters only: the taka sign is in this block, and "can I pay ৳5,000?" is English
 
 # Words that mark romanised Bangla. A message with two or more of these is answered in Banglish.
 def supplier_name(vendor):

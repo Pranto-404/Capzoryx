@@ -12,11 +12,15 @@ export const realistic: Movement[] = [
   { day: 15, amount: -60_000 }, { day: 18, amount: 120_000 }, { day: 25, amount: 600_000 },
 ];
 
-/** The plan: collect one due early, split the material bill, borrow the cheapest offer that fits. */
-export const planA: Movement[] = [
-  { day: 2, amount: -5_000 }, { day: 5, amount: 80_000 }, { day: 6, amount: -210_000 }, { day: 6, amount: 198_000 },
-  { day: 10, amount: -35_000 }, { day: 15, amount: -60_000 }, { day: 18, amount: 120_000 }, { day: 25, amount: 600_000 }, { day: 26, amount: -210_000 },
-];
+/** The plan's three steps, each on or off: collect one due early, split the material bill, borrow the cheapest offer that fits. */
+export function planWith([early, split, loan]: readonly boolean[]): Movement[] {
+  const moves = realistic.filter((m) => !(early && m.day === 12) && !(split && m.day === 6));
+  if (early) moves.push({ day: 5, amount: 80_000 });
+  if (split) moves.push({ day: 6, amount: -210_000 }, { day: 26, amount: -210_000 });
+  if (loan) moves.push({ day: 6, amount: 198_000 });
+  return moves;
+}
+export const planA = planWith([true, true, true]);
 
 export function project(moves: Movement[], days = 30): number[] {
   const out: number[] = [];

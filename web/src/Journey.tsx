@@ -5,7 +5,7 @@ import {Icon} from './Icon';
 import {Logo} from './Logo';
 import {LANGUAGES,t,T,useI18n} from './i18n';
 import {useDataSaver} from './dataSaver';
-import {RESERVE,START_CASH,dayDate,flatLoan,planA,project,realistic} from './world/journeyData';
+import {RESERVE,START_CASH,dayDate,flatLoan,planA,planWith,project,realistic} from './world/journeyData';
 import type {World} from './world/world';
 import './journey.css';
 
@@ -14,8 +14,10 @@ const rescued=project(planA);
 const breach=values.findIndex(v=>v<RESERVE);
 const low=Math.min(...values),lowDay=values.indexOf(low),back=values.findIndex((v,i)=>i>breach&&v>=RESERVE);
 const LOAN=flatLoan(200000,9,12);
-const saved=Math.min(...rescued),savedDays=rescued.filter(v=>v<RESERVE).length;
+const saved=Math.min(...rescued);
 
+const ALL=[true,true,true];
+const PLAN_STEPS=[{icon:'down',text:T('Collect {amount} early')},{icon:'Invoices',text:T('Split the big bill in two')},{icon:'Financing',text:T('Borrow the cheapest fair loan')}];
 const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{return false;}};
 function canRun3D(saveData:boolean){
   if(saveData)return false;
@@ -149,6 +151,10 @@ export default function Journey({onStart}:{onStart:()=>void}){
   const {code}=useI18n();const saveData=useDataSaver();
   const root=useRef<HTMLDivElement>(null);const canvas=useRef<HTMLCanvasElement>(null);const hud=useRef<HTMLDivElement>(null);
   const [mode,setMode]=useState<'loading'|'on'|'off'>('loading');
+  // The visitor can switch each step of Rahim's plan off and see what is left of the bridge.
+  const [steps,setSteps]=useState(ALL);const chosen=useRef(ALL);const scene=useRef<World|null>(null);
+  const plan=project(planWith(steps)),planLow=Math.min(...plan),planDays=plan.filter(v=>v<RESERVE).length;
+  function choose(next:boolean[]){chosen.current=next;setSteps(next);scene.current?.setPlan(project(planWith(next)),next);}
 
   // Sections slide up as they enter; with reduced motion they are simply there.
   useEffect(()=>{
@@ -172,6 +178,7 @@ export default function Journey({onStart}:{onStart:()=>void}){
       h.style.setProperty('--p',String(Math.min(1,day/30)));
       if(key!==shown){shown=key;out.day.textContent=d===0?t('Today'):when(d,code);out.val.textContent=taka(v,code);h.classList.toggle('neg',v<RESERVE);}
       h.classList.toggle('end',time>6.2);
+      if(chosen.current!==ALL&&(time<2.3||time>3.5))choose(ALL); // the story goes on with the full plan
     };
     const onScroll=()=>{
       if(!world)return;
@@ -210,6 +217,7 @@ export default function Journey({onStart}:{onStart:()=>void}){
         },()=>gone);
         if(!world)return;
         if(gone){world.dispose();return;}
+        scene.current=world;if(chosen.current!==ALL)world.setPlan(project(planWith(chosen.current)),chosen.current);
         measure();onScroll();io.observe(el);setMode('on');
       }catch{if(!gone)setMode('off');}
     };
@@ -217,7 +225,20 @@ export default function Journey({onStart}:{onStart:()=>void}){
     const near=new IntersectionObserver(([e])=>{if(e.isIntersecting){near.disconnect();void start();}},{rootMargin:'0px 0px 60% 0px'});
     near.observe(el);
     window.addEventListener('scroll',onScroll,{passive:true});window.addEventListener('resize',onSize);
-    return()=>{gone=true;near.disconnect();io.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onSize);world?.dispose();};
+    // Drag anywhere that is not words or a control to look around. Vertical swipes still scroll the page.
+    let drag:{id:number;x:number;y:number}|null=null;
+    const down=(e:PointerEvent)=>{
+      if(!world||e.button||(e.target as Element).closest('.chap-txt,.glass,a,button,input,select,summary,label,h2,p,ul,ol,details,footer'))return;
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    };
+    const move=(e:PointerEvent)=>{
+      if(!drag||e.pointerId!==drag.id)return;
+      el.classList.add('is-turning');
+      world?.turn((e.clientX-drag.x)/window.innerWidth*2.2,(e.clientY-drag.y)/window.innerHeight*.7);drag.x=e.clientX;drag.y=e.clientY;
+    };
+    const drop=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;drag=null;el.classList.remove('is-turning');world?.letGo();};
+    el.addEventListener('pointerdown',down);window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerup',drop);window.addEventListener('pointercancel',drop);
+    return()=>{gone=true;near.disconnect();io.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onSize);el.removeEventListener('pointerdown',down);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',drop);window.removeEventListener('pointercancel',drop);scene.current=null;world?.dispose();};
   },[code,saveData]);
 
   const pic=code==='bn'?'bn':'en';
@@ -236,6 +257,7 @@ export default function Journey({onStart}:{onStart:()=>void}){
           <h1>{t('See tomorrow’s cash')} <span>{t('today.')}</span></h1>
           <p>{t('Say your sales and costs out loud, or snap a bill. Capzoryx')} <b>{t('warns you weeks before cash runs short')}</b>.</p>
           <a className="walk" href="#how"><i aria-hidden="true"/> {t('Scroll to walk through Rahim’s next 30 days')}</a>
+          {mode==='on'&&<p className="drag-hint"><Icon name="turn"/> {t('Drag the scene to look around')}</p>}
         </Chapter>
 
         <Chapter id="how">
@@ -253,13 +275,10 @@ export default function Journey({onStart}:{onStart:()=>void}){
 
         <Chapter>
           <h2>{t('So he builds the bridge first.')}</h2>
-          <ol className="steps3">
-            <li><Icon name="down"/> {t('Collect {amount} early',{amount:taka(80000,code)})}</li>
-            <li><Icon name="Invoices"/> {t('Split the big bill in two')}</li>
-            <li><Icon name="Financing"/> {t('Borrow the cheapest fair loan')}</li>
-          </ol>
+          <ol className="steps3">{PLAN_STEPS.map((s,i)=><li key={s.icon}><button type="button" aria-pressed={steps[i]} onClick={()=>{const next=steps.map((v,n)=>n===i?!v:v);choose(next.every(Boolean)?ALL:next);}}><Icon name={s.icon}/><span>{t(s.text,{amount:taka(80000,code)})}</span><i aria-hidden="true"/></button></li>)}</ol>
+          <p className="steps-try">{t('Try it: switch a step off and watch the bridge.')}</p>
           <p>{t('Each step needs his yes, and his approver’s. Capzoryx never moves money by itself.')}</p>
-          <Fact rows={[[t('Lowest point with the plan'),taka(saved,code),'good'],[t('Days below the safe limit'),num(savedDays,code),savedDays?'bad':'good']]}/>
+          <Fact rows={[[t('Lowest point with the plan'),taka(planLow,code),planLow<RESERVE?'bad':'good'],[t('Days below the safe limit'),num(planDays,code),planDays?'bad':'good']]}/>
         </Chapter>
 
         <Chapter id="fair">

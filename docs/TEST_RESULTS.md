@@ -25,6 +25,17 @@ built from the committed reports in [`evals/results/`](../evals/results/).
 - **Tokens:** on 82 sample questions, calls to a model fell from 31 to 16 and the text sent from 119,500 to 63,500 characters.
   The sample includes the questions that led to the new answers, so expect a smaller saving on other questions.
 
+### Third pass: every button, the lender's side and research mode
+
+- **Every button:** a script pressed every button on 11 pages at desktop and phone size. Found and fixed: the setup window ignored
+  Escape, some dates were shown as raw ISO text, the 3D scene raised an error when it closed, and the phone header took half the screen.
+- **As a loan officer:** the credit view could only be read by a program. One link now opens a report to read and print. Bill totals
+  were included in the credit summary even when the owner had left them out, and a new shop's records were said to start in 1970.
+  Both are fixed. Tests: `api/tests/test_lender_access.py`.
+- **Research mode:** names of customers, suppliers and staff, email addresses and amounts are removed before a web search. A result
+  with a phone number or a link is dropped, so a scam number cannot reach an owner. Tests: `api/tests/test_chat_research.py`.
+- **Slow patterns:** 14 hostile inputs of 800 characters against every text rule in the chat; the slowest took 62 ms.
+
 The rest of this page is the full audit of 24 November 2026.
 
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same

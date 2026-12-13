@@ -5,9 +5,11 @@
 """
 import argparse
 import base64
+import ctypes
 import hashlib
 import json
 from pathlib import Path
+import sys
 import time
 
 from cryptography.hazmat.primitives import serialization
@@ -46,6 +48,8 @@ def generate(client, model, job):
 
 def run(api, model):
     key, pause, answered = load(), 1, 0
+    if sys.platform == 'win32':  # keep Windows from sleeping while this runs; the screen may still turn off
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     with httpx.Client(timeout=60, trust_env=False) as client:
         print(f'Ready with {model}. Press Ctrl+C to stop.', flush=True)
         while True:

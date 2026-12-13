@@ -272,3 +272,21 @@
 @media (max-width: 820px) { .two { grid-template-columns: 1fr; } .feats { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .feats { grid-template-columns: 1fr; } .fact p { font-size: 14px; } }
 @media (max-height: 560px) { .fact { padding: 8px 14px; } .fact p { padding: 4px 0; } }
+
+/* ---------- The visitor's own hand: drag to look around, switch the plan's steps on and off ---------- */
+.journey.is-on :is(.chap-in, .scene, .scene-in) { touch-action: pan-y pinch-zoom; }
+.journey.is-on .chap-in { cursor: grab; }
+.journey.is-on .chap-txt { cursor: auto; }
+.is-turning, .is-turning * { cursor: grabbing !important; user-select: none; }
+.drag-hint { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 14px !important; color: #8fb3a0; }
+.drag-hint .ui-icon { width: 20px; height: 20px; }
+.steps3 button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 9px 14px; border: 1px solid rgba(125, 255, 192, .34); border-radius: 14px; background: rgba(3, 40, 24, .58); color: inherit; font: inherit; text-align: start; box-shadow: none; transition: background .25s, border-color .25s, opacity .25s; }
+.steps3 button:hover { border-color: var(--neon); background: rgba(5, 62, 38, .7); }
+.steps3 button span { flex: 1; }
+.steps3 button i { position: relative; flex: none; width: 40px; height: 22px; border-radius: 22px; background: var(--neon); transition: background .25s; }
+.steps3 button i::after { content: ''; position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: #04140f; transition: left .25s var(--ease), background .25s; }
+.steps3 button[aria-pressed=false] { border-color: rgba(255, 255, 255, .16); background: rgba(8, 14, 12, .6); color: #a9bdb2; }
+.steps3 button[aria-pressed=false] i { background: rgba(255, 255, 255, .2); }
+.steps3 button[aria-pressed=false] i::after { left: 3px; background: #dfeee6; }
+.steps-try { font-size: 14px !important; color: #a9cbb8; }
+@media (max-width: 820px), (max-aspect-ratio: 95/100) { .drag-hint { display: none; } .steps3 { gap: 6px; } .steps3 button { min-height: 46px; padding: 6px 12px; } .steps-try { margin: 0; } }

@@ -55,7 +55,9 @@ export function BusinessSetup({request,mode,onDone,onLater}:{request:Request;mod
     if(mode!=='setup')return;
     const others=[...document.querySelectorAll<HTMLElement>('.shell > *, #workspace > *')].filter(el=>!el.contains(overlay.current)&&!el.querySelector('.biz-setup-overlay'));
     others.forEach(el=>{el.inert=true;});
-    return()=>others.forEach(el=>{el.inert=false;});
+    const key=(e:globalThis.KeyboardEvent)=>{if(e.key==='Escape')onLater?.();};
+    document.addEventListener('keydown',key);
+    return()=>{others.forEach(el=>{el.inert=false;});document.removeEventListener('keydown',key);};
   },[mode,view]);
   useEffect(()=>{void Promise.all([request<BusinessView>('/business'),request<Catalog>('/business/catalog')]).then(([v,c])=>{
     setView(v);setCatalog(c);setStep(mode==='edit'?0:v.step===0?-1:v.step>=2?4:v.step);}).catch(e=>setError(errorText(e)));},[]);// eslint-disable-line react-hooks/exhaustive-deps
