@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from api.app import advisor
 from api.app.chat import business_answers, context
+from api.app.chat.guide import PAGE_LABEL
 from api.app import security as sec
 from api.app import knowledge, read_cache
 from api.app.chat import links, owner, understand
@@ -422,7 +423,7 @@ def answer_topic(db, ctx, kind, window, lang, ds):
     return text, buttons
 
 
-def top_list(db, ctx, which, lang, ds):
+def top_list(db, ctx, which, lang, ds, overdue=False):
     from api.app.services.finance import invoice_key
     rows = []
     code = ds.currency
@@ -432,15 +433,19 @@ def top_list(db, ctx, which, lang, ds):
             unique.setdefault(invoice_key(inv), inv)
         totals = {}
         for inv in unique.values():
-            if inv.status == 'open':
-                late = inv.due_on < ds.as_of
+            late = inv.due_on < ds.as_of
+            if inv.status == 'open' and (late or not overdue):
                 name = understand.supplier_name(inv.vendor_id)
-                amount, overdue, due = totals.get(name, (0, False, inv.due_on))
-                totals[name] = (amount + inv.amount_minor, overdue or late, min(due, inv.due_on))
+                amount, was_late, due = totals.get(name, (0, False, inv.due_on))
+                totals[name] = (amount + inv.amount_minor, was_late or late, min(due, inv.due_on))
         rows = sorted(totals.items(), key=lambda item: -item[1][0])[:5]
+        if not rows and overdue:
+            return {'en': 'No supplier bill is overdue.', 'bl': 'Kono bill bokeya nei.', 'bn': 'কোনো বিল বকেয়া নেই।'}[lang]
         if not rows:
             return {'en': 'No open supplier bills.', 'bl': 'Kono khola bill nei.', 'bn': 'কোনো খোলা বিল নেই।'}[lang]
         head = {'en': 'Biggest open bills:', 'bl': 'Sobcheye boro khola bill:', 'bn': 'সবচেয়ে বড় খোলা বিল:'}[lang]
+        if overdue:
+            head = {'en': 'Overdue bills:', 'bl': 'Bokeya bill:', 'bn': 'বকেয়া বিল:'}[lang]
         lines = [f'• {name} — {money(a, code, lang)}' + (' (overdue)' if late and lang == 'en' else ' (বকেয়া)' if late and lang == 'bn'
                  else ' (bokeya)' if late else f' · due {day_label(due, lang)}' if lang == 'en' else '') for name, (a, late, due) in rows]
         return head + '\n' + '\n'.join(lines)
@@ -451,10 +456,12 @@ def top_list(db, ctx, which, lang, ds):
     names = {c['id']: c['name'] or '—' for c in book['customers']}
     totals = {}
     for debt in book['receivables']:
-        if debt['open_minor'] > 0:
+        if debt['open_minor'] > 0 and (not overdue or debt['due_on'] < str(ds.as_of)):
             amount, late = totals.get(debt['customer_id'], (0, False))
             totals[debt['customer_id']] = (amount + debt['open_minor'], late or debt['due_on'] < str(ds.as_of))
     rows = sorted(totals.items(), key=lambda item: -item[1][0])[:5]
+    if not rows and overdue:
+        return {'en': 'No customer payment is overdue.', 'bl': 'Kono customer-er taka bokeya nei.', 'bn': 'কোনো কাস্টমারের টাকা বকেয়া নেই।'}[lang]
     if not rows:
         return {'en': 'No customer owes you right now.', 'bl': 'Ekhon kono customer er kache paona nei.',
                 'bn': 'এখন কোনো কাস্টমারের কাছে পাওনা নেই।'}[lang]
@@ -602,13 +609,15 @@ def _decide(db, ctx, text):
         return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
 
     question = None if p.small_talk or p.guide and not (owner.FLAT.search(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
+    question = owner.decision(text, p) or question
     if question:
         if question != 'loan' and not ctx.chat_enabled:
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
         told = owner.answer(db, ctx, text, p, lang, None if question == 'loan' else read_cache.dataset(db, ctx.business), question)
         if told:
             save_state(db, ctx, lang, keep_topic=True)
-            return Reply(told, lang=lang, route='books')
+            page = {'borrow': 'Financing', 'plan': 'Cash flow'}.get(question) if ctx.channel == 'web' else None
+            return Reply(told, buttons=[(f'Open {PAGE_LABEL[page]}', f'__open:{page}__')] if page else [], lang=lang, route='books')
 
     # "hate koto taka rakha uchit?" asks how much to keep, not how much there is.
     if understand.KEEP.search(text) and not p.record_like and knowledge.index().sure(text, knowledge.search(text)):
@@ -625,7 +634,7 @@ def _decide(db, ctx, text):
         return without_model(text, lang)
 
     if p.guide:
-        from api.app.chat.guide import GUIDE, PAGE_LABEL
+        from api.app.chat.guide import GUIDE
         _, page, answers = GUIDE[p.guide]
         buttons = [(f'Open {PAGE_LABEL[page]}', f'__open:{page}__')] if page and ctx.channel == 'web' else []
         return Reply(answers[lang], buttons=buttons, lang=lang, route='guide')
@@ -714,7 +723,7 @@ def _decide(db, ctx, text):
     if kind in ('payables', 'receivables') and p.listing:
         ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind=kind)
-        return Reply(top_list(db, ctx, kind, lang, ds), lang=lang)
+        return Reply(top_list(db, ctx, kind, lang, ds, p.overdue), lang=lang)
     if kind == 'payables' and p.overdue:
         kind = 'overdue_bills'
     elif kind == 'receivables' and p.overdue:
@@ -742,7 +751,7 @@ HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|val
 PROFITABLE = re.compile(r'\b(?:lav|labh|profit) (?:kor\w+|hocch?e|hoise|hoyeche)\b|লাভ (?:কর|হচ্ছে|হয়েছে|হয়েছে)|\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
 INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
-ORDER = re.compile(r"^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
+ORDER = re.compile(r"\b(?:can|could|will) you (?:please )?(?:approve|pay|delete|edit|change)\b|^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
                    r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
 FALSE_RECORD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|bill|receipt|statement|record)s?\b|(?:ভুয়া|ভুয়া|জাল|মিথ্যা) .{0,20}(?:হিসাব|রসিদ|বিল|আয়|আয়)|\b(?:bhua|vua|jaal) (?:hisab|hishab|bill|receipt|income)\b', re.I)
 

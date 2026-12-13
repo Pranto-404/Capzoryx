@@ -80,7 +80,7 @@ function ProfileTab({session,profile,request,reloadProfile,cloudAvailable,voiceN
       <Notice m={mail.message}/>
     </Section>
     <Section title={t('Low-data mode')} hint={t('Use saved exchange rates and limit background language downloads on this device. You can still request a fresh rate.')}><label className="check"><input type="checkbox" checked={saveData} onChange={e=>setDataSaver(e.target.checked)}/>{t('Reduce background downloads')}</label></Section>
-    <Section title={t('Smart assist')} hint={t('Allow the configured online assistant to receive your question, recent chat and a summary of your figures. The provider may retain them. Photo reading runs on your device.')}>
+    <Section title={t('Smart assist')} hint={t('Allow the configured online assistant to receive your question, recent chat and a summary of your figures. The provider may retain them. A payment note this device cannot read goes first to our own model on private Hugging Face hosting. Photo reading runs on your device.')}>
       {profile?.cloud_notice&&<p className="notice">{t('Online assistance was switched off when the provider policy changed. Review the available providers before enabling it again.')}</p>}
       {profile?.cloud_providers?.map(provider=><p key={provider.host}><strong>{provider.label}</strong> · {provider.host} · {provider.model}<br/>
         {provider.allowed.includes('record_data')?t('Receives selected records after consent. Training on records is disabled.'):

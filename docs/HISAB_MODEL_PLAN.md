@@ -7,7 +7,7 @@ The competition demo should show a shop owner typing a payment, checking the dra
 | User task | Primary path | Recovery |
 | --- | --- | --- |
 | Enter a routine sale or payment | On-device parser or qualified tagger, then an editable draft | Ask for an exact amount or let the user enter it |
-| Choose Hisab-LM for a BDT payment or receipt | Verify the source amount, date and direction, then call Capzoryx's Qwen3-1.7B adapter on the private Space | If consent and policy allow, try the configured backup API. Otherwise return the verified source fields. Ambiguous inputs require correction. |
+| Enter a BDT payment or receipt the device cannot read, with Smart assist on | Verify the source amount, date and direction, then call Capzoryx's Qwen3-1.7B adapter on the private Space | If consent and policy allow, try the configured backup API. Otherwise return the verified source fields. Ambiguous inputs require correction. |
 | Ask about balance, bills, cash runway or financing | On-device intent model and deterministic finance tools | Use the current workspace figures and surface the source records. The app can ask which period or bill the user meant. |
 | Read a printed bill or dictate a payment | Dedicated OCR or on-device speech recognition, then review | Let the owner correct the transcript or fields |
 

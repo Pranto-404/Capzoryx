@@ -135,8 +135,8 @@ The real-browser check `scripts/check_voice_batch_browser.cjs` confirmed:
 These run in Chromium against an isolated local API:
 - **Rahim (signup to proof):** sign-up, sample cash flow, a collection proof, a task, a public QR code and its
   revocation.
-- **Assistant opt-in:** the own model (Hisab-LM) is used only after the owner opts in, its text is kept out of other
-  providers, and it returns an unsaved, editable draft.
+- **Assistant:** with Smart assist on, a payment the phone cannot read goes to the own model (Hisab-LM) first and to the
+  online service only if that fails. The result is an unsaved, editable draft, and no model has to be chosen.
 - **Add records:** one action handles local drafts, the owner is asked before anything is sent online, and nothing is
   saved before confirmation.
 - **Payroll:** the owner pays salary and a bonus; an employee joins by a private link and sees only their own

@@ -171,3 +171,38 @@ def test_a_shared_word_does_not_make_a_question_about_a_supplier(shop):
     """Found by the browser scenario in CI: "Dhaka" alone was read as the supplier Dhaka Power."""
     assert 'supplier' not in shop('What is the weather in Dhaka right now?')['text']
     assert 'Padma Fabrics (supplier)' in shop('can I delay Padma payment')['text']
+
+
+def test_a_loan_question_is_not_answered_with_the_balance(shop):
+    """The instalment limit is the lender page's figure, and the chat names no loan it has not seen."""
+    for text in ('Which loan fits my cash flow?', 'Should I take a loan?', 'How much can I borrow?', 'Can I afford a loan of 2 lakh?'):
+        said = shop(text)
+        assert 'An average month leaves ৳37,500' in said['text'] and '৳15,000 a month or less' in said['text'], text
+        assert 'only after I see the offers' in said['text'] and 'in cash right now' not in said['text']
+        assert said['buttons'][0]['payload'] == '__open:Financing__'
+    assert '৳15,000' in shop('koto taka loan nite parbo')['text'] and '৳১৫,০০০' in shop('কোন ঋণটা আমার জন্য ভালো?')['text']
+    assert 'trade licence' in shop('What papers do I need for a loan?')['text'].lower()
+    assert 'offer' in shop('loan compare kivabe kori')['text']
+
+
+def test_how_to_raise_cash_gives_the_next_steps(shop):
+    for text in ('How do I increase my cash?', 'How can I improve my cash flow?', 'What should I do today?'):
+        said = shop(text)['text']
+        assert said.index('Meghna Stores') < said.index('Dhaka Power') < said.index('Borrow last'), text
+    assert 'সবার শেষে' in shop('নগদ বাড়াব কীভাবে?')['text'] and 'sobar sheshe' in shop('cash kivabe barabo')['text']
+
+
+def test_questions_that_only_mention_cash_or_safe(shop):
+    assert 'An average month leaves' in shop('Is my cash flow healthy?')['text']
+    assert 'new wage' in shop('Can I hire one more worker?')['text']
+    assert 'New sewing machines' in shop('Where does my cash go?')['text'] and 'went down by' in shop('Why is my cash low?')['text']
+    assert 'encrypted' in shop('Is my data safe?')['text'] and 'Not safely' in shop('Is it safe to buy a machine for 50000?')['text']
+    assert 'cannot approve, pay' in shop('Can you pay my bills?')['text']
+    assert shop('What is my balance?')['text'] == 'You have ৳1,50,000 in cash right now.'
+
+
+def test_overdue_lists_only_what_is_overdue(shop):
+    said = shop('Which bills are overdue?')['text']
+    assert said.startswith('Overdue bills:') and 'Dhaka Power' in said and 'Padma' not in said
+    said = shop('Which customers are overdue?')['text']
+    assert 'Meghna Stores' in said and 'Karim' not in said
