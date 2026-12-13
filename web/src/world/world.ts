@@ -551,15 +551,17 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
   const wake = () => { if (dead) return; if (o.reduced) { draw(0); return; } if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
   const onMove = (e: PointerEvent) => { if (e.pointerType !== 'mouse') return; mx = e.clientX / window.innerWidth - 0.5; my = e.clientY / window.innerHeight - 0.5; };
   window.addEventListener('pointermove', onMove, { passive: true }); document.addEventListener('visibilitychange', wake);
+  let warming: Promise<unknown> = Promise.resolve();
   function dispose() {
     dead = true; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMove); document.removeEventListener('visibilitychange', wake);
-    trash.forEach((x) => x.dispose()); composer?.dispose(); bloom?.dispose(); grade.dispose(); renderer.dispose();
+    // three.js polls the shaders it is compiling, so they must outlive that poll.
+    void warming.catch(() => {}).then(() => { trash.forEach((x) => x.dispose()); composer?.dispose(); bloom?.dispose(); grade.dispose(); renderer.dispose(); });
   }
   /** Compile an object's shaders off to the side, for the buffer it will really be drawn into, so nothing stalls mid-scroll. */
   async function warm(x: THREE.Object3D) {
     const was = renderer.getRenderTarget(); if (composer) renderer.setRenderTarget(composer.readBuffer);
     const p = renderer.compileAsync(x, camera, scene); renderer.setRenderTarget(was);
-    await p;
+    warming = p; await p;
   }
   resize();
   await warm(scene); if (gone()) { dispose(); return null; }

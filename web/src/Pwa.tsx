@@ -1,6 +1,7 @@
 import {ANDROID_APP_URL,androidPhone} from './apiBase';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {t} from './i18n';
+import {formatDate} from './format';
 import {ApiError,parseMinor,money} from './api';
 import {asciiDigits,slug} from './recordParser';
 import type {Owner,QueuedRecord} from './pwaStore';
@@ -161,7 +162,7 @@ export function CaptureSync({session,currency,request,onSaved,onInvoices}:{sessi
     <button disabled={sending} onClick={()=>void finishShare()}>{t('Review in Wallet payments')}</button>
     <button disabled={sending} className="secondary" onClick={()=>void finishShare(true)}>{t('Discard')}</button></section>}
     {note&&<p role="status">{note}</p>}
-    {blocked&&<section className="panel"><p>{t('Queued record')} · {blocked.effective_on} · {money(blocked.amount_minor,blocked.currency)}</p>
+    {blocked&&<section className="panel"><p>{t('Queued record')} · {formatDate(blocked.effective_on)} · {money(blocked.amount_minor,blocked.currency)}</p>
     <button onClick={()=>{setBlocked(null);setRetry(n=>n+1);}}>{t('Retry sync')}</button>
     <button className="secondary" onClick={async()=>{if(window.confirm(t('Discard this unsynced record?'))){await window.capzoryxStore.removeDraft(blocked.request_id);setBlocked(null);setNote('');setRetry(n=>n+1);}}}>{t('Discard')}</button></section>}</>;
 }

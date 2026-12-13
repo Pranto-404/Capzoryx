@@ -1,6 +1,7 @@
 import {useRef,useState,type FormEvent} from 'react';
 import {useCurrency} from './Currency';
 import {t} from './i18n';
+import {formatDate} from './format';
 import type {CashEvent,Session} from './types';
 
 type Props={
@@ -65,7 +66,7 @@ export default function CashCorrections({session,events,request,onSaved}:Props){
     <button type="button" className="secondary" onClick={()=>void load()} disabled={busy}>{t('Choose a cash entry')}</button>
     {loaded&&(rows.length?<label>{t('Cash entry')}<select disabled={busy} value={selected?.event_id||''} onChange={e=>select(rows.find(row=>row.event_id===e.target.value)||null)}>
       <option value="">{t('Select a record')}</option>
-      {rows.map(row=><option key={row.event_id} value={row.event_id}>{row.effective_on} · {row.direction==='inflow'?t('Money in'):t('Money out')} · {nativeMoney(row.amount_minor)} · {labels.get(row.event_id)} · {row.event_id.slice(-8)}</option>)}
+      {rows.map(row=><option key={row.event_id} value={row.event_id}>{formatDate(row.effective_on)} · {row.direction==='inflow'?t('Money in'):t('Money out')} · {nativeMoney(row.amount_minor)} · {labels.get(row.event_id)} · {row.event_id.slice(-8)}</option>)}
     </select></label>:<p>{t('No manual cash entries are available to correct.')}</p>)}
     {selected&&<form onSubmit={e=>void save(e)}><fieldset disabled={busy}><legend>{t('Correction details')}</legend>
       <label>{t('Action')}<select value={voided?'void':'replace'} onChange={e=>{setVoided(e.target.value==='void');setConfirmed(false);}}>
