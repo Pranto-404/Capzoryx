@@ -181,6 +181,10 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 /* Dialogs and sheets lift off the page on a blurred dark veil */
 :root[data-theme] dialog { background: var(--plate); color: var(--ink); border: 0; border-radius: 24px; box-shadow: inset 0 1px 0 rgba(220, 255, 236, .08), 0 40px 80px -20px rgba(0, 0, 0, .6); }
 :root[data-theme] dialog::backdrop { background: rgba(2, 10, 6, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* The tour keeps what it explains clear: its curtain has windows cut where the step points. */
+:root[data-theme] dialog.quick-tour::backdrop { background: rgba(2, 10, 6, .5); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); clip-path: var(--tour-windows, none); }
+:root[data-theme] .tour-progress button { border-radius: 6px; box-shadow: none; background: var(--ctl-2); } :root[data-theme] .tour-progress button.complete { background: var(--neon-ink); }
+.tour-actions button { white-space: nowrap; }
 
 /* =====================================================================  Frame: rail and top */
 :root[data-theme] .shell { background: radial-gradient(900px 420px at 62% -220px, rgba(var(--neon-rgb), .07), transparent 70%); }
