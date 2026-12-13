@@ -248,14 +248,6 @@ h3 .ui-icon,.welcome-benefits .ui-icon,.draft-card .ui-icon,.actions .ui-icon,.c
 @media(max-width:520px){.feature-grid{grid-template-columns:1fr}.landing{padding:20px 16px 40px}.land-section{padding-top:48px}}
 @media(prefers-reduced-motion:reduce){[data-reveal]{opacity:1;transform:none;transition:none}.welcome-story>*,.welcome-entry{animation:none}.il-line{stroke-dashoffset:0;animation:none}.il-scan{animation:none}.scroll-cue .ui-icon{animation:none}}
 /* Instant logo screen (plain HTML, paints before scripts) */
-#splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;align-content:center;gap:16px;background:var(--intro-bg);transition:opacity .5s ease,visibility .5s;animation:splash-failsafe 0s 15s forwards}
-#splash svg{filter:drop-shadow(0 16px 34px #2d794f55);animation:splash-pop .6s cubic-bezier(.22,.8,.24,1) both,splash-pulse 1.6s .6s ease-in-out infinite}
-#splash .splash-name{font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--text);animation:rise .5s .15s ease both}
-#splash .splash-name b{color:#389a65}
-#splash .splash-rise{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .7s .2s ease forwards}
-@keyframes splash-pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
-@keyframes splash-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-@keyframes splash-failsafe{to{opacity:0;visibility:hidden}}
 .welcome-story>*{animation-delay:.35s!important}.welcome-story>*:nth-child(2){animation-delay:.42s!important}.welcome-story>*:nth-child(3){animation-delay:.5s!important}.welcome-story>*:nth-child(4){animation-delay:.58s!important}.welcome-story>*:nth-child(5){animation-delay:.66s!important}.welcome-story>*:nth-child(6){animation-delay:.74s!important}.welcome-entry{animation-delay:.5s!important}
 .welcome{position:relative;overflow:hidden}
 .welcome::before,.welcome::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.28;z-index:0;pointer-events:none}
@@ -300,7 +292,7 @@ h3 .ui-icon,.welcome-benefits .ui-icon,.draft-card .ui-icon,.actions .ui-icon,.c
 .faq details[open] summary::after{transform:rotate(45deg)}
 .faq p{margin:0 0 16px;color:var(--muted);line-height:1.6}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-body{grid-template-columns:1fr}.pv-cards{grid-template-columns:1fr}.land-links{display:none}}
-@media(prefers-reduced-motion:reduce){.marquee-track{animation:none}.welcome::before,.welcome::after{animation:none}#splash svg,#splash .splash-rise{animation:none}#splash .splash-rise{stroke-dashoffset:0}.pv-bar{transition:none}}
+@media(prefers-reduced-motion:reduce){.marquee-track{animation:none}.welcome::before,.welcome::after{animation:none}.pv-bar{transition:none}}
 nav.land-nav{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:12px!important;padding:10px clamp(14px,3vw,32px)!important;margin:0!important;overflow:visible!important}
 nav.land-nav button{width:auto!important;margin:0!important}
 nav.land-nav .land-links{display:flex!important;flex-direction:row!important;gap:2px}

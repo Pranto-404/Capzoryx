@@ -40,7 +40,7 @@ export function useVoice(){
 export type Voice=ReturnType<typeof useVoice>;
 export function Listen({voice,text}:{voice:Voice;text:string}){
   if(!voice.can)return null;
-  return <button type="button" className="secondary lv-listen" aria-pressed={voice.playing} onClick={()=>voice.playing?voice.stop():void voice.say(text)}><Icon name={voice.playing?'stop':'speaker'}/>{voice.playing?t('Stop'):t('Listen')}</button>;
+  return <button type="button" className="secondary lv-listen" aria-pressed={voice.playing} onClick={()=>voice.playing?voice.stop():void voice.say(text)}><Icon name={voice.playing?'stop':'speaker'}/><span>{voice.playing?t('Stop'):t('Listen')}</span></button>;
 }
 
 export function Dialog({open,onClose,title,children}:{open:boolean;onClose:()=>void;title:string;children:ReactNode}){

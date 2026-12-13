@@ -12,6 +12,7 @@ import {ThemeButton} from './Theme';
 import {Icon} from './Icon';
 import {SidebarSearch} from './SidebarSearch';
 import './frame.css';
+import './phone.css';
 import {CustomerRhythm} from './CustomerRhythm';
 import {calm} from './kit';
 import type {ShopData,ShopProps} from './Shop';
@@ -23,6 +24,8 @@ import {Dashboard} from './Dashboard';
 import {GapFixPanel} from './GapFixPanel';
 import {CashChart} from './Charts';
 import {CurrencyProvider,CurrencyControls,useCurrency,usePreferredCurrency} from './Currency';
+import {bootReady} from './Boot';
+import {recall} from './offlineCache';
 import {lazy,Suspense,useEffect,useRef,useState,useCallback,type ReactNode,type KeyboardEvent} from 'react';
 import {flushSync} from 'react-dom';
 import {ApiError,client,accountRequest,currencyDigits,fxRate} from './api';
@@ -111,7 +114,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const [tab,showTab]=useState<Tab>(()=>{
     const params=new URLSearchParams(location.search);
     const open=params.get('open');
-    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Audit':'Overview';
+    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Alerts':'Overview';
   });
   const tabNow=useRef(tab);
   // Each page is a step in the browser's history, so Back returns to the page before instead of leaving the workspace.
@@ -132,6 +135,9 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const focusTarget=useRef<string|null>(null);
   const [moreOpen,setMoreOpen]=useState(false);
   const narrow=useNarrow();
+  const phone=installedApp||narrow;
+  // On a phone, Add records shows one way at a time instead of every form in one long page.
+  const [way,setWay]=useState<'say'|'photo'|'form'|'file'>(()=>new URLSearchParams(location.search).get('open')==='bill'?'photo':'say');
   const [simple,setSimpleView]=useState(()=>{try{return localStorage.getItem('capzoryx-simple')==='1';}catch{return false;}});
   const setSimple=(on:boolean)=>{setSimpleView(on);try{localStorage.setItem('capzoryx-simple',on?'1':'0');}catch{/* lasts for this visit */}window.scrollTo({top:0});};
   const [low,setLow]=useState<ShopData['items']>([]);
@@ -180,6 +186,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   function showDashboardDestination(page:Tab,target='workspace-title'){
     focusTarget.current=target;
     setOpenStatement(target==='statement-review');
+    if(page==='Data')setWay(target==='statement-review'?'file':target==='quick-text'?'photo':'say');
     if(page==='Invoices')setQuery('');
     setTab(page);
   }
@@ -226,14 +233,17 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   function report(e:unknown){if(!scope.current.signal.aborted)setError(e instanceof Error?e.message:'Request failed');}
   async function reloadProfile(){try{const p=await request<Profile>('/account/profile');if(!scope.current.signal.aborted)setProfile(p);}catch{/* The profile is optional for viewing records. */}}
   async function reloadLists(){try{const l=await request<{workspaces:WorkspaceItem[];cleared:WorkspaceItem[]}>('/account/workspaces');if(!scope.current.signal.aborted)setLists(l);}catch{/* The workspace menu falls back to the current workspace. */}}
-  async function refresh(){
-    const mine=scope.current;  // this call belongs to one mount: a newer mount must not make an aborted call look current
-    try{
-      const data=await request<{next_collection?:NextCollection|null;dataset_revision:string;snapshot:Snapshot;invoices:Invoice[];events:CashEvent[];proposals:Proposal[];audit:Audit;week:Forecast;month:Forecast;policy:{reserve_minor:number;payment_limit_minor:number;second_person?:boolean}}>('/workspace');
-      if(mine.signal.aborted)return;
+  type Books={next_collection?:NextCollection|null;dataset_revision:string;snapshot:Snapshot;invoices:Invoice[];events:CashEvent[];proposals:Proposal[];audit:Audit;week:Forecast;month:Forecast;policy:{reserve_minor:number;payment_limit_minor:number;second_person?:boolean}};
+  function show(data:Books){
       setNextCollection(data.next_collection??null);setRevision(data.dataset_revision);setSnapshot(data.snapshot);setCurrency(data.snapshot.currency);setInvoices(data.invoices);setEvents(data.events);setProposals(data.proposals);setAudit(data.audit);
       setWeek(data.week);setForecast(data.month);setBaselineMonth(data.month);setSecondPerson(data.policy.second_person!==false);
       setPolicy(data.policy);setReserve(String(data.policy.reserve_minor/10**currencyDigits(data.snapshot.currency)));setDelay('0');setMissing(false);
+  }
+  async function refresh(){
+    const mine=scope.current;  // this call belongs to one mount: a newer mount must not make an aborted call look current
+    try{
+      const data=await request<Books>('/workspace');
+      if(!mine.signal.aborted)show(data);
     }catch(e){
       if(mine.signal.aborted)return;
       setNextCollection(null);setSnapshot(null);setInvoices([]);setEvents([]);setProposals([]);setAudit(null);setWeek(null);setForecast(null);setBaselineMonth(null);
@@ -245,6 +255,8 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     let live=true;void request<ShopData>('/shop').then(d=>{if(live)setLow(d.items.filter(x=>x.days_left!==null&&x.days_left<7&&!x.order));}).catch(()=>{/* the page works without it */});
     return()=>{live=false;};
   },[request,session.role,tab,revision]);
+  const opened=!!snapshot||missing||!!error;
+  useEffect(()=>{if(opened)bootReady();else window.capzoryxBoot?.limit();},[opened]);
   async function run(action:()=>Promise<void>){
     if(actionLock.current)return;actionLock.current=true;setBusy(true);setError('');setMessage('');
     const mine=scope.current;
@@ -253,6 +265,8 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   useEffect(()=>{
     // StrictMode remounts effects in development; each mount gets its own cancellation scope.
     const controller=new AbortController();scope.current=controller;actionLock.current=false;
+    // The installed app shows the books it saved last time at once; the live ones replace them a moment later.
+    const saved=recall<Books>('/workspace');if(saved?.data?.snapshot)show(saved.data);
     void run(refresh);void reloadProfile();void reloadLists();
     void accountRequest<{cloud_assist:boolean;hisab_lm?:boolean;voice_note_speech?:boolean}>('/auth/capabilities',undefined,controller.signal).then(c=>{setCloudAvailable(c.cloud_assist);setHisabAvailable(!!c.hisab_lm);setVoiceNoteSpeech(!!c.voice_note_speech);}).catch(()=>{});
     return()=>controller.abort();
@@ -288,13 +302,14 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const canDecide=session.role==='approver'||soloOwner;
   // A new owner's own analysis (market, advice, numbers) comes first; once records exist, cash leads.
   const noRecords=!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0;
+  const canAddRecords=session.role==='owner'||session.role==='bookkeeper';
+  const other=(kind:typeof way)=>phone&&canAddRecords&&!!snapshot&&way!==kind;
   const loading=<section className="panel" role="status">{t('Loading…')}</section>;
   const setupFirst=<Panel title={t('Tell us about your business first')}><p className="muted">{t('Answer a few questions about what you sell. Research, prices and advice are then made for your shop.')}</p><button onClick={()=>{if(setup)setSetup({...setup,open:true});}}>{t('Set up my business')}</button></Panel>;
   const openPage=(p:Tab,target?:string)=>{if(target)showDashboardDestination(p,target);else setTab(p);if(p==='Assistant')setChatLoaded(true);};
   // A shelf that lasts less than a week is a decision for today.
   const running:Decision[]=low.map(x=>({id:'stock-'+x.id,icon:'Stock',title:x.days_left===0?t('{name} has run out',{name:x.name}):x.days_left===1?t('{name} runs out in 1 day',{name:x.name}):t('{name} runs out in {n} days',{name:x.name,n:x.days_left??0}),detail:t('See whether the month can carry a refill before you order.'),label:t('Can I refill?'),open:()=>setTab('Stock')}));
   const shop:ShopProps={request,session,revision,onSaved:refresh,open:openPage};
-  const canAddRecords=session.role==='owner'||session.role==='bookkeeper';
   const name=profile?.display_name||session.display_name||session.username||'You';
   const number=(id:string)=>invoices.find(i=>i.invoice_id===id)?.invoice_number||'';
   const visible=invoices.filter(i=>`${i.vendor_id} ${i.invoice_number}`.toLowerCase().includes(query.toLowerCase()));
@@ -381,13 +396,14 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         <BusinessSetup request={request} mode="edit" onDone={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})}/>
       </Suspense></LazyBoundary>}
       {tab==='Payroll'&&session.role==='owner'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Loading payroll…')}</section>}><Payroll request={request} onChanged={()=>void refresh()}/></Suspense></LazyBoundary>}
-      {(tab==='Audit'||tab==='Alerts')&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
+      {/* Alerts and Passport have their own pages; on a phone Activity does not repeat them. */}
+      {(tab==='Alerts'||tab==='Audit'&&!phone)&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
         if(kind==='collections_review')showDashboardDestination('Overview','agent-mode');
         else if(kind==='cash_breach')showDashboardDestination('Cash flow','collection-planner');
         else if(kind==='morning_briefing')showDashboardDestination('Overview','cash-briefing');
         else tourNavigate(page);
       }}/>}
-      {(tab==='Audit'||tab==='Passport') && session.role==='owner' && <PassportManager request={request}/>}
+      {(tab==='Passport'||tab==='Audit'&&!phone) && session.role==='owner' && <PassportManager request={request}/>}
       {tab==='Audit'&&<Panel title={t('Everything that happened')}>
         {audit?<><p className={audit.chain_verified?'success':'error'}>{audit.chain_verified?t('History verified: nothing has been changed or removed.'):t('History could not be verified. Contact support.')}</p>
           {!audit.events.length&&<p>{t('No activity yet.')}</p>}
@@ -395,19 +411,19 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
           <details className="advanced"><summary>{t('For auditors')}</summary><p className="muted small">{t('Each entry is linked to the one before it and signed by the server, so any later change is detectable.')} {t('This is not a claim of protection from the system administrator.')}</p><button className="secondary" onClick={()=>save(new Blob([JSON.stringify(audit,null,2)],{type:'application/json'}),'capzoryx-activity-log.json')}>{t('Download the full signed log')}</button></details></>:<p>{t('Activity is unavailable. Refresh to try again.')}</p>}</Panel>}
       {tab==='Data'&&session.role==='owner'&&snapshot?.currency==='BDT'&&(nativeBuild?<PhoneSms request={request} scope={session} onAdded={()=>void refresh()}/>:androidPhone&&<GetAndroidApp/>)}
       {tab==='Data'&&<>
-        {canAddRecords&&snapshot&&<div role="group" className="jump-chips" aria-label={t('Ways to add a record')}>{([['mic','voice-note-title',T('Say it')],['camera','quick-add-title',T('Photo or message')],['pen','record-form-title',T('Fill in a form')]] as const).map(([icon,id,label])=><button type="button" className="secondary" key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:'start'})}><Icon name={icon}/>{t(label)}</button>)}</div>}
-        {session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><KhataPage request={request} session={session} onSaved={refresh}/></Suspense></LazyBoundary>}
-        {canAddRecords&&snapshot&&<LazyBoundary><Suspense fallback={null}><VoiceNote request={request} revision={revision} currency={snapshot.currency} onSaved={async()=>{await refresh();}}/></Suspense></LazyBoundary>}
-        {canAddRecords&&<QuickAdd request={request} revision={revision} profile={profile} owner={session.role==='owner'} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} onSaved={async()=>{await refresh();}}/>}
-        <DataEntry events={events} session={session} revision={revision} snapshot={snapshot} busy={busy} submit={async body=>{let saved=false;await run(async()=>{await request('/workspace/records',body);saved=true;await refresh();setMessage(t('Record saved. Your balance, forecast and activity are updated.'));});if(!saved)throw new Error(t('The record was not saved. Check the message above and try again.'));}}/>
-        {session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><CashCorrections session={session} events={events} request={request} onSaved={refresh}/></Suspense></LazyBoundary>}
-        {session.role==='owner'&&snapshot&&<div id="statement-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><StatementImport initiallyOpen={openStatement} request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
-        {session.role==='owner'&&<ImportEvidence busy={busy} enabled={!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0} upload={importRaw}/>}</>}
+        {canAddRecords&&snapshot&&<div role="group" className="jump-chips" aria-label={t('Ways to add a record')}>{([['mic','voice-note-title',T('Say it'),'say'],['camera','quick-add-title',T('Photo or message'),'photo'],['pen','record-form-title',T('Fill in a form'),'form'],['download','statement-review',T('From a file'),'file']] as const).filter(x=>x[3]!=='file'||phone&&session.role==='owner').map(([icon,id,label,kind])=><button type="button" className="secondary" key={id} aria-pressed={phone?way===kind:undefined} onClick={()=>{if(phone)setWay(kind);else document.getElementById(id)?.scrollIntoView({block:'start'});}}><Icon name={icon}/>{t(label)}</button>)}</div>}
+        <div className="way" hidden={other('photo')}>{session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><KhataPage request={request} session={session} onSaved={refresh}/></Suspense></LazyBoundary>}</div>
+        <div className="way" hidden={other('say')}>{canAddRecords&&snapshot&&<LazyBoundary><Suspense fallback={null}><VoiceNote request={request} revision={revision} currency={snapshot.currency} onSaved={async()=>{await refresh();}}/></Suspense></LazyBoundary>}</div>
+        <div className="way" hidden={other('photo')}>{canAddRecords&&<QuickAdd request={request} revision={revision} profile={profile} owner={session.role==='owner'} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} onSaved={async()=>{await refresh();}}/>}</div>
+        <div className="way" hidden={other('form')}><DataEntry events={events} session={session} revision={revision} snapshot={snapshot} busy={busy} submit={async body=>{let saved=false;await run(async()=>{await request('/workspace/records',body);saved=true;await refresh();setMessage(t('Record saved. Your balance, forecast and activity are updated.'));});if(!saved)throw new Error(t('The record was not saved. Check the message above and try again.'));}}/>
+        {session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><CashCorrections session={session} events={events} request={request} onSaved={refresh}/></Suspense></LazyBoundary>}</div>
+        <div className="way" hidden={other('file')}>{session.role==='owner'&&snapshot&&<div id="statement-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><StatementImport initiallyOpen={openStatement} request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
+        {session.role==='owner'&&<ImportEvidence busy={busy} enabled={!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0} upload={importRaw}/>}</div></>}
       {tab==='Settings'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Opening settings…')}</section>}><Settings limits={session.role==='owner'&&policy&&snapshot?<SafeLimits key={snapshot.currency} policy={policy} currency={snapshot.currency} request={request} onSaved={refresh}/>:undefined} connections={session.role==='owner'?<><TelegramLink request={request}/>{snapshot?.currency==='BDT'&&(nativeBuild?<PhoneSms request={request} scope={session}/>:<GetAndroidApp/>)}<SmsInbox request={request}/><ReadOnlyTokens request={request}/><LenderAccess request={request}/></>:undefined} onBusinessSaved={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})} session={session} profile={profile} request={request} reloadProfile={reloadProfile} changeSession={changeSession} lists={lists} reloadLists={reloadLists} onExportPdf={exportPdf} onExportJson={exportJson} exporting={exporting} cloudAvailable={cloudAvailable} voiceNoteSpeech={voiceNoteSpeech}/></Suspense></LazyBoundary>}
       {chatLoaded&&<div id="workspace-assistant" hidden={tab!=='Assistant'&&!chatOpen} className={tab==='Assistant'?'assistant-page':'chat-float'} onKeyDown={(e:KeyboardEvent)=>{if(e.key==='Escape'&&tab!=='Assistant')closeChat();}}><LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Opening assistant…')}</section>}><Assistant visible={tab==='Assistant'||chatOpen} snapshot={snapshot} forecast={baselineMonth} week={week} events={events} invoices={invoices} session={session} profile={profile} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} revision={revision} request={request} onSaved={refresh} onNavigate={action=>{setTab(action);closeChat();}} onProposal={async()=>{await refresh();setTab('Approvals');closeChat();}} onClose={tab==='Assistant'?undefined:closeChat}/></Suspense></LazyBoundary></div>}
       {!['Data','Assistant','Settings','Business','Audit','Alerts','Passport','Research','Goals','Story'].includes(tab)&&viewIn}
       {tab!=='Assistant'&&<button ref={chatButton} className="chat-launcher" aria-label={chatOpen?t('Close assistant'):t('Open assistant')} aria-expanded={chatOpen} aria-controls="workspace-assistant" onClick={()=>{setChatLoaded(true);setChatOpen(!chatOpen);}}><Icon name="spark"/> <span>{chatOpen?t('Close'):t('Assistant')}</span></button>}
-      {tab==='Audit'&&nativeBuild&&<LazyBoundary><Suspense fallback={null}><AndroidReminders scope={notificationScope}/></Suspense></LazyBoundary>}
+      {tab==='Alerts'&&nativeBuild&&<LazyBoundary><Suspense fallback={null}><AndroidReminders scope={notificationScope}/></Suspense></LazyBoundary>}
       {snapshot&&<CaptureSync session={session} currency={snapshot.currency} request={request} onSaved={refresh} onInvoices={()=>setTab('Invoices')}/>}
 </>;
   back.current={tab,sheet,chat:chatOpen};
@@ -416,12 +432,12 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const switcher=lists.workspaces.length>1&&<><label htmlFor="workspace-switch" className="sr-only">{t('Switch workspace')}</label><select id="workspace-switch" value={session.business_id} disabled={busy} onChange={e=>void switchTo(e.target.value)}>{lists.workspaces.map(w=><option key={w.business_id} value={w.business_id}>{workspaceLabel(w.name)}{w.currency?` · ${w.currency}`:''}{w.role!=='owner'?' · '+t('shared'):''}</option>)}</select></>;
   const menuItem=(p:typeof pages[number])=><button key={p.id} data-tour={p.id} title={t(p.label)} aria-current={tab===p.id?'page':undefined} onClick={()=>go(p.id)}><Icon name={p.id}/><span>{t(p.label)}</span></button>;
   const tour=<QuickTour ready={!!snapshot&&!busy} userId={session.user_id} currentPage={tab} pages={pages.map(p=>p.id).join('|')} navigate={tourNavigate}/>;
-  if(installedApp||narrow)return <div className="app-shell">
+  if(phone)return <div className="app-shell">
     <header className="app-bar"><button className="app-avatar" onClick={()=>setSheet(true)} aria-label={t('Open your profile and settings')}><Avatar profile={profile} name={name}/></button>
       <div className="app-bar-title"><h1 tabIndex={-1} id="workspace-title">{t(here.label)}</h1><small>{workspaceLabel(session.workspace_name||'My workspace')}{snapshot?' · '+currency:''}</small></div>
       <div className="header-actions">{tour}<ThemeButton/><button className="app-icon" aria-label={t('Refresh')} disabled={busy} onClick={()=>void run(refresh)}><span className={busy?'spin':undefined}><Icon name="refresh"/></span></button></div></header>
     <main id="workspace" className="app-content">{body}{!installedApp&&<footer><InstallControl/></footer>}</main>
-    <nav className="app-tabs" aria-label={t('Workspace')}>{dock.map(id=><button key={id} data-tour={id} className={id==='Data'?'app-tab-add':undefined} aria-current={tab===id&&!sheet?'page':undefined} onClick={()=>go(id)}><Icon name={id==='Data'?'plus':id}/><span>{t(id==='Data'?T('Add'):pageOf(id).label)}</span></button>)}
+    <nav className="app-tabs" aria-label={t('Workspace')}>{dock.map(id=><button key={id} data-tour={id} className={id==='Data'?'app-tab-add':undefined} aria-current={tab===id&&!sheet?'page':undefined} onClick={()=>go(id)}><Icon name={id==='Data'?'plus':id==='Overview'?'home':id}/><span>{t(id==='Data'?T('Add'):pageOf(id).label)}</span></button>)}
       <button className="more-toggle" aria-haspopup="dialog" aria-expanded={sheet} aria-current={sheet||!dock.includes(tab)?'page':undefined} onClick={()=>setSheet(!sheet)}><Icon name="grid"/><span>{t('More')}</span></button></nav>
     {sheet&&<div className="app-sheet-backdrop" onClick={e=>{if(e.target===e.currentTarget)setSheet(false);}}><section className="app-sheet" role="dialog" aria-modal="true" aria-label={t('More')}>
       <span className="app-sheet-handle" aria-hidden="true"/>

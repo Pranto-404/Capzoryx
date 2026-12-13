@@ -5,8 +5,11 @@ import App from './App';
 import {VerifyPassport} from './Passport';
 import {ThemeProvider} from './Theme';
 import {I18nProvider} from './i18n';
+import {warmUp} from './warm';
+import {bootReady} from './Boot';
 import './style.css';
 import './neon.css';
+if(location.pathname==='/')warmUp();
 const EmailUnsubscribe=lazy(()=>import('./EmailAlerts').then(module=>({default:module.EmailUnsubscribe})));
 const CompetitionDemo=lazy(()=>import('./CompetitionDemo'));
 const LenderView=lazy(()=>import('./LenderView'));
@@ -17,6 +20,8 @@ const page = demo ? <Suspense fallback={<main/>}><CompetitionDemo/></Suspense>
   : /^\/lender\/?$/.test(location.pathname) ? <Suspense fallback={<main/>}><LenderView/></Suspense>
   : passport ? <VerifyPassport id={passport[1]}/> : <App/>;
 createRoot(document.getElementById('root')!).render(<StrictMode><ThemeProvider><I18nProvider>{page}</I18nProvider></ThemeProvider></StrictMode>);
+// Public pages have nothing to wait for; the app itself says when its first screen is ready.
+if(location.pathname!=='/')bootReady();
 
 if (!nativeBuild && import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

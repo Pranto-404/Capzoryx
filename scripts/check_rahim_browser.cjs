@@ -103,7 +103,7 @@ const fs=require('node:fs/promises');
     await frame(owner,owner.getByRole('button',{name:'Mark task done'}),'03-task');
     const after=await (await owner.request.get(origin+'/api/workspace')).json();
     assert.equal(after.snapshot.balance_minor,bundle.snapshot.balance_minor);
-    await openPage(owner,'Audit');
+    await openPage(owner,'Passport');
     owner.once('dialog',async dialog=>{assert.ok(dialog.message().startsWith('Create a public passport?'));await dialog.accept();});
     await owner.getByRole('button',{name:'Create a signed passport'}).click();
     const link=owner.getByRole('link',{name:'View passport'}).first();
@@ -188,6 +188,7 @@ const fs=require('node:fs/promises');
 
     await owner.unroute('**/api/assist/hisab');
     await openPage(owner,'Data');
+    const photo=owner.getByRole('button',{name:'Photo or message'});if(await photo.getAttribute('aria-pressed'))await photo.click(); // a phone shows one way at a time
     const quick=owner.getByRole('region',{name:'Add by photo or by typing'});
     const quickRequests=[];
     owner.on('request',r=>{if(/\/api\/assist\/(?:hisab|extract)$/.test(r.url()))quickRequests.push(r.postDataJSON());});

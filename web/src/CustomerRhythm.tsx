@@ -39,7 +39,7 @@ export function CustomerRhythm({request,revision,openBill}:{request:Request;revi
             <i className="now" style={{left:at(0)}}/>{lag&&!doubtful&&<i className="lag" style={{left:at(due),width:`calc(${at(expected)} - ${at(due)})`} as CSSProperties}/>}
             {(lag||doubtful)&&<><i className="due" style={{left:at(due)}}/><em className="due-l" style={{left:at(due)}}>{shortDate(bill.due_on)}</em></>}
             {!doubtful&&<><i className={'lands'+(bill.basis==='due_date'?' unsure':'')} style={{left:at(expected)}}/>{expected-due>6||!lag?<em className="lands-l" style={{left:at(expected)}}>{shortDate(bill.expected_on)}</em>:null}</>}</div>
-          <div className="odds"><small>{t('First bill')}</small><b>{nativeMoney(bill.amount_minor)}</b></div>
+          <div className={count>1?'odds':'odds one-bill'}><small>{t('First bill')}</small><b>{nativeMoney(bill.amount_minor)}</b></div>
           <div className="row-act">{bill.overdue_days>0?<button type="button" onClick={()=>openBill(bill.receivable_id,true)}><Icon name="send"/>{t('Remind')}</button>:<button type="button" className="secondary" onClick={()=>openBill(bill.receivable_id,false)}><Icon name="check"/>{t('Got paid')}</button>}</div>
         </li>;})}</ul>
     <p className="muted small">{t('The notch is the due date. The dot is when this customer usually pays, counted from bills already paid. It is an estimate, not a promise.')}</p>

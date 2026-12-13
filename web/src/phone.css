@@ -1,0 +1,70 @@
+/* Phone and installed app: every row of buttons sits on one grid, and nothing is said twice. Kept apart so the wide layout is untouched. */
+
+/* the dock: labels share one line, and the raised button is never cut */
+:root[data-theme] .app-shell nav.app-tabs { overflow: visible; align-items: stretch; }
+:root[data-theme] .app-shell nav.app-tabs button { position: relative; overflow: visible; justify-content: flex-end; height: 72px; min-height: 0; padding: 0 2px 9px; gap: 2px; }
+.app-shell nav.app-tabs button span { flex: none; line-height: 20px; }
+:root[data-theme] .app-shell nav.app-tabs .app-tab-add .ui-icon { position: absolute; left: 50%; top: -18px; margin: 0; translate: -50% 0; }
+.app-tabs .app-tab-add:active .ui-icon { scale: .95; }
+
+/* Bangla has no capitals and breaks apart when letters are spread out */
+:root[data-theme]:lang(bn) :is(.eyebrow, .badge, .pill) { font-family: inherit !important; letter-spacing: 0 !important; word-spacing: 0; text-transform: none; }
+
+/* Add records on a phone: one way at a time */
+.way { display: contents; } .way[hidden] { display: none; }
+
+/* the assistant's own examples */
+:root[data-theme] .chat-suggestions button { justify-content: flex-start; text-align: start; }
+
+.app-shell {
+  .jump-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 14px; }
+  .jump-chips button { flex-direction: column; justify-content: center; gap: 6px; min-height: 76px; margin: 0; padding: 8px 4px; border-radius: 18px; font-size: 13px; line-height: 1.25; text-align: center; white-space: normal; }
+  .jump-chips .ui-icon { width: 21px; height: 21px; margin: 0; }
+  .eyebrow { margin-bottom: 4px; }
+  .cash-radar .eyebrow { display: none; }
+  .badge { display: inline-block; margin: 0 0 10px; white-space: normal; line-height: 1.5; }
+  .panel-heading { flex-wrap: wrap; align-items: center; gap: 8px 12px; } .panel-heading > h2 { margin: 0; }
+  .panel-heading > button { flex: none; margin: 0; font-size: 14px; white-space: nowrap; }
+  .metric { display: flex; flex-direction: column; justify-content: space-between; }
+}
+:root[data-theme] .app-shell .panel-heading > button { width: auto; max-width: none; }
+:root[data-theme] .app-shell nav.app-sheet-grid > * > span { max-width: 100%; white-space: normal !important; overflow: visible; text-overflow: clip; text-wrap: balance; }
+:root[data-theme] .app-shell .jump-chips button[aria-pressed=true] { background: rgba(var(--neon-rgb), .2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--neon-ink); } .app-shell .jump-chips button[aria-pressed=true] .ui-icon { color: var(--neon-ink); }
+
+@media (max-width: 600px) {
+  .app-shell {
+    /* quick links on Today: two equal columns; an odd one out takes the full first row */
+    .lv-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .lv-chips > * { justify-content: flex-start; min-width: 0; min-height: 48px; margin: 0; padding: 6px 14px; border-radius: 16px; font-size: 14.5px; line-height: 1.25; text-align: start; }
+    .lv-chips > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+    .lv-chips .ui-icon { flex: none; }
+
+    /* the big number keeps its row; Listen is a round button at its end */
+    .today-cash, .dues-total { flex-wrap: nowrap; align-items: center; gap: 12px; } .today-cash > div, .dues-total > div { min-width: 0; overflow-wrap: anywhere; }
+    .today-sum { font-size: clamp(26px, 8.9vw, 38px); }
+    .today-cash .lv-listen, .dues-total .lv-listen { flex: none; justify-content: center; width: 50px; height: 50px; min-height: 50px; margin: 0; padding: 0; border-radius: 50%; }
+    .today-cash .lv-listen span, .dues-total .lv-listen span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* shop pages: Listen and How it works side by side, the main action below at full width */
+    .lv-bar { gap: 14px; } .lv-bar > * { width: 100%; }
+    .lv-bar-act { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .lv-bar-act > button { width: 100%; min-height: 48px; margin: 0; padding: 6px 12px; border-radius: 16px; line-height: 1.25; text-align: center; }
+    .lv-bar-act > :only-child, .lv-bar-act > button:nth-of-type(3) { grid-column: 1 / -1; }
+    .lv-shelf-act { align-items: stretch; } .lv-shelf-act button { height: auto; line-height: 1.25; }
+    .lv-two { align-items: stretch; } .lv-two button { align-self: stretch; height: auto; padding: 8px 10px; line-height: 1.25; }
+
+    /* customers: name and amount on one line, the action under them */
+    .dues { display: block; } .dues-row { display: flex; flex-wrap: wrap; gap: 8px 12px; } .dues-row .who { flex: 1 1 0; min-width: 0; } .dues-row .owes { flex: none; text-align: end; }
+    .dues-key { display: block; } .dues-key .rhythm { display: block; } .dues-row .rhythm { flex: 0 0 calc(100% - 52px); }
+    .dues-row .odds { flex: 1 1 0; } .dues-row .odds small { white-space: nowrap; } .dues-row .row-act { flex: none; } .dues-row .one-bill { display: none; } .dues-row .one-bill + .row-act { flex: 1 0 100%; } .dues-row .one-bill + .row-act button { width: 100%; }
+
+    /* a button that stands alone in a card, or at the end of a form, is as wide as the fields above it */
+    .panel > button:not(.link, .chat-launcher), .panel form > button:not(.link), .panel > .actions > button:not(.link):only-child { width: 100%; min-height: 48px; margin-inline: 0; justify-content: center; }
+    .panel .actions { display: flex; flex-wrap: wrap; gap: 8px; } .panel .actions > button:not(.link) { flex: 1 1 auto; margin: 0; }
+    .voice-note .voice-lang { flex: 1 0 100%; }
+    .payroll input[type=month], .voice-note :is(select, .voice-controls > button) { width: 100%; max-width: none; }
+
+    .chat-compose-row { flex-wrap: nowrap; } .chat-compose .chat-chip { flex: 0 1 auto; white-space: nowrap; overflow: hidden; } .chat-compose .chat-send { flex: none; }
+  }
+  :root[data-theme] .app-shell .lv-bar-act > .link { background: var(--ctl); color: var(--ink-2); text-decoration: none; border: 0; box-shadow: none; font-size: 14.5px; }
+}
