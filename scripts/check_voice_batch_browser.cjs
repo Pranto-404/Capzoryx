@@ -128,7 +128,7 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
     assert.match(await panel.getByLabel('What you said (you can correct it)').inputValue(),/৫০[\s\S]*১০০/);
     console.log('PASS dictation restarted after disconnection and retained both phrases');
 
-    await page.locator('nav [data-tour="Assistant"]').click();
+    await page.locator('nav .more-toggle').click();await page.locator('nav [data-tour="Assistant"]').click();
     await page.getByRole('button',{name:'Talk to Capzoryx'}).click();
     const assistant=page.locator('.chat-panel');
     const voice=assistant.locator('.voice-note');

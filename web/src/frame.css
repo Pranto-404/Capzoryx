@@ -32,9 +32,9 @@ html.vt-route::view-transition-new(rail), html.vt-route::view-transition-new(doc
 /* a narrower window keeps the pictures and drops the words */
 @media (max-width: 1079px) and (min-width: 761px) {
   .shell { grid-template-columns: 76px minmax(0, 1fr); }
-  .shell > aside .brand { padding: 0; justify-content: center; } .shell > aside .brand-name, .shell > aside .side-search, .identity > select, .identity > .language-picker, .shell > aside .identity > button.secondary, .shell > aside nav .more-toggle > .ui-icon:last-child { display: none; }
+  .shell > aside .brand { padding: 0; justify-content: center; } .shell > aside .brand-name, .shell > aside .side-search, .identity > select, .identity > .language-picker, .shell > aside nav .more-toggle > .ui-icon:last-child { display: none; }
   .shell > aside nav button > span, .rail-tour > span, .shell > aside .identity-user > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  :root[data-theme] .shell > aside nav button, :root[data-theme] .rail-tour { justify-content: center; padding: 6px; } .shell > aside .identity { grid-template-columns: minmax(0, 1fr); } .shell > aside .identity-user { justify-content: center; }
+  :root[data-theme] .shell > aside nav button, :root[data-theme] .rail-tour { justify-content: center; padding: 6px; } .shell > aside .identity { grid-template-columns: minmax(0, 1fr); } .shell > aside .identity-user { justify-content: center; padding: 6px 0; } :root[data-theme] .shell > aside .identity > button.secondary { padding: 8px 2px; font-size: 11.5px; }
 }
 .page-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; } .page-name h1, .page-name p { margin: 0; } .page-name p { font-size: 15.5px; }
 
@@ -54,3 +54,21 @@ html.vt-route::view-transition-new(rail), html.vt-route::view-transition-new(doc
 .app-shell footer { margin-top: 18px; }
 @media (max-width: 380px) { .app-bar .header-actions > :first-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { .app-shell .app-sheet, .more-pages > * { animation: none !important; } }
+
+/* older label rules gave every word in the menu a 32 px column */
+:root[data-theme] .shell > aside nav button > span, :root[data-theme] .app-sheet-grid button > span { display: block; width: auto; font-size: inherit; color: inherit; }
+:root[data-theme] .shell > aside nav button[aria-current] { color: var(--ink); font-weight: 650; } :root[data-theme] .shell > aside nav button[aria-current] .ui-icon { color: var(--neon-ink); }
+:root[data-theme] .rail-tour { justify-content: flex-start; } .shell > aside .identity-user { display: flex; justify-content: flex-start; width: 100%; padding: 6px 12px; }
+.shell > main > header { margin-bottom: 18px; }
+.app-shell .app-bar { flex-wrap: nowrap; flex-direction: row; } .app-shell .app-bar .header-actions { flex: none; width: auto; flex-wrap: nowrap; margin: 0; }
+.dashboard-intro { margin: 0 0 18px; } .biz-resume { margin-top: 18px; }
+:root[data-theme] .board button.small { display: inline-flex; align-items: center; gap: 8px; width: auto; min-height: 42px; margin-top: 14px; padding: 8px 16px; font-size: 15px; } .board button.small .ui-icon { width: 17px; height: 17px; margin: 0; }
+.dashboard-outlook > .small { font-size: 13.5px; }
+@media (max-width: 1079px) and (min-width: 761px) { :root[data-theme] .shell > aside nav button > span { position: absolute; width: 1px; } }
+.shell main header .page-name p.muted { font-size: 15.5px; }
+.currency-controls { margin-top: 22px; }
+:root[data-theme] .lv-bar > .lv-seg { display: grid; grid-template-columns: 1fr 1fr; }
+:root[data-theme] button.small { font-size: 14px; min-height: 40px; padding: 8px 14px; }
+:root[data-theme] .app-sheet-grid > [aria-current] { border: 0 !important; }
+[data-tour-launcher] { font-size: 18px !important; font-weight: 600; }
+.shell > aside nav { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }

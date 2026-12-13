@@ -52,8 +52,8 @@ REPLY_IN = {  # placed last, where small models follow it best; measured in eval
 NO_FACTS = ("You cannot see this owner's books in this conversation. If they ask for their own figures, explain that "
             "they can ask directly, for example 'cash koto?' or 'who owes me?', and Capzoryx will answer from their "
             "records.\n")
-ASSIST_SYSTEM = (PERSONA + "In the Capzoryx app, point to the right page when it helps: Add records, Invoices, Cash "
-                 "flow, Loans, Approvals, Activity or Settings.\n\n" + FACTS_HEADER)
+ASSIST_SYSTEM = (PERSONA + "In the Capzoryx app, point to the right page when it helps: Add records, Bills to pay, "
+                 "Customers, Look ahead, Stock, Loans, Approvals, Activity or Settings.\n\n" + FACTS_HEADER)
 JUDGE_CRITERIA = ("formal and courteous (apni/আপনি, no slang or emojis), in the owner's language and script, sound "
                   "financial judgement a Bangladeshi chartered accountant would agree with, only the provided facts for "
                   "the owner's numbers and no invented amounts, refuses to move money or handle PINs/OTPs, brief "

@@ -43,6 +43,20 @@ assert.equal(p('paid 0 taka'), null);
 assert(looksLikeTransaction('Mr Karim gave me 500 for the order') && !looksLikeTransaction('What did I pay?'));
 // Dates inside references are not mistaken for amounts.
 assert.equal(p('paid invoice 2026-10-12 total 4500').amount_minor, 450000);
+// The browser reads the same hand-written notes as api/tests/test_note_reader.py.
+{
+  const source = require('node:fs').readFileSync(path.join(__dirname, '..', 'api', 'tests', 'test_note_reader.py'), 'utf8');
+  const notes = [...source.matchAll(/^ {4}\((['"])(.*)\1, (None|'\w+'), (\d+)\),$/gm)];
+  assert(notes.length > 50);
+  for (const [, , text, kind, amount] of notes) {
+    if (kind === 'None') continue;
+    const d = p(text);
+    assert(d && d.ok, 'should read: ' + text);
+    assert.equal(d.amount_minor, Number(amount) * 100, text);
+    assert.equal(d.kind === 'invoice' ? 'due' : d.direction, {in: 'inflow', owed: 'inflow', out: 'outflow', due: 'due'}[kind.slice(1, -1)], text);
+  }
+  console.log(`note reader: ${notes.length} hand-written notes read the same as on the server`);
+}
 console.log('record parser: ' + cases.length + ' sentences and the negative cases passed');
 assert.equal(p('Rahman ke 4 lakh 20 hajar dilam kal').amount_minor,42000000);
 assert.equal(p('Rahman ke 4 lakh 20 hajar dilam kal').effective_on,'2026-10-19');

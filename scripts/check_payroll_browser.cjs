@@ -51,9 +51,9 @@ async function openPage(page,name){
     // New owners are offered business setup first; these checks skip it.
     await owner.getByRole('dialog',{name:'Set up your business'}).getByRole('button',{name:'Not now'}).click();
 
-    // The sidebar search finds Payroll by its Bangla word.
+    // The sidebar search finds Salaries by its Bangla word.
     await owner.getByLabel('Search pages and settings').fill('বেতন');
-    await owner.getByRole('option').getByRole('button',{name:/Payroll/}).click();
+    await owner.getByRole('option').getByRole('button',{name:/Salaries/}).click();
     await owner.getByText('Add your first employee').waitFor();
 
     for(const [name,role] of [['Rahim Uddin','Accountant'],['Karim Hasan','Sales']]){

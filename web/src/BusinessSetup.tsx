@@ -15,7 +15,7 @@ export type BusinessView={profile:Profile;step:number;completed:boolean;products
 
 const STEPS=[T('Business'),T('Products'),T('Operations'),T('Goals'),T('Permissions')];
 const SETUP_STEPS=[0,1,4];
-const CITIES=['Dhaka','Mirpur, Dhaka','Uttara, Dhaka','Dhanmondi, Dhaka','Gulshan, Dhaka','Mohammadpur, Dhaka','Old Dhaka','Savar','Gazipur','Narayanganj','Chattogram','Cumilla','Sylhet','Khulna','Rajshahi','Barishal','Rangpur','Mymensingh','Bogura','Jashore','Cox\'s Bazar','Feni','Noakhali','Tangail','Dinajpur'];  // new owners answer three short steps; operations and goals details live on the My business page
+const CITIES=['Dhaka','Mirpur, Dhaka','Uttara, Dhaka','Dhanmondi, Dhaka','Gulshan, Dhaka','Mohammadpur, Dhaka','Old Dhaka','Savar','Gazipur','Narayanganj','Chattogram','Cumilla','Sylhet','Khulna','Rajshahi','Barishal','Rangpur','Mymensingh','Bogura','Jashore','Cox\'s Bazar','Feni','Noakhali','Tangail','Dinajpur'];  // new owners answer three short steps; operations and goals details live on the Business setup page
 const FINISH=T('What Capzoryx may do');
 const KEYS=['identity','products','operations','goals','consent'];
 const TYPE_LABEL:Record<string,string>={retail:T('Retail'),wholesale:T('Wholesale'),manufacturing:T('Manufacturing'),service:T('Service'),distribution:T('Distribution'),online:T('Online')};
@@ -61,21 +61,23 @@ export function BusinessSetup({request,mode,onDone,onLater}:{request:Request;mod
   },[mode,view]);
   useEffect(()=>{void Promise.all([request<BusinessView>('/business'),request<Catalog>('/business/catalog')]).then(([v,c])=>{
     setView(v);setCatalog(c);setStep(mode==='edit'?0:v.step===0?-1:v.step>=2?4:v.step);}).catch(e=>setError(errorText(e)));},[]);// eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(()=>{heading.current?.focus();},[step]);
+  const opened=useRef(mode==='setup');
+  useEffect(()=>{if(opened.current)heading.current?.focus();},[step]);
+  const move=(next:number)=>{opened.current=true;setStep(next);};
   async function save(name:string,body:unknown,next=true){
     setBusy(true);setError('');setSaved('');
     try{
       const v=await request<BusinessView>('/business/step/'+name,body);setView(v);
       if(mode==='edit'){setSaved(t('Saved.'));return;}
       if(!next)return;
-      if(step===4){const done=await request<BusinessView>('/business/complete',{});onDone(done);}else setStep(SETUP_STEPS[SETUP_STEPS.indexOf(step)+1]??4);
+      if(step===4){const done=await request<BusinessView>('/business/complete',{});onDone(done);}else move(SETUP_STEPS[SETUP_STEPS.indexOf(step)+1]??4);
     }catch(e){setError(errorText(e));}finally{setBusy(false);}
   }
   if(!view||!catalog)return <div ref={overlay} className={mode==='setup'?'biz-setup-overlay':undefined}><section className="panel biz-setup" role="status">{error||t('Loading…')}</section></div>;
   const body=step===-1?<Welcome start={()=>setStep(0)} later={onLater}/>:<>
     <div className="biz-progress" aria-label={t('Step {n} of {total}',{n:(mode==='setup'?SETUP_STEPS.indexOf(step):step)+1,total:mode==='setup'?3:5})}>
       {(mode==='setup'?SETUP_STEPS:[0,1,2,3,4]).map((i,n)=>{const s=mode==='setup'&&i===4?FINISH:STEPS[i];return <button key={s} type="button" className={i===step?'active':i<view.step?'done':''} disabled={mode==='setup'&&i>view.step&&!(i===4&&view.step>=1)}
-        aria-current={i===step?'step':undefined} onClick={()=>setStep(i)}><span>{n+1}</span>{t(s)}</button>;})}
+        aria-current={i===step?'step':undefined} onClick={()=>move(i)}><span>{n+1}</span>{t(s)}</button>;})}
     </div>
     <h2 tabIndex={-1} ref={heading}>{t(mode==='setup'&&step===4?FINISH:STEPS[step])}</h2>
     {step===0&&<IdentityStep key={'i'+view.step} catalog={catalog} value={view.profile.identity||{}} busy={busy} mode={mode} submit={b=>void save('identity',b)}/>}
@@ -87,7 +89,7 @@ export function BusinessSetup({request,mode,onDone,onLater}:{request:Request;mod
     {error&&<p className="error" role="alert">{error}</p>}
     {saved&&<p className="success" role="status">{saved}</p>}
     {mode==='setup'&&<div className="biz-nav">
-      {step>0&&<button type="button" className="ghost" disabled={busy} onClick={()=>setStep(mode==='setup'?SETUP_STEPS[Math.max(0,SETUP_STEPS.indexOf(step)-1)]:step-1)}>{t('Back')}</button>}
+      {step>0&&<button type="button" className="ghost" disabled={busy} onClick={()=>move(mode==='setup'?SETUP_STEPS[Math.max(0,SETUP_STEPS.indexOf(step)-1)]:step-1)}>{t('Back')}</button>}
       {onLater&&<button type="button" className="link" onClick={onLater}>{t('Finish later')}</button>}
     </div>}
     {mode==='edit'&&!view.completed&&!!view.profile.identity&&<button type="button" className="secondary" disabled={busy} onClick={()=>void (async()=>{setBusy(true);setError('');
@@ -279,7 +281,7 @@ function ConsentStep({value,goals,busy,mode,submit}:{value:Record<string,unknown
   ];
   return <form onSubmit={e=>{e.preventDefault();submit({...f,warn_cushion_pct:Number(limits.warn_cushion_pct)||5,move_pct:Number(limits.move_pct)||3},chosen);}}>
     {goals&&<fieldset className="biz-field"><legend>{t('What matters most right now? (optional)')}</legend><Chips options={goals} labels={GOAL_LABEL} value={chosen} onChange={setChosen}/></fieldset>}
-    <p className="muted">{t('Your details are stored encrypted in this workspace. You can change these choices any time on the My business page.')}</p>
+    <p className="muted">{t('Your details are stored encrypted in this workspace. You can change these choices any time on the Business setup page.')}</p>
     {rows.map(([k,title,help])=><label key={k} className="switch-row"><input type="checkbox" checked={f[k]} onChange={e=>setF({...f,[k]:e.target.checked})}/>
       <span><b>{t(title)}</b><small>{t(help)}</small></span></label>)}
     {(f.monitoring||f.alerts)&&<div className="form-row biz-limits">

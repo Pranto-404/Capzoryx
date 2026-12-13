@@ -29,33 +29,45 @@ GUIDE = {
         'bl': 'Add records-e microphone chepe bolun, jemon "Rahman ke 5000 dilam". Net chhara bolar jonno Bangla ba English offline speech pack namate paren.',
         'bn': 'Add records-এ মাইক্রোফোন চেপে বলুন, যেমন "রহমানকে ৫০০০ দিলাম"। নেট ছাড়া বলার জন্য বাংলা বা ইংরেজি অফলাইন স্পিচ প্যাক নামাতে পারেন।'}),
     'invoices': (('invoice', 'invoices', 'bill', 'bills', 'due', 'supplier', 'বিল', 'ইনভয়েস'), 'Invoices', {
-        'en': 'Invoices lists every unpaid supplier bill with its due date. Add a bill in Add records; to pay one, open it and press Prepare payment for approval.',
-        'bl': 'Invoices page-e shob baki supplier bill ar tar tarikh ache. Notun bill Add records theke jog korun; dite chaile bill khule Prepare payment chapun.',
-        'bn': 'Invoices পেজে সব বাকি সাপ্লায়ার বিল আর তার তারিখ আছে। নতুন বিল Add records থেকে যোগ করুন; দিতে চাইলে বিল খুলে Prepare payment চাপুন।'}),
+        'en': 'Bills to pay lists every unpaid supplier bill with its due date. Add a bill in Add records; to pay one, open it and press Prepare payment for approval.',
+        'bl': 'Bills to pay page-e shob baki supplier bill ar tar tarikh ache. Notun bill Add records theke jog korun; dite chaile bill khule Prepare payment chapun.',
+        'bn': 'Bills to pay পেজে সব বাকি সাপ্লায়ার বিল আর তার তারিখ আছে। নতুন বিল Add records থেকে যোগ করুন; দিতে চাইলে বিল খুলে Prepare payment চাপুন।'}),
     'approval': (('approve', 'approval', 'approver', 'onumodon', 'অনুমোদন'), 'Approvals', {
         'en': 'Open Approvals and choose Review and decide. If you work alone you approve your own payments after ticking that you checked them; once you invite an approver (Settings → Sharing), only they can approve. Approving records the payment; it never sends money.',
         'bl': 'Approvals-e giye Review and decide chapun. Apni eka kaj korle nije check kore tick diye approve korte parben; Settings → Sharing theke approver invite korle tokhon shudhu tini approve korben. Approve korle shudhu hisab-e lekha hoy, taka jay na.',
         'bn': 'Approvals-এ গিয়ে Review and decide চাপুন। আপনি একা কাজ করলে নিজে যাচাই করে টিক দিয়ে অনুমোদন করতে পারবেন; Settings → Sharing থেকে approver আমন্ত্রণ করলে তখন শুধু তিনিই অনুমোদন করবেন। অনুমোদনে শুধু হিসাবে লেখা হয়, টাকা যায় না।'}),
+    'counter': (('counter', 'cash sale', 'soundbox', 'announce', 'home money', 'ghorer', 'কাউন্টার', 'ঘরের'), 'Counter', {
+        'en': 'Open Shop counter and tap the notes when someone pays; the phone says the amount aloud and the sale goes into your books. Switch to Home money to write down what you take home.',
+        'bl': 'Shop counter khule keu taka dile note-gula chapun; phone taka-r poriman bole dey ar bikri hisab-e jay. Ghore neya taka Home money-te likhun.',
+        'bn': 'Shop counter খুলে কেউ টাকা দিলে নোটগুলো চাপুন; ফোন টাকার পরিমাণ বলে দেয় আর বিক্রি হিসাবে যায়। ঘরে নেওয়া টাকা Home money-তে লিখুন।'}),
+    'goals': (('goal', 'goals', 'box', 'boxes', 'save', 'saving', 'jomano', 'jomabo', 'লক্ষ্য', 'জমাব', 'জমানো'), 'Goals', {
+        'en': 'Open Goal boxes, name what you are saving for and its price, then put money in. The box shows the date it fills at your weekly amount. The money stays in your cash; the box only marks it.',
+        'bl': 'Goal boxes khule ki kinben ar dam likhun, tarpor taka rakhun. Proti shoptahe koto rakhle kobe bhorbe ta dekhabe. Taka apnar cash-ei thake, box shudhu alada kore dekhay.',
+        'bn': 'Goal boxes খুলে কী কিনবেন আর দাম লিখুন, তারপর টাকা রাখুন। সপ্তাহে কত রাখলে কবে ভরবে তা দেখাবে। টাকা আপনার নগদেই থাকে, বাক্স শুধু আলাদা করে দেখায়।'}),
+    'stock': (('stock', 'shelf', 'refill', 'inventory', 'maal', 'স্টক', 'মাল'), 'Stock', {
+        'en': 'Open Stock and add an item with how much is left. It shows how many days each item lasts. Press Can I refill? to see if the next 30 days can carry the order.',
+        'bl': 'Stock page-e item ar koto baki ache likhun. Kon maal koto din cholbe dekhabe. Can I refill? chaple agami 30 diner cash order-ta nite parbe kina bole dey.',
+        'bn': 'Stock পেজে আইটেম আর কত বাকি আছে লিখুন। কোন মাল কত দিন চলবে দেখাবে। Can I refill? চাপলে আগামী ৩০ দিনের নগদ অর্ডারটা নিতে পারবে কি না বলে দেয়।'}),
     'loans': (('loan', 'loans', 'rin', 'murabaha', 'lender', 'interest', 'sud', 'ঋণ', 'লোন', 'সুদ'), 'Financing', {
         'en': 'Open Loans and enter each offer you received. Capzoryx shows the true yearly cost with fees and whether your cash flow can carry the instalments.',
         'bl': 'Loans page-e pawa offer-gula likhun. Fee shoho ashol bochhorik khoroch ar apnar cash-flow kisti tante parbe kina, Capzoryx dekhabe.',
         'bn': 'Loans পেজে পাওয়া অফারগুলো লিখুন। ফি সহ আসল বার্ষিক খরচ আর আপনার নগদ প্রবাহ কিস্তি টানতে পারবে কি না, Capzoryx দেখাবে।'}),
-    'passport': (('passport', 'qr', 'verify', 'পাসপোর্ট'), 'Audit', {
-        'en': 'A cash-flow passport is a signed summary of your cash flow that a lender can verify by QR. Issue it from Activity; it expires and you can revoke it anytime.',
-        'bl': 'Cash-flow passport holo apnar nogod probaher ekta signed shar-shonkhep, ja lender QR diye jachai korte pare. Activity theke banan; meyad ache, jokhon khushi batil korte paren.',
-        'bn': 'ক্যাশ-ফ্লো পাসপোর্ট হলো আপনার নগদ প্রবাহের একটি স্বাক্ষরিত সারসংক্ষেপ, যা ঋণদাতা QR দিয়ে যাচাই করতে পারেন। Activity থেকে বানান; মেয়াদ আছে, যখন খুশি বাতিল করতে পারেন।'}),
+    'passport': (('passport', 'qr', 'verify', 'পাসপোর্ট'), 'Passport', {
+        'en': 'A cash-flow passport is a signed summary of your cash flow that a lender can verify by QR. Make it on the Passport page; it expires and you can revoke it anytime.',
+        'bl': 'Cash-flow passport holo apnar nogod probaher ekta signed shar-shonkhep, ja lender QR diye jachai korte pare. Passport page theke banan; meyad ache, jokhon khushi batil korte paren.',
+        'bn': 'ক্যাশ-ফ্লো পাসপোর্ট হলো আপনার নগদ প্রবাহের একটি স্বাক্ষরিত সারসংক্ষেপ, যা ঋণদাতা QR দিয়ে যাচাই করতে পারেন। Passport পেজ থেকে বানান; মেয়াদ আছে, যখন খুশি বাতিল করতে পারেন।'}),
     'collection': (('collection', 'collect', 'aday', 'tola', 'gap', 'shortfall', 'ghatti', 'আদায়', 'ঘাটতি'), 'Cash flow', {
-        'en': 'In Cash flow, Plan early collections compares up to three customer payments to close a cash gap. Accepting a plan creates collection tasks.',
-        'bl': 'Cash flow page-e "Plan early collections" cash-er ghatti mitate tin-ta porjonto customer payment age tulte tulona kore. Plan nile collection task toiri hoy.',
-        'bn': 'Cash flow পেজে "Plan early collections" নগদ ঘাটতি মেটাতে তিনটি পর্যন্ত গ্রাহকের পেমেন্ট আগে তোলার তুলনা করে। পরিকল্পনা নিলে আদায়ের কাজ তৈরি হয়।'}),
-    'reminder': (('reminder', 'remind', 'tagada', 'tagid', 'chaoar', 'chawar', 'তাগাদা', 'চাওয়ার', 'চাওয়ার', 'রিমাইন্ডার'), 'Invoices', {
-        'en': 'Open the customer due and press Draft reminder. Capzoryx writes a polite message in the customer\'s language; you send it yourself by WhatsApp or SMS.',
-        'bl': 'Customer-er baki khule Draft reminder chapun. Capzoryx bhodro bhashay message likhe dey; apni nije WhatsApp ba SMS-e pathan.',
-        'bn': 'গ্রাহকের বাকি খুলে Draft reminder চাপুন। Capzoryx ভদ্র ভাষায় মেসেজ লিখে দেয়; আপনি নিজে WhatsApp বা SMS-এ পাঠান।'}),
+        'en': 'In Look ahead, Plan early collections compares up to three customer payments to close a cash gap. Accepting a plan creates collection tasks.',
+        'bl': 'Look ahead page-e "Plan early collections" cash-er ghatti mitate tin-ta porjonto customer payment age tulte tulona kore. Plan nile collection task toiri hoy.',
+        'bn': 'Look ahead পেজে "Plan early collections" নগদ ঘাটতি মেটাতে তিনটি পর্যন্ত গ্রাহকের পেমেন্ট আগে তোলার তুলনা করে। পরিকল্পনা নিলে আদায়ের কাজ তৈরি হয়।'}),
+    'reminder': (('reminder', 'remind', 'tagada', 'tagid', 'chaoar', 'chawar', 'তাগাদা', 'চাওয়ার', 'চাওয়ার', 'রিমাইন্ডার'), 'Customers', {
+        'en': 'On the Customers page, open the due and press Draft reminder. Capzoryx writes a polite message in the customer\'s language; you send it yourself by WhatsApp or SMS.',
+        'bl': 'Customers page-e baki khule Draft reminder chapun. Capzoryx bhodro bhashay message likhe dey; apni nije WhatsApp ba SMS-e pathan.',
+        'bn': 'Customers পেজে গ্রাহকের বাকি খুলে Draft reminder চাপুন। Capzoryx ভদ্র ভাষায় মেসেজ লিখে দেয়; আপনি নিজে WhatsApp বা SMS-এ পাঠান।'}),
     'payroll': (('payroll', 'salary', 'salaries', 'beton', 'bonus', 'bonas', 'employee', 'staff', 'payslip', 'karmochari', 'kormochari', 'বেতন', 'বোনাস', 'কর্মচারী', 'স্টাফ'), 'Payroll', {
-        'en': 'Open Payroll → Add employee for each person. Pay salaries pays everyone due for the month, and Give a bonus pays selected people. Press Invite link next to an employee and send it; they choose their own username and password and see only their own payslips.',
-        'bl': 'Payroll → Add employee diye protiti karmi jog korun. Pay salaries chaple oi maser sobar beton hoy, Give a bonus diye bachai kora lokder bonus din. Karmir pashe Invite link chepe link-ta pathan; uni nijer username o password diye shudhu nijer payslip dekhben.',
-        'bn': 'Payroll → Add employee দিয়ে প্রত্যেক কর্মী যোগ করুন। Pay salaries চাপলে ওই মাসের সবার বেতন হয়, Give a bonus দিয়ে বাছাই করা কর্মীদের বোনাস দিন। কর্মীর পাশে Invite link চেপে লিংকটি পাঠান; তিনি নিজের ইউজারনেম ও পাসওয়ার্ড দিয়ে শুধু নিজের পে-স্লিপ দেখবেন।'}),
+        'en': 'Open Salaries → Add employee for each person. Pay salaries pays everyone due for the month, and Give a bonus pays selected people. Press Invite link next to an employee and send it; they choose their own username and password and see only their own payslips.',
+        'bl': 'Salaries → Add employee diye protiti karmi jog korun. Pay salaries chaple oi maser sobar beton hoy, Give a bonus diye bachai kora lokder bonus din. Karmir pashe Invite link chepe link-ta pathan; uni nijer username o password diye shudhu nijer payslip dekhben.',
+        'bn': 'Salaries → Add employee দিয়ে প্রত্যেক কর্মী যোগ করুন। Pay salaries চাপলে ওই মাসের সবার বেতন হয়, Give a bonus দিয়ে বাছাই করা কর্মীদের বোনাস দিন। কর্মীর পাশে Invite link চেপে লিংকটি পাঠান; তিনি নিজের ইউজারনেম ও পাসওয়ার্ড দিয়ে শুধু নিজের পে-স্লিপ দেখবেন।'}),
     'telegram': (('telegram', 'bot', 'টেলিগ্রাম'), 'Settings', {
         'en': 'Go to Settings → Telegram → Connect Telegram, then press Start in the bot chat. You can then ask about your books and get bill reminders there.',
         'bl': 'Settings → Telegram → Connect Telegram chepe bot chat-e Start chapun. Tarpor oikhanei hisab jiggesh korte parben ar bill-er reminder paben.',
@@ -101,12 +113,15 @@ GUIDE = {
         'bl': 'Settings → Data & workspaces theke puro backup namate paren ar workspace clear korte paren; clear korle kichu shomoy porjonto ferot ana jay.',
         'bn': 'Settings → Data & workspaces থেকে পুরো ব্যাকআপ নামাতে পারেন আর ওয়ার্কস্পেস মুছতে পারেন; মুছলে কিছু সময় পর্যন্ত ফেরত আনা যায়।'}),
     'currency': (('currency', 'dollar', 'usd', 'mudra', 'মুদ্রা', 'ডলার'), None, {
-        'en': 'Pick any currency in "Show amounts in" at the top of the Overview; amounts are converted at today\'s rate for display while your books stay in their own currency.',
-        'bl': 'Overview-er upore "Show amounts in" theke je kono mudra bachun; ajker rate-e dekhabe, kintu hisab nijer mudray-i thakbe.',
-        'bn': 'Overview-এর উপরে "Show amounts in" থেকে যেকোনো মুদ্রা বাছুন; আজকের রেটে দেখাবে, কিন্তু হিসাব নিজের মুদ্রাতেই থাকবে।'}),
+        'en': 'Pick any currency in "Show amounts in" at the bottom of Today; amounts are converted at today\'s rate for display while your books stay in their own currency.',
+        'bl': 'Today page-er niche "Show amounts in" theke je kono mudra bachun; ajker rate-e dekhabe, kintu hisab nijer mudray-i thakbe.',
+        'bn': 'Today পেজের নিচে "Show amounts in" থেকে যেকোনো মুদ্রা বাছুন; আজকের রেটে দেখাবে, কিন্তু হিসাব নিজের মুদ্রাতেই থাকবে।'}),
 }
-PAGE_LABEL = {'Data': 'Add records', 'Invoices': 'Invoices', 'Cash flow': 'Cash flow', 'Financing': 'Loans',
-              'Approvals': 'Approvals', 'Payroll': 'Payroll', 'Audit': 'Activity', 'Settings': 'Settings'}
+PAGE_LABEL = {'Data': 'Add records', 'Invoices': 'Bills to pay', 'Cash flow': 'Look ahead', 'Financing': 'Loans', 'Approvals': 'Approvals',
+              'Payroll': 'Salaries', 'Audit': 'Activity', 'Settings': 'Settings', 'Customers': 'Customers', 'Research': 'Research', 'Passport': 'Passport',
+              'Counter': 'Shop counter', 'Goals': 'Goal boxes', 'Stock': 'Stock', 'Story': 'Your month', 'Business': 'Business setup'}
+
+ADVICE = re.compile(r'\b(?:bara\w*|kom[ai]\w*|kinbo|tulbo|uchit|should|worth)\b|বাড়া|কমা|কিনব|তুলব|উচিত', re.I)
 
 
 def match(normalized, tokens, text):
@@ -117,4 +132,6 @@ def match(normalized, tokens, text):
         if hits > score:
             best, score = key, hits
     # A how-to cue and one feature word, or two feature words on their own ("khata er page er chobi").
+    if best == 'stock' and ADVICE.search(text):  # "eid er age ki stock barabo?" asks for advice, not for the page
+        return None
     return best if score >= 2 or (score and HOWTO.search(text)) else None

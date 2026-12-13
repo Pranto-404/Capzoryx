@@ -33,6 +33,7 @@ from api.app import security as sec
 from api.app.accounts import today_bd
 from api.app.contracts import Contract
 from api.app.currencies import CURRENCIES
+from api.app.note_reader import read as read_note
 from api.app.routes import db_connection, principal
 
 log = logging.getLogger(__name__)
@@ -303,6 +304,9 @@ def likely_income(text):
 
 def intent(text):
     """'income', 'bill', 'expense', or a reason the part is not a money movement ('negated', 'planned', 'question', 'unclear')."""
+    one = read_note(text)
+    if one:
+        return 'unclear' if not one[3] else {'in': 'income', 'out': 'expense', 'due': 'bill', 'owed': 'planned'}[one[0]]
     text = _norm(text)
     if NEGATED.search(text) or BN_NEGATED.search(text) or VERB_NA.search(text):
         return 'negated'
@@ -365,6 +369,9 @@ COUNTED = re.compile(r'\b(sold|bought|buy|got|received|sent|kinlam|kinsi|kinechi
 
 
 def _payment_amounts(text):
+    one = read_note(text)
+    if one:  # one payment, read whole: "12 ta shirt 250 taka kore" is 3,000 and "500 na, 600 dilam" is 600
+        return {one[1]}
     normalized = COUNTED.sub(r'\1 ', _norm(text))
     normalized = NOT_MONEY.sub(' ', ISO_DAY.sub(' ', WORD_AGO.sub(' ', AGO.sub(' ', normalized))))
     return spoken_amounts(CORRECTED.split(normalized)[-1])
@@ -402,8 +409,17 @@ def _wordy(text):
 
 
 def _note_parts(transcript):
+    # A sentence that is one payment stays whole: a comma or "and" inside it holds a total, a correction or the day it is due.
     parts = []
-    for fragment in SPLIT.split(transcript):
+    for sentence in re.split(r'[.](?!\d)|[।!;\n]+|(?<=\?)', transcript):
+        sentence = sentence.strip(' ,')
+        parts += [sentence] if read_note(sentence) else _clauses(sentence)
+    return parts
+
+
+def _clauses(sentence):
+    parts = []
+    for fragment in SPLIT.split(sentence):
         fragment = fragment.strip(' ,')
         if len(fragment) < 3:
             continue
@@ -687,7 +703,7 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         effective, date_warnings, unsafe_date = dates[position]
         warnings = date_warnings.copy()
         claimed = raw.get('type') if raw.get('type') in ('expense', 'income', 'bill') else None
-        kind = what if what in ('expense', 'income', 'bill') else (claimed or ('income' if likely_income(part) else 'expense'))
+        kind = what if what in ('expense', 'income', 'bill') else ('income' if read_note(part) else claimed or ('income' if likely_income(part) else 'expense'))
         if what == 'unclear':
             warnings.append('No payment word was heard. Check whether this money was paid or received.')
         elif claimed and claimed != what:
@@ -710,7 +726,8 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
                      confidence=0.9 if not warnings else 0.6, evidence=part if corrected else evidence,
                      party=party, category=category, _position=position)
         if kind == 'bill':
-            draft.update(due_on=(effective + timedelta(days=7)).isoformat(), vendor_name=party or 'Supplier',
+            one = read_note(part)
+            draft.update(due_on=(effective + timedelta(days=(one and one[2]) or 7)).isoformat(), vendor_name=party or 'Supplier',
                          invoice_number=f'VOICE-{uuid4()}')
         else:
             draft.update(direction='inflow' if kind == 'income' else 'outflow', status='cleared')

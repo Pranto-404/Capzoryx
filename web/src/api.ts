@@ -63,7 +63,7 @@ const friendly: Record<string,string> = {
   PRODUCT_LIMIT_REACHED:T('You have reached the product limit for this workspace.'),
   IDENTITY_REQUIRED_FIRST:T('Fill in the first step (business name, what you sell and where) first.'),
   RESEARCH_RECENT:T('Your market was researched a moment ago. New research runs automatically when your business details change.'),
-  RESEARCH_CONSENT_REQUIRED:T('Online research is turned off. Turn it on in My business.'),
+  RESEARCH_CONSENT_REQUIRED:T('Online research is turned off. Turn it on in Business setup.'),
   PROFILE_REQUIRED:T('Set up your business first.'),
   SECOND_PERSON_APPROVAL_REQUIRED:T('This workspace has an approver, so they must approve this payment.'),
   SOLO_APPROVAL_CONFIRMATION_REQUIRED:T('Tick the box to confirm you checked the supplier and the amount.'),
