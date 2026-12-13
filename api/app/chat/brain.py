@@ -723,7 +723,7 @@ def _decide(db, ctx, text):
     if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
         return Reply('', llm=text, lang=lang)
     reply = without_model(text, lang)
-    if not reply.understood and ctx.chat_enabled:  # "can I delay the Padma payment?": show what the books say about the name
+    if not reply.understood and ctx.chat_enabled and links.MONEY.search(text):  # "can I delay the Padma payment?": show what the books say about the name
         linked = links.answer(db, ctx, text, lang, read_cache.dataset(db, ctx.business), 'about')
         if linked:
             return Reply(linked, lang=lang, route='links')

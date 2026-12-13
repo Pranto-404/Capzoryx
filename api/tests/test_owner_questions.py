@@ -165,3 +165,9 @@ def test_an_expense_said_without_a_verb_is_an_entry_not_a_question(shop):
         assert understand.parse(text).record_like, text
     for text in ('Karim koto taka dilo', 'এই মাসে কত টাকা খরচ', 'jodi Karim 5000 na dey'):
         assert not understand.parse(text).record_like, text
+
+
+def test_a_shared_word_does_not_make_a_question_about_a_supplier(shop):
+    """Found by the browser scenario in CI: "Dhaka" alone was read as the supplier Dhaka Power."""
+    assert 'supplier' not in shop('What is the weather in Dhaka right now?')['text']
+    assert 'Padma Fabrics (supplier)' in shop('can I delay Padma payment')['text']

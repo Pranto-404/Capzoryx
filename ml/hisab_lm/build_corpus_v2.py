@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BN = str.maketrans('0123456789', '০১২৩৪৫৬৭৮৯')
 LANGS = ('bn', 'bl', 'en')
 BANGLA = re.compile(r'[\u0980-\u09ff]')
+HINDI = re.compile(r'[\u0900-\u0963\u0966-\u097f]')  # the teacher sometimes slips into Devanagari
 
 
 def local(value, lang):
@@ -160,8 +161,8 @@ def usable(text, row):
 
 def guide_row(client, model, rng):
     """A question the teacher writes about one passage, with the passages production would find for it."""
-    lang = rng.choice(LANGS)
-    wish = {'en': 'English', 'bl': 'Bengali written with Latin letters (Banglish), the way people text', 'bn': 'Bangla script'}[lang]
+    lang = rng.choice(('en', 'bn'))  # gemma3:12b writes poor Banglish, so those answers come only from our own sentences
+    wish = {'en': 'English', 'bn': 'Bangla script'}[lang]
     question = generate(client, model, [{'role': 'user', 'content': 'A small shop owner in Bangladesh asks a money question that this text answers. '
                                          f'Write only that one short question, in {wish}. No quotes.\n\nTEXT: {rng.choice(knowledge.index().chunks).text}'}], 60, 0.9)
     question = question.strip().split('\n')[0].strip('" ')
@@ -176,7 +177,7 @@ def teach(client, model, rng, want, out):
     while made < want:
         tried += 1
         try:
-            row = next(figures(rng, 1)) if rng.random() < .4 else guide_row(client, model, rng)
+            row = guide_row(client, model, rng)
             answer = row and usable(generate(client, model, [{'role': 'system', 'content': row['system']}, {'role': 'user', 'content': row['user']}]), row)
         except httpx.HTTPError:
             continue
@@ -222,7 +223,9 @@ def main():
             teach(client, a.teacher, random.Random(a.seed + have), a.teach - have, out)
     rng = random.Random(a.seed)
     rows = [*entries(rng, 2600), *figures(rng, 1300), *refusals(rng, 900)]
-    rows += [json.loads(line) for line in taught.read_text(encoding='utf8').splitlines()] if taught.exists() else []
+    if taught.exists():
+        more = [json.loads(line) for line in taught.read_text(encoding='utf8').splitlines()]
+        rows += [r for r in more if r['job'] == 'guide' and r['language'] != 'bl' and not HINDI.search(r['user'] + r['answer'])]
     rows = unseen(rows)
     rng.shuffle(rows)
     cut, report = max(1, len(rows) // 20), {}

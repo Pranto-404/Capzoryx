@@ -49,7 +49,7 @@ def main():
     rows, manifest = read(a.data)
     processor = AutoProcessor.from_pretrained(a.base, revision=a.revision)
     tokenizer = processor.tokenizer
-    model = AutoModelForImageTextToText.from_pretrained(a.base, revision=a.revision, dtype=torch.bfloat16, attn_implementation='sdpa', device_map={'': 0})
+    model = AutoModelForImageTextToText.from_pretrained(a.base, revision=a.revision, dtype=torch.bfloat16, attn_implementation='sdpa', device_map={'': 0}, use_kernels=False)
     model.config.use_cache = False
     model.enable_input_require_grads()
     # the language layers only: the picture part of Gemma is not trained
