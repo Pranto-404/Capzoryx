@@ -49,6 +49,16 @@ async function share(request) {
     throw error;
   }
 }
+// The app's own page is the same for everyone. When the network takes too long, open the saved copy and let the data follow.
+async function page(request,url) {
+  const live=fetch(request);
+  if(url.pathname!=='/')return live;
+  const saved=await caches.match('/index.html',{ignoreVary:true});
+  if(!saved)return live;
+  let timer;
+  const late=new Promise(resolve=>{timer=setTimeout(()=>resolve(saved),1200);});
+  try{return await Promise.race([live,late]);}finally{clearTimeout(timer);live.catch(()=>{});}
+}
 self.addEventListener('fetch', event=>{
   const {request}=event, url=new URL(request.url);
   if(url.origin!==self.location.origin || url.pathname==='/api' || url.pathname.startsWith('/api/'))return;
@@ -58,7 +68,7 @@ self.addEventListener('fetch', event=>{
   }
   if(request.method!=='GET')return;
   if(request.mode==='navigate'){
-    event.respondWith(fetch(request).catch(async()=>{
+    event.respondWith(page(request,url).catch(async()=>{
       // Public verification requires a fresh revocation status.
       const offline=url.pathname.startsWith('/verify/')?'/offline.html':'/index.html';
       const cached=await caches.match(offline,{ignoreVary:true});

@@ -55,11 +55,11 @@ export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVend
   }
   if(done)return <div className="draft-card saved" role="status"><strong><Icon name="check"/> {t('Added to your records.')}</strong><p className="small muted">{t('It now appears in your balance, forecast and activity.')}</p></div>;
   return <div className={'draft-card'+(compact?' compact':'')}>
-    <div className="draft-head"><strong>{t('Check and add this')}</strong>{draft.confidence!==null&&<span className="badge">{draft.confidence>=0.8?'Looks clear':t('Please double-check')}</span>}</div>
+    <div className="draft-head"><strong>{t('Check and add this')}</strong>{draft.confidence!==null&&<span className="badge">{draft.confidence>=0.8?t('Looks clear'):t('Please double-check')}</span>}</div>
     {draft.warnings.map((w,i)=><p className="notice small" key={i}>{t(w)}</p>)}
     {draft.currency_mismatch&&<p className="error small" role="alert">{t('This looks like {a}. Switch to a {a} workspace, or type the {b} amount below.',{a:draft.currency,b:currency})}</p>}
     <div className="form-grid">
-      <label>What is it
+      <label>{t('What is it')}
         <select value={kind} onChange={e=>setKind(e.target.value as 'cash'|'invoice')}><option value="cash">{t('Money paid or received')}</option><option value="invoice">{t('A bill I still have to pay')}</option></select></label>
       <label>{t('Amount ({currency})',{currency})}<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
       {kind==='cash'?<>

@@ -1,0 +1,25 @@
+/* The opening: the Capzoryx mark draws itself over a green horizon and stays until the first real screen is ready.
+   It has its own small file so it shows before the app's styles and code arrive. */
+#boot,.boot-wait{--s:clamp(112px,28vmin,168px);color:#f2fff8;background:#04140b;overflow:hidden}
+#boot{position:fixed;inset:0;z-index:2147483000;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:boot-giveup .4s 12s forwards}
+.boot-wait{position:relative;min-height:100vh;min-height:100dvh;margin:0}
+.boot-sky{position:absolute;inset:0;--y:calc(43% + var(--s)*.62);--r:150vmax;background:radial-gradient(circle at 50% calc(var(--y) + var(--r)),#04140b calc(var(--r) - 1px),rgba(226,255,238,.9) var(--r),rgba(57,255,143,.36) calc(var(--r) + 3px),rgba(31,224,138,.17) calc(var(--r) + 5vmin),rgba(12,120,74,.09) calc(var(--r) + 17vmin),transparent calc(var(--r) + 44vmin));-webkit-mask:radial-gradient(75vmax 120vmax at 50% 50%,#000 8%,transparent 78%);mask:radial-gradient(75vmax 120vmax at 50% 50%,#000 8%,transparent 78%);animation:boot-breathe 1.8s ease-in-out infinite alternate}
+.boot-mark{position:absolute;left:calc(50% - var(--s)/2);top:calc(43% - var(--s)/2);width:var(--s);height:var(--s);fill:none;stroke:#39ff8f;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.boot-mark .run{stroke:#eafff2;stroke-width:1.6;stroke-dasharray:.14 2;animation:boot-run 1.5s 1s ease-in-out infinite;visibility:hidden}
+.boot-mark circle{fill:#c9ff4a;stroke:none;transform-origin:31.4px 15.2px}
+.boot-name{position:absolute;left:0;right:0;top:calc(43% + var(--s)*.62 + 22px);text-align:center;font:700 clamp(24px,5.4vmin,38px)/1.2 system-ui,sans-serif;letter-spacing:-.01em}
+.boot-name b{color:#39ff8f;font-weight:700}
+.boot-note{position:absolute;left:24px;right:24px;bottom:max(48px,10vh);margin:0;text-align:center;font-size:15px;line-height:1.5;color:#b9d8c7}
+#boot .road{stroke-dasharray:1 2;stroke-dashoffset:1.01;animation:boot-draw .7s .08s cubic-bezier(.5,0,.2,1) forwards}
+#boot circle{animation:boot-coin .4s .62s cubic-bezier(.2,.9,.25,1) both}
+#boot .boot-name{animation:boot-word .45s .3s cubic-bezier(.2,.7,.2,1) both}
+#boot.leave{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .34s ease-out,visibility 0s .34s}
+#boot.leave .boot-mark{scale:1.12;transition:scale .34s ease-out}
+@keyframes boot-giveup{to{opacity:0;visibility:hidden}}
+@keyframes boot-breathe{to{opacity:.62}}
+@keyframes boot-draw{to{stroke-dashoffset:0}}
+@keyframes boot-run{from{visibility:visible;stroke-dashoffset:.14}to{visibility:visible;stroke-dashoffset:-1.02}}
+@keyframes boot-coin{from{opacity:0;transform:scale(.3)}}
+@keyframes boot-word{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){#boot *,.boot-wait *{animation:none!important}#boot .road{stroke-dashoffset:0}}
+@media print{#boot{display:none}}

@@ -6,7 +6,9 @@ import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {accountRequest} from './api';
 import type {Session} from './types';
 import {Auth} from './Auth';
-import {cacheScope,forgetAll,keepSession,savedSession} from './offlineCache';
+import {cacheScope,forgetAll,keepSession,recall,remember,savedSession} from './offlineCache';
+import {dropEarly,noteSignedIn,takeEarly,wasSignedIn} from './warm';
+import {BootWait,bootReady} from './Boot';
 import {EmployeeJoin,EmployeePortal} from './EmployeePortal';
 const Workspace=lazy(()=>import('./Workspace'));
 const JOIN_KEY='safeledger-join-code';
@@ -29,14 +31,17 @@ export default function App() {
   const [online,setOnline]=useState(navigator.onLine && !document.querySelector('meta[name="capzoryx-offline"]'));
   const [capture,setCapture]=useState(false);
   useEffect(()=>{
-    const connected=()=>{if(!installedApp)setAuth(null);setOnline(true);setCapture(false);}, disconnected=()=>setOnline(false);  // back online: return to the app, which syncs queued records
+    const connected=()=>{if(!installedApp){setChecking(wasSignedIn());setAuth(null);}setOnline(true);setCapture(false);}, disconnected=()=>setOnline(false);  // back online: return to the app, which syncs queued records
     window.addEventListener('online',connected);window.addEventListener('offline',disconnected);
     return ()=>{window.removeEventListener('online',connected);window.removeEventListener('offline',disconnected);};
   },[]);
 
   // The Android app opens the last account straight away (also offline); the server check below confirms or ends it.
   const [auth,setAuthState]=useState<{session:Session}|null>(()=>{const s=savedSession();if(s)cacheScope(s);return s?{session:s}:null;});
-  const setAuth=(value:{session:Session}|null)=>{if(value){keepSession(value.session);cacheScope(value.session);}setAuthState(value);};
+  // Answers asked for early belong to the session being restored. A new sign-in or another workspace must never see them.
+  const setAuth=(value:{session:Session}|null,restored=false)=>{if(!restored)dropEarly();if(value){keepSession(value.session);cacheScope(value.session);noteSignedIn(true);}setAuthState(value);};
+  // Someone was signed in here last time: show the logo, not the public page, until the server has answered.
+  const [checking,setChecking]=useState(wasSignedIn);
   const [recoveryCode,setRecoveryCode]=useState('');
   const [error,setError]=useState('');const [notice,setNotice]=useState('');
   const [joinCode,setJoinCode]=useState(takeJoinCode);
@@ -47,10 +52,10 @@ export default function App() {
   useEffect(()=>{
     if(!userId)return;
     let live=true;
-    void accountRequest<{employee_only:boolean}>('/payroll/me').then(r=>{if(live)setPortal({user:userId,employee:r.employee_only});}).catch(()=>{if(live)setPortal({user:userId,employee:false});});
+    void accountRequest<{employee_only:boolean}>('/payroll/me').then(r=>{if(live){setPortal({user:userId,employee:r.employee_only});remember('/payroll/me',r);}}).catch(()=>{if(live)setPortal({user:userId,employee:false});});
     return ()=>{live=false;};
   },[userId]);
-  const portalReady=!!auth&&portal?.user===auth.session.user_id;
+  const portalReady=!!auth&&(portal?.user===auth.session.user_id||recall<{employee_only:boolean}>('/payroll/me')?.data.employee_only===false);
   const restoreRequest=useRef<AbortController|null>(null);
   // Use the browser's connectivity event, with a foreground retry for networks that leave navigator.onLine true.
   useEffect(()=>{
@@ -62,7 +67,7 @@ export default function App() {
         try{
           const response=await apiFetch('/api/health',{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(8000)])});
           if(response.ok && (await response.json()).status==='ok' && !abort.signal.aborted){
-            if(!installedApp)setAuth(null);setOnline(true);setCapture(false);return;
+            if(!installedApp){setChecking(wasSignedIn());setAuth(null);}setOnline(true);setCapture(false);return;
           }
         }catch{/* Offline or a sleeping service. Keep the draft available locally. */}
       }
@@ -78,17 +83,18 @@ export default function App() {
     restoreRequest.current=controller;
     async function restore(){
       try{
-        const response=await apiFetch('/api/session',{
+        const response=await takeEarly('/session')||await apiFetch('/api/session',{
           credentials:'same-origin',
           signal:AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])
         });
-        if(response.status===401&&!controller.signal.aborted){forgetAll();setAuth(null);await window.capzoryxStore.setScope(null);}
+        if(response.status===401&&!controller.signal.aborted){noteSignedIn(false);forgetAll();setAuth(null);await window.capzoryxStore.setScope(null);}
         if(!response.ok)return;
         const session=await response.json() as Session;
         if(!controller.signal.aborted&&!session.guest&&session.workspace_kind!=='demo'){
-          setAuth({session});
+          setAuth({session},true);
         }
       }catch{/* Visitors can still browse and sign in when the session check fails. */}
+      finally{if(!controller.signal.aborted)setChecking(false);}
     }
     void restore();
     return ()=>controller.abort();
@@ -100,7 +106,7 @@ export default function App() {
     void accountRequest<Session>('/account/join',{code}).then(session=>{setAuth({session});setNotice(`You joined ${session.workspace_name||'the workspace'} as ${session.role}.`);}).catch(e=>setError(e instanceof Error?e.message:'The invitation could not be used.'));
   },[auth,joinCode]);
   function enter(session:Session){restoreRequest.current?.abort();setRecoveryCode(session.recovery_code||'');setError('');setAuth({session:{...session,recovery_code:undefined}});}
-  async function signout(){try{await accountRequest('/auth/logout',{});}catch{setError('Could not sign out. Please retry.');return;}try{Object.keys(sessionStorage).filter(k=>k.startsWith('safeledger-financing-quotes-v1:')).forEach(k=>sessionStorage.removeItem(k));}catch{/* Storage may be unavailable. */}forgetAll();setAuth(null);setError('');setNotice('');setRecoveryCode('');
+  async function signout(){try{await accountRequest('/auth/logout',{});}catch{setError('Could not sign out. Please retry.');return;}try{Object.keys(sessionStorage).filter(k=>k.startsWith('safeledger-financing-quotes-v1:')).forEach(k=>sessionStorage.removeItem(k));}catch{/* Storage may be unavailable. */}noteSignedIn(false);forgetAll();setAuth(null);setError('');setNotice('');setRecoveryCode('');
     try{
       for(const key of Object.keys(localStorage))if(key.startsWith('capzoryx-push:'))localStorage.removeItem(key);
       const reg=await navigator.serviceWorker?.getRegistration();
@@ -116,20 +122,23 @@ export default function App() {
   useEffect(()=>{
     if(!('BroadcastChannel' in window))return;
     const channel=new BroadcastChannel('capzoryx-account');
-    channel.onmessage=event=>{if(event.data==='logout'){forgetAll();setAuth(null);setRecoveryCode('');}};
+    channel.onmessage=event=>{if(event.data==='logout'){noteSignedIn(false);forgetAll();setAuth(null);setRecoveryCode('');}};
     return ()=>channel.close();
   },[]);
-  function expired(){forgetAll();void window.capzoryxStore.setScope(null).catch(()=>{});setAuth(null);setError('Your session ended. Sign in again to continue.');}
+  function expired(){noteSignedIn(false);forgetAll();void window.capzoryxStore.setScope(null).catch(()=>{});setAuth(null);setError('Your session ended. Sign in again to continue.');}
+  const waiting=online&&!auth&&checking;
+  const firstScreen=capture||(auth?portal?.employee===true:!waiting);
+  useEffect(()=>{if(firstScreen)bootReady();},[firstScreen]);
   if(capture)return <OfflineCapture onClose={()=>setCapture(false)}/>;
   return <>
     {!online&&<p className="notice banner offline-banner" role="status">{t('You are offline or the server is waking up. Sign-in and live data return by themselves when the connection is back.')} <button className="link" onClick={()=>setCapture(true)}>{t('Record a payment offline')}</button></p>}
-    {auth&&error&&<p className="error banner" role="alert">{error} <button className="link" onClick={()=>setError('')}>Dismiss</button></p>}
-    {auth&&notice&&<p className="success banner" role="status">{notice} <button className="link" onClick={()=>setNotice('')}>Dismiss</button></p>}
+    {auth&&error&&<p className="error banner" role="alert">{error} <button className="link" onClick={()=>setError('')}>{t('Dismiss')}</button></p>}
+    {auth&&notice&&<p className="success banner" role="status">{notice} <button className="link" onClick={()=>setNotice('')}>{t('Dismiss')}</button></p>}
     {auth&&recoveryCode&&<RecoveryNotice code={recoveryCode} done={()=>setRecoveryCode('')}/>}
     {!auth&&inviteCode?<EmployeeJoin code={inviteCode} onSession={session=>{setInviteCode('');enter(session);}}/>
-    :auth&&!portalReady?<main className="workspace-loading" role="status"><span className="loading-ring"/>Opening your workspace…</main>
+    :waiting||auth&&!portalReady?<BootWait/>
     :auth&&portal?.employee?<EmployeePortal logout={()=>void signout()}/>
-    :auth?<LazyBoundary><Suspense fallback={<main className="workspace-loading" role="status"><span className="loading-ring"/>Opening your workspace…</main>}><Workspace holdSetup={!!recoveryCode} key={auth.session.business_id+auth.session.user_id} token="" session={auth.session} logout={()=>void signout()} expired={expired} changeSession={session=>setAuth({session})}/></Suspense></LazyBoundary>
+    :auth?<LazyBoundary><Suspense fallback={<BootWait/>}><Workspace holdSetup={!!recoveryCode} key={auth.session.business_id+auth.session.user_id} token="" session={auth.session} logout={()=>void signout()} expired={expired} changeSession={session=>setAuth({session})}/></Suspense></LazyBoundary>
       :<><Auth onAuthStart={()=>restoreRequest.current?.abort()} onSession={enter} joinCode={joinCode} notice={error||''}/>{!nativeBuild && <InstallControl/>}</>}
   </>;
 }

@@ -1,4 +1,5 @@
 import {recall,remember} from './offlineCache';
+import {takeEarly} from './warm';
 import {t,T} from './i18n';
 import {apiFetch,installedApp} from './apiBase';
 import {currencies} from './currencies';
@@ -34,7 +35,7 @@ export function client(token: string, signal: AbortSignal, onUnauthorized: () =>
   return async function request<T>(path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
-      response = await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
+      response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
     } catch (error) {
       if (signal.aborted) throw error;
       const saved = body === undefined ? recall<T>(path) : null;  // Android app offline: the last data this screen loaded
@@ -146,7 +147,7 @@ export class AuthError extends Error {
 export async function accountRequest<T>(path:string, body?:unknown, signal?:AbortSignal):Promise<T> {
   let r:Response;
   try{
-    r = await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
+    r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
   }catch(error){
     if(signal?.aborted)throw error;
     throw new AuthError('Could not reach the server. Check your connection and try again.','CONNECTION_FAILED',0);

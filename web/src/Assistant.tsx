@@ -209,7 +209,7 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
       <label htmlFor="agent-task" className="sr-only">{t('Message the assistant')}</label>
       <textarea ref={input} id="agent-task" rows={1} placeholder={deep?t('Ask a question to research in detail…'):t('Ask, or say what you paid…')} maxLength={800} value={task} disabled={busy} onChange={e=>setTask(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit();}}}/>
       <div className="chat-compose-row">
-        {canAddRecords&&<button type="button" className="chat-chip" aria-expanded={voiceOpen} onClick={()=>setVoiceOpen(open=>!open)}><Icon name="mic"/>{voiceOpen?t('Close voice assistant'):t('Talk to Capzoryx')}</button>}
+        {canAddRecords&&<button type="button" className="chat-chip" aria-expanded={voiceOpen} aria-label={voiceOpen?t('Close voice assistant'):t('Talk to Capzoryx')} onClick={()=>setVoiceOpen(open=>!open)}><Icon name="mic"/>{voiceOpen?t('Close'):t('Talk')}</button>}
         <button type="button" className="chat-chip" aria-pressed={deep} title={t('A longer answer with its sources')} onClick={()=>{setDeep(v=>!v);input.current?.focus();}}><Icon name="search"/>{t('Research')}</button>
         {owner&&!!openBills.length&&smart&&!picking&&<button type="button" className="chat-chip" disabled={busy} onClick={()=>setPicking(true)}>{t('Prepare a payment…')}</button>}
         {canUseHisab&&<button className="chat-chip" type="button" disabled={busy||task.trim().length<3||task.trim().length>400} aria-describedby="assistant-hisab-privacy" onClick={()=>void ask(task,'hisab')}>{t('Use Hisab-LM')}</button>}

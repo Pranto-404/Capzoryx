@@ -149,7 +149,7 @@ One FastAPI service holds the rules. The browser, the Android app and the Telegr
 
 ## API and access
 
-The API has about 170 routes under `/api`. Machine-readable API docs are switched off in production on purpose. The code for each route is public in `api/app/`.
+The API has about 190 routes under `/api`. Machine-readable API docs are switched off in production on purpose. The code for each route is public in `api/app/`.
 
 | Who | Signs in with | Can do |
 | --- | --- | --- |
@@ -312,6 +312,7 @@ CI runs these on every pull request, with a dependency audit and a secret scan. 
 
 - Read answers are cached with the data version they came from: the dataset checksum, newest audit hash, postings count, reserve and date. A change in any of them rebuilds the answer.
 - The web app is split so the sign-in page does not load the workspace or the 3D scene.
+- A returning owner's session, records and code are requested at the same time. On a simulated slow phone (Fast 3G, processor slowed 4 times) the first page appeared in about 5.0 seconds instead of 7.0.
 - Typed entries work offline and sync later.
 - The API runs on a small plan. We do not load-test the live service, so we make no capacity claim.
 
@@ -354,6 +355,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 14 Dec 2026 | Opens on the logo and loads faster; tidier phone layout; the last English labels translated to Bangla |
 | 13 Dec 2026 | New layout with Today first and the rest under More; shop counter, stock, goal boxes and month review; one shared reader for payment notes |
 | 13 Dec 2026 | Hisab-LM v3 replaces v2 after a 1,500-case exam; the chat gives the expected cash on a coming day and says who should pay and when |
 | 13 Dec 2026 | Hisab-LM v2, our second own model, with a second test set; research answers name only sources they were given |
