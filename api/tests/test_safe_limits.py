@@ -62,3 +62,21 @@ def test_only_the_owner_may_change_limits_and_only_to_sensible_numbers(world):  
     second_person(c, 'limit_approver')
     assert c.post('/api/account/join', json={'code': invite}).json()['role'] == 'approver'
     assert code(limits(c, 0, 5)) == 'OWNER_REQUIRED'
+
+
+def test_the_chat_sends_the_owner_to_the_right_page(world):  # noqa: F811
+    c, _ = world
+    signup(c, 'where_owner')
+    for question, expected in (
+        ('safety reserve kothay set korbo?', 'Settings khulun'),
+        ('How do I change my payment limit?', 'Open Settings'),
+        ('নিরাপদ সীমা কোথায় ঠিক করব?', 'সেটিংস খুলুন'),
+        ('shop counter kothay?', 'Shop counter khule'),  # "kothay" means where, not speech
+        ('jomar baksho ki?', 'Goal boxes khule'),
+        ('stock kothay dekhbo?', 'Stock page-e'),
+        ('kotha bole entry debo kivabe?', 'microphone chepe'),
+        ('hate koto taka rakha uchit?', 'এক মাসের নির্দিষ্ট খরচ'),  # how much to keep, not how much there is
+        ('amar hate koto taka ache?', 'Ekhon apnar hate'),
+    ):
+        answer = c.post('/api/chat/message', json={'text': question}).json()['text']
+        assert expected in answer, (question, answer)

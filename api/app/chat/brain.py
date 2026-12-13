@@ -610,6 +610,12 @@ def _decide(db, ctx, text):
             save_state(db, ctx, lang, keep_topic=True)
             return Reply(told, lang=lang, route='books')
 
+    # "hate koto taka rakha uchit?" asks how much to keep, not how much there is.
+    if understand.KEEP.search(text) and not p.record_like and knowledge.index().sure(text, knowledge.search(text)):
+        if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
+            return Reply('', llm=text, lang=lang)
+        return without_model(text, lang)
+
     # "Why does a flat loan cost more?" wants a reason, not a figure and not the page to open. "What is my balance?" wants the figure.
     own_figure = p.topic and understand.MINE.search(text) and not understand.WHY.search(text)
     if (p.guide or p.topic) and not p.small_talk and not p.low_point and not p.record_like and not own_figure and REASON.search(text) \

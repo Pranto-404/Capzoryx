@@ -26,7 +26,7 @@ BANGLISH = {
     'samne', 'thakbe', 'hate', 'dao', 'den', 'diben', 'paben', 'lagbe', 'holo', 'korlam', 'korsi', 'cholbe', 'koi',
     'kothay', 'ekhon', 'mot', 'dekhi', 'bolo', 'janao', 'jante', 'chai', 'amr', 'apnr', 'kno', 'keno',
     'kot', 'kotto', 'ace', 'asay', 'aso', 'kmn', 'hoilo', 'hoise', 'mase', 'vai', 'samner', 'soptahe', 'dibo', 'kase',
-    'kivabe', 'kibhabe', 'uchit', 'hoy', 'hole', 'gato', 'jon', 'byabsha', 'bebsha', 'bhalo', 'valo', 'jonno', 'er', 'sathe', 'shathe', 'konta', 'sobcheye',
+    'kivabe', 'kibhabe', 'kotha', 'bole', 'debo', 'dibo', 'uchit', 'hoy', 'hole', 'gato', 'jon', 'byabsha', 'bebsha', 'bhalo', 'valo', 'jonno', 'er', 'sathe', 'shathe', 'konta', 'sobcheye',
     'shobcheye', 'boro', 'bondho', 'kotota', 'korbo', 'korte', 'parbo', 'dilo', 'dise', 'aro', 'lok', 'kake', 'kormochari', 'karmochari', 'beton',
     'manush', 'sondha', 'mile', 'hbe', 'tka', 'tarikhe', 'niche', 'nambe', 'shesh', 'jodi', 'deri', 'kobe', 'din', 'por',
 }
@@ -152,6 +152,7 @@ FORGOT = re.compile(r'\b(?:forgot|forget|bhule|bhulay|reset|change|bodlabo|bodla
 CLARIFY_ONLY = {'koto', 'kto', 'kot', 'kotto', 'how', 'much', 'taka', 'tk', 'কত', 'টাকা'}
 # Tax and VAT are advice questions, not ledger look-ups ("VAT koto dite hoy" is not about supplier bills).
 TAX = re.compile(r'\b(?:vat|tax|taxes|nbr|tin|ait)\b|ভ্যাট|আয়কর|আয়কর|কর কত', re.I)
+KEEP = re.compile(r'\b(?:koto|how much)\b.{0,30}\b(?:rakha uchit|rakhbo|rakha bhalo|should i keep|to keep)\b|কত.{0,30}(?:রাখা উচিত|রাখব|রাখা ভালো)', re.I)
 FIGURE_QUESTION = re.compile(r'\b(?:koto|kto|kot|kotto|how much|how many)\b|কত', re.I)
 MINE = re.compile(r'\b(?:my|our|amar|amr|amader)\b|আমার|আমাদের', re.I)
 PERSONAL = re.compile(MINE.pattern + r'|\b(?:i|we|me|us|ami|amra|amake|pari|parbo|korbo|nibo|dibo)\b|আমি|আমরা|আমাকে|পারি|পারব|করব|নেব|দেব|\d|[০-৯]', re.I)
