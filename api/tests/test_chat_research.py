@@ -78,3 +78,9 @@ def test_web_searches_have_a_daily_limit(ask, monkeypatch):
     assert ask[0]('Which SME loan scheme can help?')['web'] == 'used'
     ask[2].clear()
     assert ask[0]('Which SME loan scheme can help?')['web'] == 'unavailable' and not ask[2]
+
+
+def test_a_question_code_cannot_answer_still_starts_from_the_books(ask):
+    said = ask[0]('Can I afford a loan of 2 lakh? What should I check first?')
+    assert said['text'].startswith('## What your records show') and 'Cash in hand' in said['text']
+    assert {'books', 'guide'} <= {s['kind'] for s in said['sources']}

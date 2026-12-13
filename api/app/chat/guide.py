@@ -77,9 +77,9 @@ GUIDE = {
         'bl': 'Side bar-er menu ba Settings → Language theke bhasha bachun. 37-ta bhasha ache; apnar entry jemon likhechen temni thakbe.',
         'bn': 'সাইডবারের মেনু বা Settings → Language থেকে ভাষা বাছুন। ৩৭টি ভাষা আছে; আপনার এন্ট্রি যেমন লিখেছেন তেমনই থাকবে।'}),
     'lender': (('bank', 'lender', 'share', 'credit', 'ব্যাংক', 'ব্যাংককে', 'ঋণদাতা'), 'Settings', {
-        'en': 'Settings → Connections → Share with a lender. You choose what the bank sees and for how long; it gets totals and a band from A to D, never names. A signed cash-flow passport with a QR code is the other way.',
-        'bl': 'Settings → Connections → Share with a lender. Bank ki dekhbe ar koto din, apni thik korben; tara mot hisab ar A theke D band dekhe, kono naam noy. QR code shoho cash-flow passport o dite paren.',
-        'bn': 'Settings → Connections → Share with a lender। ব্যাংক কী দেখবে আর কত দিন, আপনি ঠিক করবেন; তারা মোট হিসাব আর A থেকে D ব্যান্ড দেখে, কোনো নাম নয়। QR কোডসহ ক্যাশ-ফ্লো পাসপোর্টও দিতে পারেন।'}),
+        'en': 'Settings → Connections → Share with a lender. You choose what the bank sees and for how long; it gets totals and a band from A to D, never names. You send one link that opens the report. A signed cash-flow passport with a QR code is the other way.',
+        'bl': 'Settings → Connections → Share with a lender. Bank ki dekhbe ar koto din, apni thik korben; tara mot hisab ar A theke D band dekhe, kono naam noy. Ekta link pathaben, sheta khullei report. QR code shoho cash-flow passport o dite paren.',
+        'bn': 'Settings → Connections → Share with a lender। ব্যাংক কী দেখবে আর কত দিন, আপনি ঠিক করবেন; তারা মোট হিসাব আর A থেকে D ব্যান্ড দেখে, কোনো নাম নয়। একটি লিংক পাঠাবেন, খুললেই রিপোর্ট। QR কোডসহ ক্যাশ-ফ্লো পাসপোর্টও দিতে পারেন।'}),
     'team': (('team', 'member', 'invite', 'share', 'sharing', 'staff', 'accountant', 'bookkeeper', 'manager', 'lok', 'karmochari', 'kormochari', 'সদস্য', 'শেয়ার'), 'Settings', {
         'en': 'Settings → Sharing → invite a person as approver, bookkeeper or viewer. Each role sees and does only what it should; you can remove access anytime.',
         'bl': 'Settings → Sharing theke kauke approver, bookkeeper ba viewer hishebe invite korun. Proti role shudhu nijer kaj korte pare; jokhon khushi access batil korte paren.',

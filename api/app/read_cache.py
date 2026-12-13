@@ -15,7 +15,7 @@ import threading
 
 from api.app import security as sec
 from api.app.contracts import ScenarioRequest
-from api.app.services.credit import credit_profile, masked, monthly_cash_flow, obligations
+from api.app.services.credit import credit_profile, masked, monthly_cash_flow, obligations, records_start
 from api.app.services.finance import project_cashflow, snapshot
 from api.app.services.receivables import open_receipts
 
@@ -23,7 +23,7 @@ REVERIFY = 15 * 60
 MEMO_SIZE = 64
 _memo: OrderedDict = OrderedDict()
 _lock = threading.Lock()
-FORMAT = 'books-v1'
+FORMAT = 'books-v2'
 
 
 def schema(db):
@@ -71,7 +71,7 @@ def compute(db, business):
                               forecast=_forecast(ds, reserve, [], 30), receipts=receipts),
         months=masked(monthly_cash_flow(ds)), obligations=obligations(ds, receipts),
         verification=dict(audit_chain_verified=True, records_about=(len(ds.events) + len(ds.invoices)) // 10 * 10,
-                          opening_on=ds.opening_on.isoformat()))
+                          opening_on=records_start(ds).isoformat()))
 
 
 def books(db, business):

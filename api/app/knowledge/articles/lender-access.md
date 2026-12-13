@@ -7,7 +7,7 @@ bn: Settings থেকে Connections-এ গিয়ে Share with a lender �
 
 ## Giving access
 
-Open Settings, then Connections, then Share with a lender. Type the lender's name, tick what they may see and choose how long, from 1 to 90 days. You get a key to send them. It is shown once. You can see when they last looked and stop access at any time.
+Open Settings, then Connections, then Share with a lender. Type the lender's name, tick what they may see and choose how long, from 1 to 90 days. You get one link to send them. It opens a report they can read and print, and it is shown to you once, so copy it. You can see when they last looked and stop access at any time.
 
 ## What the lender sees
 

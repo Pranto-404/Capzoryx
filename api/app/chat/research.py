@@ -13,7 +13,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Slow
 
-from api.app import knowledge, market
+from api.app import knowledge, market, read_cache
 from api.app import security as sec
 from api.app.chat import brain, context, links, llm
 
@@ -27,6 +27,7 @@ EMAIL = re.compile(r'\S+@\S+')
 CONTACT = re.compile(r'https?://|www\.|\S+@\S+\.\w|(?<![\d,])\+?[\d০-৯](?:[ -]?[\d০-৯]){9,}')
 AMOUNT = re.compile(r'[\d০-৯][\d০-৯,.]{2,}')
 # Words in shop names that say nothing about who it is.
+LOAN = re.compile(r'\b(?:loans?|borrow\w*|emi|kisti|instal+ments?|rin)\b|ঋণ|লোন|কিস্তি', re.I)
 ORDINARY = set('traders trader trading store stores enterprise enterprises shop company limited ltd and sons brothers logistics packaging textile textiles '
                'fabrics garments foods food bank electric power supply supplier export import dhaka bangladesh chattogram sylhet khulna rajshahi the new'.split())
 HEADINGS = {'books': {'en': 'What your records show', 'bl': 'Apnar hisab ki bole', 'bn': 'আপনার হিসাব কী বলে'},
@@ -48,6 +49,21 @@ def public_question(db, ctx, question):
         known = any(word.startswith(w) or links.same_name(word, w) or links.near(word, w) for w in private)
         return 'someone' if known else match[0]
     return ' '.join(WORD.sub(hide, AMOUNT.sub('an amount', EMAIL.sub('someone', question))).split())[:400]
+
+
+def standing(db, ctx, lang, about_loan):
+    """Where the shop stands, for a question the code has no direct answer to. For a loan, also the instalment it can carry."""
+    ds = read_cache.dataset(db, ctx.business)
+    if not ds.events and not ds.invoices:
+        return ''
+    text = brain.summary(db, ctx, lang, ds)
+    credit = read_cache.books(db, ctx.business)[0]['credit'] if about_loan else {}
+    if credit.get('suggested_max_instalment_minor'):
+        left, most = (brain.money(credit[k], ds.currency, lang) for k in ('average_monthly_surplus_minor', 'suggested_max_instalment_minor'))
+        text += {'en': f'\n• An average month leaves {left}. An instalment of up to {most} a month (40% of it) is a careful limit.',
+                 'bl': f'\n• Gor mashe hate thake {left}. Mashe {most} porjonto kisti (er 40%) ekta shabdhani shima.',
+                 'bn': f'\n• গড় মাসে হাতে থাকে {left}। মাসে {most} পর্যন্ত কিস্তি (এর ৪০%) একটি সাবধানী সীমা।'}[lang]
+    return text
 
 
 def web_prompt(question, profile):
@@ -90,6 +106,9 @@ def run(db, ctx, question):
         if first.save is not None or first.route == 'guard':  # orders and false records are answered by code, in every mode
             return dict(text=first.text or brain.say('order', first.lang), sources=[], web='off', lang=first.lang)
         books = first.text if first.llm is None and first.understood and first.route in ('books', 'links') else ''
+        loan = LOAN.search(question)
+        if not books and (loan or first.llm is not None or first.route == 'knowledge'):  # plain page help needs no figures
+            books = standing(db, ctx, first.lang, loan)
         facts = context.text(db, ctx.business, ctx.role)
         history, share = brain.load_history(db, ctx), owner_allows_cloud(db, ctx.business)
         profile = load_profile(db, ctx.business)[0]

@@ -106,8 +106,9 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | Invoice review agent: a model picks typed tools, code runs them and checks the result | Live | `api/app/agents/` |
 | Loan comparison on true yearly cost, Murabaha included | Live | `api/app/services/financing.py` |
 | Cash-flow passport with QR check | Live | `api/app/passport.py` |
-| Lender credit view over MCP and REST | Live | `api/app/lender_access.py`, `api/app/services/credit.py` |
+| Lender credit view: one link opens a report to read and print; also over MCP and REST | Live | `web/src/LenderView.tsx`, `api/app/lender_access.py`, `api/app/services/credit.py` |
 | Guide search with cited answers | Live | `api/app/knowledge/` |
+| Research mode: a detailed answer from the books, the guide and the web, with its sources | Live | `api/app/chat/research.py` |
 | "What if Karim pays 10 days late?" | Live | `api/app/chat/links.py` |
 | Approvals and signed activity history | Live | `api/app/security.py` |
 | Telegram bot | Live | `api/app/notifications/telegram.py` |
@@ -191,6 +192,8 @@ The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_st
 | 6. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
 | 7. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
 
+**Research mode.** When the owner presses Research or "Explain in detail", the app collects notes from up to three places: the answer code worked out from the books, up to five guide passages, and a web search. A model writes one report from those notes. A line with an amount that is in none of them is removed. The sources are listed under the answer, and a web finding is used only when the search gave a page for it. The web search runs only if the owner allowed market research. It receives the question with amounts, email addresses and the names of customers, suppliers and staff removed, and never the books. Without a model the notes are shown as they are.
+
 Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
 
 ## Guide search (RAG)
@@ -266,6 +269,7 @@ The hosted API can send a chat question to a model on the team's own computer (`
 | Prompt injection | Passages, documents and supplier text are marked as data. A reply that repeats the prompt is dropped |
 | PIN or OTP | Payment codes are refused and never stored. A reply that repeats one is dropped |
 | False records | A request for fake income or invoices must be refused or the reply is dropped |
+| A web page that tells owners to call a number or open a link | Search results and replies that contain a link, email address or phone number are dropped in research mode. The app lists the sources itself |
 | Private reasoning shown as an answer | Replies that start by discussing "the user" are dropped |
 | Wrong language | A reply in the wrong script is dropped and the next model is tried |
 | Too much autonomy | The invoice agent has four typed tools: three read, and one prepares a payment for approval. No tool approves or pays; a person does |
@@ -353,6 +357,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 13 Dec 2026 | Research mode, a report page for lenders, a chat with formatted answers and a clearer reading voice, and a landing story visitors can change |
 | 13 Dec 2026 | Guide search with cited answers, questions that follow links between records, evaluation across six models, new reply checks, this page |
 | 12 Dec 2026 | Lender credit view over MCP and REST, answer cache |
 | 11 Dec 2026 | Neon Ledger design and the new public page |
