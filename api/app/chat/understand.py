@@ -37,7 +37,7 @@ PHRASE_BOOST = (
     ('কত টাকা আছে', 'balance', 2.5), ('koto taka ache', 'balance', 2.5), ('koto taka ase', 'balance', 2.5),
     ('kache taka pabe', 'payables', 4), ('কাছে টাকা পাবে', 'payables', 4), ('taka deyni', 'receivables', 3), ('taka dey ni', 'receivables', 3),
     ('টাকা দেয়নি', 'receivables', 3), ('টাকা দেয় নি', 'receivables', 3), ('has not paid', 'receivables', 3), ('hasn t paid', 'receivables', 3),
-    ('dite hobe', 'payables', 2), ('দিতে হবে', 'payables', 2), ('owe me', 'receivables', 1.5),
+    ('dite hobe', 'payables', 2), ('bill dekhao', 'payables', 2), ('bill gula', 'payables', 2), ('show bills', 'payables', 2), ('বিল দেখাও', 'payables', 2), ('বিল দেখান', 'payables', 2), ('দিতে হবে', 'payables', 2), ('owe me', 'receivables', 1.5),
     ('pete hobe', 'receivables', 2), ('পেতে হবে', 'receivables', 2), ('cash flow', 'forecast', 1),
     ('hate koto', 'balance', 1.5), ('hate kot', 'balance', 1.5), ('cash position', 'balance', 2), ('current cash', 'balance', 1.5),
     ('obostha hobe', 'forecast', 2), ('ki hobe', 'forecast', 1), ('hisab dao', 'summary', 1.5), ('sob mile', 'summary', 1.5),

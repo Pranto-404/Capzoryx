@@ -8,6 +8,7 @@ from fractions import Fraction
 
 from api.app.chat import understand
 from api.app.chat.understand import normalize, supplier_name
+from api.app.accounts import today_bd
 from api.app.hisab_hosted import MULTIPLIERS
 
 UNIT = '|'.join(sorted(MULTIPLIERS, key=len, reverse=True))
@@ -39,6 +40,29 @@ MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|cos
                    r'|\b(?:kom|beshi)\b.{0,20}\b(?:cash|taka|khoroch)\b|(?:নগদ|টাকা|খরচ).{0,20}(?:কম|বেশি|বেড়ে|বাড়)', re.I)
 
 
+AHEAD = re.compile(r'\b(?:will|going to|thakbe|jabe|hobe|pabo|porbe)\b|থাকবে|যাবে|হবে|পড়বে|পড়বে', re.I)
+CASH = re.compile(r'\b(?:cash|taka|balance|money|hate)\b|নগদ|টাকা|ব্যালেন্স|হাতে', re.I)
+BORROWED = re.compile(r'\b(?:loan|rin|flat|interest|sud|kisti)\b|ঋণ|লোন|সুদ|কিস্তি', re.I)
+TOMORROW = re.compile(r'\b(?:tomorrow|agamikal|kal|kalke)\b|আগামীকাল|কাল(?:কে)?(?![\w\u0980-\u09ff])', re.I)
+DAY_AFTER = re.compile(r'\b(?:porshu|day after tomorrow)\b|পরশু', re.I)
+WHO_PAYS = re.compile(r'\b(?:ke|kara|ke ke)\b.{0,15}\btaka (?:dibe|debe|diben)\b|\bwho (?:will|is going to) pay\b(?! for)|(?:^|\s)(?:কে|কারা).{0,15}টাকা (?:দেবে|দিবে|দেবেন)', re.I)
+COMING = re.compile(r'\b(?:koto|kto) (?:taka )?(?:ashbe|asbe|pabo)\b|\bhow much\b.{0,25}\b(?:come in|coming in|receive|collect)\b|কত (?:টাকা )?(?:আসবে|পাব)', re.I)
+MONTH_WORD = re.compile(r'\b(?:month|mash\w*|mas|30)\b|মাস|৩০', re.I)
+ON_DAY = re.compile(r'\b(\d{1,2}) ?(?:tarikh\w*|date)\b|(\d{1,2}) ?তারিখ|\bon the (\d{1,2})(?:st|nd|rd|th)\b', re.I)
+
+
+def asked_day(text, today):
+    """The coming day a cash question names ("19 tarikhe", "25 Dec"), up to 30 days ahead. None when there is none."""
+    from api.app.voice_batch import MONTH_DAY, MONTHS, _norm
+    if DAY_AFTER.search(text) or TOMORROW.search(text):
+        return today + timedelta(days=2 if DAY_AFTER.search(text) else 1)
+    plain = normalize_percent(text)
+    named, found = MONTH_DAY.search(_norm(plain)), ON_DAY.search(plain)
+    month = next(i for i, forms in enumerate(MONTHS, 1) if named[2] in forms) if named else None
+    number = int(named[1]) if named else int(next(filter(None, found.groups()))) if found else None
+    return next((d for d in (today + timedelta(days=i) for i in range(1, 31)) if d.day == number and month in (None, d.month)), None)
+
+
 def wants(text, p):
     """Which of these questions the message asks, or None."""
     flat = FLAT.search(normalize_percent(text))
@@ -50,12 +74,20 @@ def wants(text, p):
         return 'loan'
     if RUNWAY.search(text):
         return 'runway'
+    if WHO_PAYS.search(text) or COMING.search(text) and not p.record_like and not named_customer(text):
+        return 'coming'
     if CALL.search(text):
         return 'call'
     if STAFF.search(text) and STAFF_ASK.search(text) and not AFFORD.search(text) and not p.low_point and not TOP.search(text) and not ON.search(text):
         return 'staff'
-    if CAUSE.search(text) and MOVED.search(text) and p.window:
+    if CAUSE.search(text) and MOVED.search(text) and (p.window or CASH.search(text) and not BORROWED.search(text) and not understand.PROFIT.search(text)):
+        if not p.window and AHEAD.search(text):  # "why will my cash fall?" is about the days ahead
+            return 'low'
+        p.window = p.window or 'this_month'
         return 'cause'
+    if CASH.search(text) and AHEAD.search(text) and not BORROWED.search(text) and not AFFORD.search(text) and not amount_before_day(text) \
+            and asked_day(text, today_bd()):
+        return 'on_day'
     if FIRST.search(text) and (p.topic in (None, 'payables') or 'age' in p.tokens):
         return 'first'
     if AFFORD.search(text):
@@ -67,6 +99,18 @@ def wants(text, p):
     if p.scores.get('expenses', 0) >= 3 and p.topic in (None, 'expenses') and (TOP.search(text) or note_word(text)):
         return 'spent'
     return None
+
+
+def named_customer(text):
+    """"Karim er kache koto pabo?" is about what one person owes, and the customer answer has it."""
+    return bool(re.search(r'\b(?:er|theke|from|kache)\b|কাছে|থেকে', text, re.I))
+
+
+def amount_before_day(text):
+    """A sum beside the date ("25 tarikhe 5000 taka dite hobe") is a payment to plan, not a question about the balance."""
+    rest = ON_DAY.sub(' ', normalize_percent(text))
+    value = amount(rest)
+    return value is not None and value > 31
 
 
 def normalize_percent(text):
@@ -137,6 +181,21 @@ def low_point(db, business, ds, lang):
             'bn': f'কিছু না বদলালে {day(first)} নগদ {under}। '}[lang] + line
 
 
+def on_day(db, business, ds, when, lang, m, day):
+    """The expected cash on one coming day, at each customer's usual pace."""
+    if when is None:
+        return low_point(db, business, ds, lang)
+    _, usual, reserve = paths(db, business, ds)
+    there = next(d for d in usual['days'] if d['date'] == str(when))
+    left = there['projected_balance_minor']
+    told = {'en': f'If nothing changes, you should have about {m(left)} on {day(when)}.', 'bl': f'Kichu na bodlale {day(when)} e apnar hate praye {m(left)} thakbe.',
+            'bn': f'কিছু না বদলালে {day(when)} আপনার হাতে প্রায় {m(left)} থাকবে।'}[lang]
+    if left >= reserve:
+        return told
+    return told + {'en': f' That is {m(reserve - left)} below your safe limit.', 'bl': f' Eta nirapod shimar {m(reserve - left)} niche.',
+                   'bn': f' এটা আপনার নিরাপদ সীমার {m(reserve - left)} নিচে।'}[lang]
+
+
 def late_note(db, business, ds, lang, horizon):
     """One extra line under a forecast figure when customers' usual pace would break it. Empty otherwise."""
     m, day = formatters(ds, lang)
@@ -163,6 +222,8 @@ def answer(db, ctx, text, p, lang, ds, kind):
     m, day = formatters(ds, lang)
     if kind == 'low':
         return low_point(db, ctx.business, ds, lang)
+    if kind == 'on_day':
+        return on_day(db, ctx.business, ds, asked_day(text, ds.as_of), lang, m, day)
     if kind == 'afford':
         return afford(db, ctx.business, ds, amount(text), lang, m, day)
     if kind in ('first', 'due'):
@@ -171,6 +232,8 @@ def answer(db, ctx, text, p, lang, ds, kind):
         return compare(ds, lang, m)
     if kind == 'runway':
         return runway(db, ctx.business, ds, lang, m)
+    if kind == 'coming':
+        return coming(db, ctx, ds, text, lang, m, day)
     if kind == 'call':
         return call(db, ctx, ds, lang, m, day)
     if kind == 'staff':
@@ -209,6 +272,32 @@ def runway(db, business, ds, lang, m):
     return text + {'en': f' If you also pay the open supplier bills of {m(owed)}, it covers about {rest} days.',
                    'bl': f' Supplier-der khola bill {m(owed)} shodh korle cholbe pray {rest} din.',
                    'bn': f' সাপ্লায়ারদের খোলা বিল {m(owed)} শোধ করলে চলবে প্রায় {rest} দিন।'}[lang]
+
+
+def coming(db, ctx, ds, text, lang, m, day):
+    """Who should pay and when: tomorrow, this week or the next 30 days, at each customer's usual pace."""
+    from api.app.chat.brain import count
+    from api.app.receivables import customer_book
+    from api.app.services.radar import expected
+    if ctx.role != 'owner':
+        return None
+    when = asked_day(text, ds.as_of)
+    last = when or ds.as_of + timedelta(days=30 if MONTH_WORD.search(text) else 7)
+    rows = sorted((i['expected_on'], i['customer_id'], i['amount_minor']) for i in expected(db, ctx.business, ds, ds.as_of) if i['status'] != 'doubtful')
+    names = {c['id']: c['name'] for c in customer_book(db, ctx.business)['customers'] if c['name']}
+    soon = [r for r in rows if (r[0] == str(when) if when else r[0] <= str(last))]
+    if not soon:
+        nobody = {'en': f'No customer payment is expected {"on" if when else "by"} {day(last)}.', 'bl': f'{day(last)} {"e" if when else "er moddhe"} kono customer-er taka ashar kotha nei.',
+                  'bn': f'{day(last)} {"তারিখে" if when else "তারিখের মধ্যে"} কোনো কাস্টমারের টাকা আসার কথা নেই।'}[lang]
+        if not rows:
+            return nobody
+        next_one = rows[0]
+        return nobody + {'en': f' Next: {names.get(next_one[1], "?")}, {m(next_one[2])}, about {day(next_one[0])}.', 'bl': f' Er por: {names.get(next_one[1], "?")}, {m(next_one[2])}, praye {day(next_one[0])}.',
+                         'bn': f' এরপর: {names.get(next_one[1], "?")}, {m(next_one[2])}, প্রায় {day(next_one[0])}।'}[lang]
+    total = m(sum(r[2] for r in soon))
+    head = {'en': f'About {total} should come in {"on" if when else "by"} {day(last)}, if customers pay as they usually do:', 'bl': f'{day(last)} {"e" if when else "er moddhe"} praye {total} ashar kotha, customer-ra jemon dey temon dile:',
+            'bn': f'{day(last)} {"তারিখে" if when else "তারিখের মধ্যে"} প্রায় {total} আসার কথা, কাস্টমাররা যেমন দেন তেমন দিলে:'}[lang]
+    return '\n'.join([head, *(f'{count(n, lang)}. {names.get(r[1], "?")}: {m(r[2])} · {day(r[0])}' for n, r in enumerate(soon[:5], 1))])
 
 
 def call(db, ctx, ds, lang, m, day):
