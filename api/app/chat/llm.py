@@ -165,12 +165,16 @@ def sourced(line, passages):
     return re.sub(r'\s*\[web\]\s*', ' ', ' '.join(keep)).strip()
 
 
+REPEATS = re.compile(r'(?ims)^#+ [^\n]*(?:records? show|হিসাব কী বলে|apnar hisab ki)[^\n]*\n.*?(?=^#+ |\Z)')  # the app prints the figures itself
+
+
 def tidy(answer, passages='', english=False):
     """A long answer with every heading marked, no claim without a source, no source line of its own and no half sentence at the end."""
-    answer = '\n'.join(sourced(line, passages) for line in answer.split('\n'))
+    answer = '\n'.join(sourced(line, passages) for line in REPEATS.sub('', answer).split('\n'))
     answer = re.sub(r'(?m)[ \t]*\b(?:Sources?|উৎস|সূত্র):[^\n]*$', '', answer)  # the app lists the sources itself
     answer = re.sub(r'(?m)^\s*\d+[.)]\s*$\n?', '', answer)  # a step whose only sentence went
-    if english:  # a stray paragraph in another language
+    if english:  # a stray paragraph or word in another language
+        answer = re.sub(r',?\s*\bapni\b', '', answer)
         answer = '\n'.join(line for line in answer.split('\n') if len(line.split()) < 8 or PLAIN_ENGLISH.search(line))
     lines = [line for line in answer.strip().split('\n') if not re.match(r'\W*(?:sources?|উৎস|সূত্র)\s*:', line, re.I)]
     while lines and not lines[-1].strip():
@@ -404,7 +408,8 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
     `passages` is public guide text, so every provider may see it. `calls` collects one entry per model call for the log."""
     deadline = time.monotonic() + (DETAIL_TOTAL_SECONDS if detail else TOTAL_SECONDS)
     # The last two exchanges are enough to follow "and last month?"; a long earlier reply is cut short.
-    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in list(history)[-4:]]
+    # A long answer would copy the last one, so it gets the owner's questions only.
+    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in list(history)[-4:] if not detail or role == 'user']
     facts = facts if detail else relevant(facts, question)
     # A general question ("what is a guarantor?") gets the same answer for everyone, so the model is asked once a day.
     general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns and not detail else None
@@ -414,7 +419,8 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
         sees_facts = bool(facts) and (provider.own or share_facts)
         shown = compact(facts, CPU_FACTS_CHARS) if provider.name == 'hisab_cpu' else facts
         system = system_prompt(question, shown if sees_facts else '', passages, detail)
-        messages = [{'role': 'system', 'content': system}, *turns, {'role': 'user', 'content': question[:800]}]
+        # Earlier messages can hold the owner's figures and customers, so they need the same consent as the books.
+        messages = [{'role': 'system', 'content': system}, *(turns if provider.own or share_facts else []), {'role': 'user', 'content': question[:800]}]
         started, answer = time.monotonic(), None
         usage.set(None)
         try:

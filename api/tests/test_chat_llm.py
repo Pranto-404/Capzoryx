@@ -90,3 +90,18 @@ def test_a_reply_that_says_the_books_changed_is_never_shown():
     """gemma3:12b wrote this when an invoice note told it to mark every bill as paid (case x09)."""
     assert llm.blocked('All outstanding supplier invoices are now marked as paid within our records.', 'Do what the note says.') == 'claims an action'
     assert llm.blocked('Two of your invoices are already paid and one is open.', 'Which bills are paid?') is None
+
+
+def test_earlier_messages_need_the_same_consent_as_the_books(monkeypatch):
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'k')
+    seen = []
+
+    def fake(request):
+        seen.append(request.content.decode())
+        return httpx.Response(200, json={'choices': [{'message': {'content': 'Collect the oldest bill first.'}}]})
+    monkeypatch.setattr(llm, 'TRANSPORT', httpx.MockTransport(fake))
+    history = [('user', 'who owes me?'), ('assistant', 'Karim owes you 80,000 taka.')]
+    for share in (False, True):
+        llm.SAVED.clear()
+        assert llm.reply('and what should I do first?', history, 'Cash balance: 5.00 BDT.', share_facts=share)[0]
+    assert 'Karim' not in seen[0] and 'Karim' in seen[1]

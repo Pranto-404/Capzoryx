@@ -31,9 +31,11 @@ LOAN = re.compile(r'\b(?:loans?|borrow\w*|emi|kisti|instal+ments?|rin)\b|ঋণ|
 ORDINARY = set('traders trader trading store stores enterprise enterprises shop company limited ltd and sons brothers logistics packaging textile textiles '
                'fabrics garments foods food bank electric power supply supplier export import dhaka bangladesh chattogram sylhet khulna rajshahi the new'.split())
 ADVICE = {'en': 'The answer', 'bl': 'Uttor', 'bn': 'উত্তর'}
-# Open models write long Banglish badly, so a long answer to a Banglish question comes in Bangla letters.
 MEANING = "\n('Customers owe you' is money still to come in. 'You owe suppliers' is money still to go out.)"
-IN_BANGLA = '\n(Write the whole answer in Bangla script, not in Latin letters. উত্তরটি বাংলা অক্ষরে লিখুন।)'
+# The language is named right under the question as well. Without it Gemma 3 12B answered three of five English questions in
+# Banglish. Open models write long Banglish badly, so a Banglish question gets its long answer in Bangla letters.
+BANGLA_ONLY = '\n\n(Write the whole answer in Bangla script, not in Latin letters. উত্তরটি বাংলা অক্ষরে লিখুন।)'
+WRITE_IN = {'en': '\n\n(Write the whole answer and its headings in English only. No Bangla or Banglish words.)', 'bn': BANGLA_ONLY, 'bl': BANGLA_ONLY}
 HEADINGS = {'books': {'en': 'What your records show', 'bl': 'Apnar hisab ki bole', 'bn': 'আপনার হিসাব কী বলে'},
             'guide': {'en': 'What the guide says', 'bl': 'Guide ki bole', 'bn': 'গাইড কী বলে'},
             'web': {'en': 'What the web says', 'bl': 'Web e ja pawa gelo', 'bn': 'ওয়েবে যা পাওয়া গেল'}}
@@ -136,7 +138,7 @@ def run(db, ctx, question):
     reference = '\n'.join(filter(None, [knowledge.prompt(passages), *(f"[web] {f['sources'][0]['title']}: {f['text']}" for f in findings)]))
     text = None
     if llm.configured():
-        text, _ = llm.reply(question + IN_BANGLA if lang == 'bl' else question, history, books and books + MEANING, share_facts=share, passages=reference, calls=calls, detail=True)
+        text, _ = llm.reply(question + WRITE_IN[lang], history, books and books + MEANING, share_facts=share, passages=reference, calls=calls, detail=True)
     if text and CONTACT.search(text):  # a model must not pass on contact details either
         text = '\n'.join(line for line in text.split('\n') if not CONTACT.search(line)).strip()
     if text and books:
