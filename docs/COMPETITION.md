@@ -40,7 +40,7 @@ phone-sized screen: one note becomes 5 drafts, one is edited, one unticked, and 
 
 ## Challenge 2: the cash radar stays honest when a customer pays late
 
-Where: **Overview** and **Cash flow → Cash radar**. Logic is in `api/app/services/radar.py`.
+Where: **Today** and **Look ahead → Cash radar**. Logic is in `api/app/services/radar.py`.
 
 - **Learns habits.** For each customer, the median number of days they paid after the due date. With fewer than two
   settled invoices it uses the business-wide habit when available, or the due date. Partial payments count as one

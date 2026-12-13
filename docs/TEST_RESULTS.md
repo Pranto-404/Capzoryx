@@ -45,6 +45,18 @@ built from the committed reports in [`evals/results/`](../evals/results/).
   them. The language is now also named right under the question; in the last run nine of nine questions got an answer.
 - **Slow patterns:** 14 hostile inputs of 800 characters against every text rule in the chat; the slowest took 62 ms.
 
+### Fourth pass: the new layout and payment notes
+
+- **Payment notes:** 100,000 generated Bangla, Banglish and English notes were read by the browser's reader. Only 23.6% came out right, and
+  some wrong amounts were shown as if certain ("35 taka dore 20 ta dim" became 35 taka). The browser and the server now share one reader, and
+  it reads all 100,000, plus 300,000 more from the same generator. The rules were tuned on that generator, so this is not a score for real owners.
+- **Notes it had not seen:** of 50 sentences written by hand, 46 were right on the first try. The four misses led to four new rules, and one
+  expected answer was changed. All of them are now in `api/tests/test_note_reader.py`, and the browser check reads the same list.
+- **Server drafts:** on 6,000 of the generated notes, right answers rose from 3,147 to 5,638. Most of the rest are sales on credit, which are
+  left out on purpose because no money has come in yet.
+- **Every button again:** a script pressed the buttons on all 20 pages at desktop size and checked phone width for sideways scroll. Fixed: the Business setup page opened
+  scrolled down, a list on the Shop counter broke on phones, overdue-customer notices opened the wrong page, and four Bangla phrases held letters from other scripts.
+
 The rest of this page is the full audit of 24 November 2026.
 
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same

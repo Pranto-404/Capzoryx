@@ -44,7 +44,7 @@ The public landing page previews Bangla, Banglish and English cash entries local
 
 | Where to look | What to verify |
 | --- | --- |
-| Overview → Cash briefing | Compare the current cash, customer dues and seven-day forecast with the workspace records. Select an income or expense total to see its source entries. |
+| Today → Cash briefing | Compare the current cash, customer dues and seven-day forecast with the workspace records. Select an income or expense total to see its source entries. |
 | Add records → cash corrections | Replace or void a standalone manual cash entry. Confirm the change and check the balance, forecast and signed history. |
 | Settings → Profile | Turn on reduced background downloads. |
 | Settings → Data & workspaces → Workspace features | Pause issuance of a new passport. Existing public verification and owner revocation remain available. |
@@ -53,7 +53,7 @@ The [staging workflow](https://github.com/Pranto-404/Capzoryx/actions/runs/44891
 
 ## Agentic Mode on the website
 
-Open **Overview → Agentic Mode → Review suggestions** in an owner workspace. The collections card selects up to three distinct overdue customers. It ranks bills with comparable history by the outstanding amount multiplied by the seven-day payment estimate. Bills without an estimate are ordered by their outstanding amounts. Preparing a reminder uses the balance at the time of the request, and the owner decides whether to share each draft. Approval rechecks the current balance and allows one reminder per customer per Bangladesh calendar day.
+Open **Today → Agentic Mode → Review suggestions** in an owner workspace. The collections card selects up to three distinct overdue customers. It ranks bills with comparable history by the outstanding amount multiplied by the seven-day payment estimate. Bills without an estimate are ordered by their outstanding amounts. Preparing a reminder uses the balance at the time of the request, and the owner decides whether to share each draft. Approval rechecks the current balance and allows one reminder per customer per Bangladesh calendar day.
 
 The scheduled check prepares a verified collection plan when a shortfall first appears or moves earlier. Accepting a plan creates collection tasks. Recording a receipt separately changes cash. The supplier extension tool uses the selected open invoice and the date requested by the owner. Printing or copying the draft leaves the invoice due date intact.
 

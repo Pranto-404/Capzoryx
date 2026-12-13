@@ -97,7 +97,7 @@ A small shop should know about a cash gap weeks before it happens, and should be
 
 | Feature | Status | Code |
 | --- | --- | --- |
-| Typed and spoken entry in Bangla, Banglish and English | Live | `web/src/recordParser.ts`, `api/app/voice_batch.py` |
+| Typed and spoken entry in Bangla, Banglish and English | Live | `web/src/recordParser.ts`, `api/app/note_reader.py`, `api/app/voice_batch.py` |
 | Bill photos, read on the phone first | Live | `web/src/billPhoto.ts`, `api/app/assist.py` |
 | bKash, Nagad, Rocket and bank SMS become drafts | Live | `api/app/notifications/sms_inbox.py` |
 | 7 and 30-day cash outlook, what-if scenarios | Live | `api/app/services/finance.py` |
@@ -110,6 +110,7 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | Guide search with cited answers | Live | `api/app/knowledge/` |
 | Research mode: a detailed answer from the books, the guide and the web, with its sources | Live | `api/app/chat/research.py` |
 | "What if Karim pays 10 days late?" | Live | `api/app/chat/links.py` |
+| Shop counter, stock, goal boxes and month review | Live | `api/app/shop.py`, `web/src/Shop.tsx` |
 | Approvals and signed activity history | Live | `api/app/security.py` |
 | Telegram bot | Live | `api/app/notifications/telegram.py` |
 | Local models through Ollama | Built, for a computer that runs the API itself | `api/app/chat/llm.py` |
@@ -340,6 +341,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 13 Dec 2026 | New layout with Today first and the rest under More; shop counter, stock, goal boxes and month review; one shared reader for payment notes |
 | 13 Dec 2026 | Hisab-LM v2, our second own model, with a second test set; research answers name only sources they were given |
 | 13 Dec 2026 | Research mode, a report page for lenders, a chat with formatted answers and a clearer reading voice, and a landing story visitors can change |
 | 13 Dec 2026 | Guide search with cited answers, questions that follow links between records, evaluation across six models, new reply checks, this page |
