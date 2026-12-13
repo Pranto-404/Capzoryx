@@ -158,8 +158,10 @@ def has_financial_activity(db, business, dataset):
     if dataset.invoices or dataset.events or dataset.opening_balance_minor:
         return True
     return bool(db.execute("""SELECT EXISTS(SELECT 1 FROM receivables WHERE business_id=?)
-                             OR EXISTS(SELECT 1 FROM proposals WHERE business_id=?)""",
-                           (business, business)).fetchone()[0])
+                             OR EXISTS(SELECT 1 FROM proposals WHERE business_id=?)
+                             OR EXISTS(SELECT 1 FROM shop_goals WHERE business_id=?)
+                             OR EXISTS(SELECT 1 FROM shop_items WHERE business_id=?)""",
+                           (business,) * 4).fetchone()[0])
 
 
 @router.post('/workspace/import',status_code=201)

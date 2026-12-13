@@ -13,6 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from api.app import app_sessions, lender_access, mcp_read, public_status, quality, read_cache, security
 from api.app.notifications import sms_inbox, telegram
 from api.app import payroll
+from api.app import shop
 from api.app import business
 from api.app import market
 from api.app import insights
@@ -73,6 +74,7 @@ async def lifespan(app: FastAPI):
         telegram.schema(db)
         sms_inbox.schema(db)
         payroll.schema(db)
+        shop.schema(db)
         business.schema(db)
         radar.schema(db)
         market.schema(db)
@@ -110,6 +112,7 @@ app.include_router(feature_flags.router)
 app.include_router(telegram.router)
 app.include_router(sms_inbox.router)
 app.include_router(payroll.router)
+app.include_router(shop.router)
 app.include_router(business.router)
 app.include_router(market.router)
 app.include_router(insights.router)

@@ -262,6 +262,8 @@ def export_workspace(actor=Depends(principal),db=Depends(db_connection)):
                 (actor.business_id,))]
             from api.app.business import export as business_export
             collections['business_intelligence'] = business_export(db, actor.business_id)
+            from api.app.shop import export as shop_export
+            collections['shop'] = shop_export(db, actor.business_id, current)
         return dict(**collections, cash_notes=record_notes.read(db, actor.business_id, events),format_version=1,workspace_id=actor.business_id,original_dataset=original.model_dump(mode='json'),current_dataset=current.model_dump(mode='json'),audit_events=events,recordkeeping_only=True,simulation_only=True)
 
 
