@@ -10,6 +10,7 @@ model the notes themselves are shown, so the mode always answers.
 """
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Slow
 
 from api.app import knowledge, market
@@ -17,9 +18,13 @@ from api.app import security as sec
 from api.app.chat import brain, context, links, llm
 
 log = logging.getLogger('uvicorn.error')
+WEB_DAILY = 30  # searches per shop per day; the rest of the answer still works after that
 WEB_SECONDS = 30  # web, then model, must end before the app gives up at 90 seconds
 _pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix='chat-research')
 SPLIT, WORD = re.compile(r'[\s,.()&/_:-]+'), re.compile(r'[\w\u0980-\u09ff]+')
+EMAIL = re.compile(r'\S+@\S+')
+# A link or a phone number in a search result could send the owner to a fraudster. Sources are listed by the app instead.
+CONTACT = re.compile(r'https?://|www\.|\S+@\S+\.\w|(?<![\d,])\+?[\d০-৯](?:[ -]?[\d০-৯]){9,}')
 AMOUNT = re.compile(r'[\d০-৯][\d০-৯,.]{2,}')
 # Words in shop names that say nothing about who it is.
 ORDINARY = set('traders trader trading store stores enterprise enterprises shop company limited ltd and sons brothers logistics packaging textile textiles '
@@ -30,17 +35,19 @@ HEADINGS = {'books': {'en': 'What your records show', 'bl': 'Apnar hisab ki bole
 
 
 def public_question(db, ctx, question):
-    """The question without amounts or the names of this shop's customers and suppliers."""
+    """The question without amounts, email addresses or the names of this shop's customers, suppliers and staff."""
+    from api.app.payroll import employees
     from api.app.receivables import customer_book
     names = [b.vendor_id for b in sec.original_dataset(db, ctx.business).invoices]
     names += [c['name'] for c in customer_book(db, ctx.business)['customers'] if c['name']]
+    names += [e['name'] for e in employees(db, ctx.business) if e.get('name')]
     private = {w for name in names for w in SPLIT.split(name.lower()) if len(w) >= 3} - ORDINARY
 
     def hide(match):
         word = match[0].lower()
         known = any(word.startswith(w) or links.same_name(word, w) or links.near(word, w) for w in private)
         return 'someone' if known else match[0]
-    return ' '.join(WORD.sub(hide, AMOUNT.sub('an amount', question)).split())[:400]
+    return ' '.join(WORD.sub(hide, AMOUNT.sub('an amount', EMAIL.sub('someone', question))).split())[:400]
 
 
 def web_prompt(question, profile):
@@ -53,7 +60,7 @@ def web_prompt(question, profile):
 
 
 def web_findings(prompt):
-    return [f for f in market.parse_research(market.call_research(prompt))['findings'] if f['sources']][:8]
+    return [f for f in market.parse_research(market.call_research(prompt))['findings'] if f['sources'] and not CONTACT.search(f['text'])][:8]
 
 
 def notes_report(lang, books, passages, findings):
@@ -88,23 +95,29 @@ def run(db, ctx, question):
         profile = load_profile(db, ctx.business)[0]
         allowed = bool((profile.get('consent') or {}).get('external_research'))
         outside = public_question(db, ctx, question) if allowed else ''
+        searched = db.execute("SELECT COUNT(*) FROM model_calls WHERE business_hash=? AND provider='web' AND created_at>?",
+                              (sec.signature('ai-tenant', ctx.business), sec.now() - 86400)).fetchone()[0]
     lang = first.lang
     passages = knowledge.search(question, limit=5)
-    findings, web = [], 'off'
+    findings, web, calls = [], 'off', []
     if allowed:
         web = 'unavailable'
-        if market.research_service():
+        if market.research_service() and searched < WEB_DAILY:
+            started = time.monotonic()
             try:
                 findings = _pool.submit(web_findings, web_prompt(outside, profile)).result(timeout=WEB_SECONDS)
                 web = 'used' if findings else 'empty'
             except (RuntimeError, Slow) as error:
                 log.warning('chat research: web search gave nothing (%s)', type(error).__name__)
+            calls.append(dict(provider='web', model='search', depth=0, ok=web == 'used', latency_ms=round(1000 * (time.monotonic() - started)),
+                              prompt_tokens=None, completion_tokens=None))
     reference = '\n'.join(filter(None, [knowledge.prompt(passages), *(f"[web] {f['sources'][0]['title']}: {f['text']}" for f in findings)]))
     worked_out = f'Worked out by code for this question:\n{books}\n' if books else ''
-    calls = []
     text = None
     if llm.configured():
         text, _ = llm.reply(question, history, worked_out + facts, share_facts=share, passages=reference, calls=calls, detail=True)
+    if text and CONTACT.search(text):  # a model must not pass on contact details either
+        text = '\n'.join(line for line in text.split('\n') if not CONTACT.search(line)).strip()
     with sec.transaction(db):
         brain.log_calls(db, ctx.business, calls)
         if text:
@@ -118,7 +131,7 @@ def run(db, ctx, question):
         text = notes_report(lang, books, passages, findings)
     if not text:
         return dict(text=brain.say('unknown', lang), sources=[], web=web, lang=lang)
-    sources = [dict(kind='books', title='', url='')] if books or calls and share else []
+    sources = [dict(kind='books', title='', url='')] if books or text and share else []
     sources += [dict(kind='guide', title=t, url='') for t in dict.fromkeys(p.chunk.title for p in passages[:3])]
     sources += [dict(kind='web', title=s['title'] or s['url'], url=s['url']) for s in {s['url']: s for f in findings for s in f['sources']}.values()][:8]
     return dict(text=text, sources=sources, web=web, lang=lang)

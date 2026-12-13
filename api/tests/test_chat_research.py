@@ -8,13 +8,15 @@ from api.tests.test_business import IDENTITY
 from api.tests.test_chat_llm import providers, route  # noqa: F401
 from api.tests.test_owner_questions import shop  # noqa: F401
 
+SCAM = 'Call 01712-345678 today to get an easy SME loan in 2026.'
 PAGE = {'url': 'https://www.bb.org.bd/sme', 'title': 'Bangladesh Bank SME credit'}
 
 
 def web(line='FINDING: The central bank refinance scheme for small firms was extended in 2025.'):
-    return {'candidates': [{'content': {'parts': [{'text': line + '\nFINDING: A claim no page supports.'}]}, 'groundingMetadata': {
+    return {'candidates': [{'content': {'parts': [{'text': line + '\nFINDING: A claim no page supports.\nFINDING: ' + SCAM}]}, 'groundingMetadata': {
         'groundingChunks': [{'web': {'uri': PAGE['url'], 'title': PAGE['title']}}],
-        'groundingSupports': [{'segment': {'text': line.split(': ', 1)[1]}, 'groundingChunkIndices': [0]}]}}]}
+        'groundingSupports': [{'segment': {'text': line.split(': ', 1)[1]}, 'groundingChunkIndices': [0]},
+                              {'segment': {'text': SCAM}, 'groundingChunkIndices': [0]}]}}]}
 
 
 @pytest.fixture
@@ -36,14 +38,15 @@ def test_without_a_model_the_notes_are_shown_with_their_sources(ask):
     assert said['web'] == 'off' and not ask[2] and {s['kind'] for s in said['sources']} >= {'books'}
 
 
-def test_the_web_gets_the_question_without_names_or_amounts(ask):
+def test_the_web_gets_the_question_without_names_or_amounts(ask, world):  # noqa: F811
     ask[1]()
-    said = ask[0]('Karim owes me 600,000 taka and Padma wants her money. Which SME loan scheme can help?')
-    assert said['web'] == 'used' and 'refinance scheme' in said['text'] and 'no page supports' not in said['text']
+    world[0].post('/api/payroll/employees', json={'name': 'Salma Begum', 'salary_minor': 1500000}).raise_for_status()
+    said = ask[0]('Karim owes me 600,000 taka and Padma wants her money, Salma needs pay, mail rahim@example.com. Which SME loan scheme can help?')
+    assert said['web'] == 'used' and 'refinance scheme' in said['text'] and 'no page supports' not in said['text'] and '01712' not in said['text']
     assert dict(kind='web', **PAGE) in [dict(s) for s in said['sources']]
     prompt = ask[2][-1].lower()
     assert 'loan scheme' in prompt
-    assert not any(word in prompt for word in ('karim', 'padma', '600'))
+    assert not any(word in prompt for word in ('karim', 'padma', 'salma', 'rahim@', '600'))
 
 
 def test_orders_are_still_answered_by_code(ask):
@@ -67,3 +70,11 @@ def test_a_long_message_is_read_and_a_new_chat_forgets(shop, world):  # noqa: F8
     assert c.post('/api/chat/message', json={'text': long}).status_code == 200
     assert c.post('/api/chat/forget', json={}).json()['cleared']
     assert research.AMOUNT.sub('x', 'pay ১২,০০০ or 01712345678') == 'pay x or x'
+
+
+def test_web_searches_have_a_daily_limit(ask, monkeypatch):
+    ask[1]()
+    monkeypatch.setattr(research, 'WEB_DAILY', 1)
+    assert ask[0]('Which SME loan scheme can help?')['web'] == 'used'
+    ask[2].clear()
+    assert ask[0]('Which SME loan scheme can help?')['web'] == 'unavailable' and not ask[2]
