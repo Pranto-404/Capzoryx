@@ -118,7 +118,7 @@ Each promise in the submitted idea document, and where it is implemented.
 flowchart LR
     M[Owner's message<br/>Bangla · Banglish · English] --> U[Understanding<br/>typos, slang, formal]
     U -->|figures, what-if,<br/>greetings, entries| E[Finance engine<br/>exact numbers]
-    U -->|open question| K[Guide search<br/>17 articles, cited]
+    U -->|open question| K[Guide search<br/>19 articles, cited]
     K --> H[Hisab-Chat<br/>our own model]
     H -.->|asleep or busy| F[Free API models<br/>Groq · Gemini · OpenRouter …]
     E --> R[Reply in the owner's language]
@@ -136,7 +136,7 @@ questions the right article is in the top three 92.5% of the time, against 55% f
 **Questions across records, `api/app/chat/links.py`.** "What if Karim pays 10 days late?" follows customer → invoice →
 cash day → supplier bills with the same forecast code as the Cash flow page. No model is involved.
 
-**Model comparison, `evals/models.py`.** Five open models run locally through Ollama on 60 cases with the production
+**Model comparison, `evals/models.py`.** Six open models run locally through Ollama on 60 cases with the production
 prompts and checks. Results, limits and every reply: [documentation](https://capzoryx.vercel.app/docs#evaluation-across-models).
 
 **Reply checks, `api/app/chat/llm.py`.** A reply is dropped if it invents an amount, claims it paid or changed something,
@@ -208,6 +208,7 @@ Set these on the backend (Render). `.env.example` lists every option.
 | `SAFELEDGER_TELEGRAM_ENABLED`, `_BOT_TOKEN`, `_BOT_USERNAME`, `_WEBHOOK_SECRET`, `_WEBHOOK_URL` | Telegram bot ([guide](docs/TELEGRAM.md)). |
 | `CAPZORYX_CHAT_HISAB_URL`, `CAPZORYX_CHAT_HISAB_KEY` | Hisab-Chat on its Hugging Face Space. |
 | `CAPZORYX_CHAT_OLLAMA_URL`, `CAPZORYX_KNOWLEDGE_OLLAMA_URL` | Optional local models through Ollama, loopback only: chat answers, and question vectors for guide search. |
+| `CAPZORYX_PC_PUBLIC_KEY` | Optional: the public key printed by `python scripts/pc_worker.py init`. It lets that one computer answer chat with its own Ollama model. |
 | `CAPZORYX_CHAT_GROQ_KEY`, `_GEMINI_KEY`, `_CEREBRAS_KEY`, `_OPENROUTER_KEY`, `_MISTRAL_KEY`, `_GITHUB_KEY`, `_SAMBANOVA_KEY` | Optional free AI fallbacks for open conversation, tried in this order after the own model. The first one that answers also rewrites the own model's replies into one voice (`CAPZORYX_CHAT_POLISH=0` turns that off). See docs/AI_KEYS.md. |
 | `SAFELEDGER_MAIL_RELAY_URL`, `SAFELEDGER_MAIL_RELAY_SECRET`, `SAFELEDGER_MAIL_FROM` | Email codes and bill reminders ([guide](docs/EMAIL-REMINDERS.md)). |
 | `SAFELEDGER_VAPID_*`, `SAFELEDGER_FCM_SERVICE_ACCOUNT_JSON` | Web and Android push ([guide](docs/PUSH.md)). |
@@ -241,7 +242,7 @@ Latest results, what each test covers, and the bugs the last audit found: [docs/
 - `node scripts/check_rahim_browser.cjs`: a real browser signs up, records cash, plans a collection, issues and
   revokes a passport, and saves only after confirmation.
 - `node scripts/check_voice_batch_browser.cjs`: one voice note becomes several drafts that are edited and saved together.
-- `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and five open models on the same cases.
+- `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and six open models on the same cases.
 - `python -m evals.run --suite smoke`: extraction accuracy and the on-device assistant's held-out scores.
 - CI runs all of these on every pull request, plus dependency audits and a secret scan.
 

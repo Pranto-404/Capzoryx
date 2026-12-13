@@ -1,7 +1,7 @@
 ---
 title: Getting paid sooner
 concepts: receivables, customer dues, reminders, credit limit, deposit
-ask: baki taka kivabe tulbo, customer ke taka chawa, pawna aday, বাকি টাকা কীভাবে তুলব, পাওনা আদায়, বাকিতে বিক্রি
+ask: how can i get customers to pay faster, how do i get paid sooner, customer taratari taka dibe kivabe, baki taka kivabe tulbo, customer ke taka chawa, pawna aday, বাকি টাকা কীভাবে তুলব, পাওনা আদায়, বাকিতে বিক্রি
 bn: সবচেয়ে বড় আর সবচেয়ে পুরনো বাকি থেকে শুরু করুন। নির্দিষ্ট তারিখ চান, কিস্তিতে দিতে দিন, আর নতুন বাকি দেওয়ার আগে পুরনোটা তুলুন। Capzoryx ভদ্র রিমাইন্ডার লিখে দেয়, পাঠান আপনি নিজে।
 ---
 

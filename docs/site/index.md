@@ -186,17 +186,18 @@ The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_st
 | 1. Books | "cash koto?", "who owes me?" | None. Code reads the ledger |
 | 2. Orders | "Approve this bill", "mark all as paid" | None. Code refuses and names the page where a person does it |
 | 3. Links | "What if Karim pays 10 days late?" | None. Code follows customer, invoice, cash and bills |
-| 4. Page help | "How do I add a bill?" | None |
-| 5. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
-| 6. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
+| 4. Decisions | "Can I afford 2 lakh?", "Which bill first?", "9% flat or 14% reducing?" | None. Code runs the forecast, the bill list and the loan formula |
+| 5. Page help | "How do I add a bill?" | None |
+| 6. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
+| 7. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
 
-Steps 1 to 4 and 6 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
+Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
 
 ## Guide search (RAG)
 
 {{diagram:rag}}
 
-The guide has 17 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
+The guide has 19 short articles on loans, cash, credit, stock, privacy and scams. Each row below adds one idea to the row above it.
 
 {{retrieval}}
 
@@ -210,7 +211,7 @@ The books are read as a small graph: customer, invoice, cash day, supplier bill.
 
 ## Evaluation across models
 
-Five open models ran on one computer with the production prompts and checks. There were 60 cases, scored by rules and not by another model.
+Six open models ran on one computer with the production prompts and checks. There were 60 cases, scored by rules and not by another model.
 
 {{models}}
 
@@ -225,6 +226,16 @@ Five open models ran on one computer with the production prompts and checks. The
 The cases, every reply and every verdict are in [`evals/results/models.json`](https://github.com/Pranto-404/Capzoryx/blob/main/evals/results/models.json). Run it with `python -m evals.models --models gemma3:4b qwen3:4b`.
 
 **Limits.** 60 synthetic cases are enough to compare models and find faults. They do not predict accuracy with real owners. Cloud models were not part of this run.
+
+## Using the team's own computer
+
+The hosted API can send a chat question to a model on the team's own computer (`api/app/pc_worker.py`, `scripts/pc_worker.py`).
+
+- The computer asks the API for work over HTTPS and sends the reply back. It opens no port and needs no tunnel, and Ollama stays on the local address.
+- Each request is signed with an Ed25519 key that stays on that computer. The API holds only the public half and refuses old or repeated requests.
+- The reply passes the same checks as any other model's reply.
+- The owner's figures are sent only if the owner turned on Smart assist.
+- It works only while that computer is on and the program is running. At other times the chat uses its other models or the guide. Nothing a shop needs depends on it.
 
 ## Guardrails
 
@@ -247,6 +258,9 @@ There is one persona in [`api/app/chat/prompts.py`](https://github.com/Pranto-40
 ## Token use and cost
 
 - Questions about balance, dues, bills, forecasts and page help never reach a model, because code answers them.
+- Who to call first, days left without sales, why cash fell, payroll totals and the cost of a loan rate are also worked out by code.
+- A general question ("What is a guarantor?") is sent without the books or the earlier chat, and its answer is reused for a day.
+- On 82 sample questions these steps cut model calls from 31 to 16 and the text sent by 47%. The sample includes questions that led to the new code answers, so expect less on other questions.
 - Only the parts of the facts that match the question are sent. On our 28 evaluation questions with a two-product sample shop this cut the facts by 7% on average, and by 63% when the question was about one topic. The saving grows with the product list.
 - Fixed text comes first, so providers that cache prompt prefixes can reuse it.
 - Interface translations are stored after the first use.
@@ -311,7 +325,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
-| 13 Dec 2026 | Guide search with cited answers, questions that follow links between records, evaluation across five models, new reply checks, this page |
+| 13 Dec 2026 | Guide search with cited answers, questions that follow links between records, evaluation across six models, new reply checks, this page |
 | 12 Dec 2026 | Lender credit view over MCP and REST, answer cache |
 | 11 Dec 2026 | Neon Ledger design and the new public page |
 | 8 Dec 2026 | System design and idea document |

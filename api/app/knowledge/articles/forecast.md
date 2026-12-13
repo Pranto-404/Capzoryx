@@ -1,7 +1,7 @@
 ---
 title: How the cash forecast is worked out
 concepts: forecast, 7 day outlook, 30 day outlook, scheduled payments, shortfall date
-ask: forecast kivabe hoy, 30 diner purbabhash, agami mash cash, পূর্বাভাস কীভাবে হিসাব হয়, ৩০ দিনের পূর্বাভাস
+ask: forecast kivabe hoy, how accurate is the forecast, how accurate is your forecast, can i trust this forecast, ei hisab kotota thik, forecast kotota thik, 30 diner purbabhash, agami mash cash, পূর্বাভাস কীভাবে হিসাব হয়, ৩০ দিনের পূর্বাভাস
 bn: পূর্বাভাস শুরু হয় আজকের নগদ থেকে। এরপর প্রতিদিনের জন্য যে টাকা আসার কথা তা যোগ হয়, আর যে বিল দিতে হবে তা বাদ যায়। এটা অনুমান বা AI নয়, আপনার নিজের রেকর্ডের হিসাব। ভবিষ্যতের নতুন বিক্রি এতে ধরা হয় না।
 ---
 

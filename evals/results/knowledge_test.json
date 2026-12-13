@@ -5,9 +5,9 @@
   "results": [
     {
       "setup": "Equal 60-word chunks, BM25 (naive)",
-      "hit_at_1": 0.45,
+      "hit_at_1": 0.425,
       "hit_at_3": 0.55,
-      "mrr": 0.496,
+      "mrr": 0.475,
       "questions": 40,
       "by_language": {
         "bl": "8/11",
@@ -40,16 +40,16 @@
     },
     {
       "setup": "+ variable, topic-based chunks",
-      "hit_at_1": 0.425,
+      "hit_at_1": 0.4,
       "hit_at_3": 0.55,
-      "mrr": 0.483,
+      "mrr": 0.462,
       "questions": 40,
       "by_language": {
         "bl": "8/11",
         "bn": "0/11",
         "en": "14/18"
       },
-      "answerable_kept": "13/40",
+      "answerable_kept": "14/40",
       "off_topic_refused": "10/10",
       "shown_without_model_right": "9/10",
       "missed": [
@@ -77,16 +77,16 @@
       "setup": "+ titles, summaries and owner phrases",
       "hit_at_1": 0.825,
       "hit_at_3": 0.925,
-      "mrr": 0.871,
+      "mrr": 0.867,
       "questions": 40,
       "by_language": {
         "bl": "11/11",
         "bn": "10/11",
         "en": "16/18"
       },
-      "answerable_kept": "26/40",
+      "answerable_kept": "29/40",
       "off_topic_refused": "10/10",
-      "shown_without_model_right": "22/23",
+      "shown_without_model_right": "23/24",
       "missed": [
         "t04",
         "t06",
@@ -97,14 +97,14 @@
       "setup": "+ contextual note per chunk",
       "hit_at_1": 0.85,
       "hit_at_3": 0.925,
-      "mrr": 0.887,
+      "mrr": 0.883,
       "questions": 40,
       "by_language": {
         "bl": "11/11",
         "bn": "10/11",
         "en": "16/18"
       },
-      "answerable_kept": "28/40",
+      "answerable_kept": "29/40",
       "off_topic_refused": "10/10",
       "shown_without_model_right": "24/25",
       "missed": [
@@ -115,9 +115,9 @@
     },
     {
       "setup": "+ character trigrams",
-      "hit_at_1": 0.825,
+      "hit_at_1": 0.85,
       "hit_at_3": 0.95,
-      "mrr": 0.887,
+      "mrr": 0.9,
       "questions": 40,
       "by_language": {
         "bl": "11/11",
@@ -126,7 +126,7 @@
       },
       "answerable_kept": "35/40",
       "off_topic_refused": "10/10",
-      "shown_without_model_right": "26/27",
+      "shown_without_model_right": "27/28",
       "missed": [
         "t06",
         "t19"
@@ -145,7 +145,7 @@
       },
       "answerable_kept": "35/40",
       "off_topic_refused": "10/10",
-      "shown_without_model_right": "26/27",
+      "shown_without_model_right": "27/28",
       "missed": [
         "t04",
         "t06",
@@ -154,9 +154,9 @@
     },
     {
       "setup": "+ dense vectors, bge-m3 (local Ollama)",
-      "hit_at_1": 0.95,
+      "hit_at_1": 0.925,
       "hit_at_3": 0.975,
-      "mrr": 0.958,
+      "mrr": 0.946,
       "questions": 40,
       "by_language": {
         "bl": "11/11",
@@ -165,7 +165,7 @@
       },
       "answerable_kept": "38/40",
       "off_topic_refused": "9/10",
-      "shown_without_model_right": "28/28",
+      "shown_without_model_right": "29/29",
       "missed": [
         "t06"
       ]

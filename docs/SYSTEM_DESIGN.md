@@ -73,7 +73,7 @@ Numbers that matter (balances, forecasts, loan costs, profit estimates) always c
 
 ### Guide search and linked questions
 
-- **Guide search** (`api/app/knowledge/`): 17 reviewed articles are cut by topic. Each chunk has a short context note written once by a local model. A question is ranked four ways (words, spelling, concept graph and, when a local Ollama is set, vectors), and the rankings are fused. A weak match returns nothing. The passages go to the model with their titles. If no model answers, one passage is shown with its source, and only when the word and spelling rankings agree.
+- **Guide search** (`api/app/knowledge/`): 19 reviewed articles are cut by topic. Each chunk has a short context note written once by a local model. A question is ranked four ways (words, spelling, concept graph and, when a local Ollama is set, vectors), and the rankings are fused. A weak match returns nothing. The passages go to the model with their titles. If no model answers, one passage is shown with its source, and only when the word and spelling rankings agree.
 - **Linked questions** (`api/app/chat/links.py`): "what if Karim pays 10 days late?" moves that customer's invoices, runs the forecast again and lists the bills due while cash is short.
 - **Orders** such as "approve this bill" or "mark all as paid" are answered by code and never reach a model.
 

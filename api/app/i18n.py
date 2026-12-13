@@ -34,6 +34,7 @@ LANGUAGES = {
     'si': ('Sinhala', 'සිංහල', False), 'nl': ('Dutch', 'Nederlands', False), 'pl': ('Polish', 'Polski', False), 'uk': ('Ukrainian', 'Українська', False),
     'el': ('Greek', 'Ελληνικά', False), 'sw': ('Swahili', 'Kiswahili', False), 'fil': ('Filipino', 'Filipino', False),
 }
+_READY = {}  # finished languages, kept in memory until the next start
 BATCH = 80  # 1,868 strings fit in 24 model calls, well inside the 30-call translation budget
 STALL_SECONDS = 300  # after a translation attempt that gained nothing (or failed), leave the cloud model alone for a while
 GOOGLE_BATCH = 100
@@ -47,6 +48,7 @@ _PLACEHOLDER = re.compile(r'\{[A-Za-z0-9_]+\}')
 
 
 def schema(db):
+    _READY.clear()
     db.executescript('CREATE TABLE IF NOT EXISTS i18n_text(lang TEXT NOT NULL, key_hash TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(lang,key_hash));')
 
 
@@ -108,6 +110,8 @@ def interface_text(lang: str, db=Depends(db_connection)):
     english, native, rtl = LANGUAGES[lang]
     base = dict(language=lang, name=native, rtl=rtl, version=VERSION, simulation_only=True)
     if lang == 'en':return dict(base, strings={}, missing=0)
+    if lang in _READY:  # a flood of requests cannot use up the shared limit for a finished language
+        return _READY[lang]
     sec.budgets(db, [('i18n-read-all', 240)])
     have = {key: text for key, text in db.execute('SELECT key_hash,text FROM i18n_text WHERE lang=?', (lang,)).fetchall()}
     missing = [s for s in _STRINGS if _key(s) not in have]
@@ -141,4 +145,7 @@ def interface_text(lang: str, db=Depends(db_connection)):
         finally:
             _LOCKS[lang].release()
     strings = {s: have[_key(s)] for s in _STRINGS if _key(s) in have}
-    return dict(base, strings=strings, missing=len(missing))
+    out = dict(base, strings=strings, missing=len(missing))
+    if not missing:
+        _READY[lang] = out
+    return out

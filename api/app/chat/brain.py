@@ -18,7 +18,7 @@ from api.app import advisor
 from api.app.chat import business_answers, context
 from api.app import security as sec
 from api.app import knowledge, read_cache
-from api.app.chat import links, understand
+from api.app.chat import links, owner, understand
 from api.app.currencies import CURRENCIES, scale
 
 log = logging.getLogger('uvicorn.error')
@@ -113,12 +113,22 @@ def pick(options):
 
 WINDOW_TEXT = {
     'en': {None: 'so far', 'today': 'today', 'yesterday': 'yesterday', 'this_week': 'this week',
-           'this_month': 'this month', 'last_month': 'last month'},
+           'this_month': 'this month', 'last_month': 'last month', 'last_week': 'last week', 'this_year': 'this year'},
     'bl': {None: 'ekhon porjonto', 'today': 'aj', 'yesterday': 'gotokal', 'this_week': 'ei shoptahe',
-           'this_month': 'ei mashe', 'last_month': 'goto mashe'},
+           'this_month': 'ei mashe', 'last_month': 'goto mashe', 'last_week': 'goto shoptahe', 'this_year': 'ei bochhor'},
     'bn': {None: 'এখন পর্যন্ত', 'today': 'আজ', 'yesterday': 'গতকাল', 'this_week': 'এই সপ্তাহে',
-           'this_month': 'এই মাসে', 'last_month': 'গত মাসে'},
+           'this_month': 'এই মাসে', 'last_month': 'গত মাসে', 'last_week': 'গত সপ্তাহে', 'this_year': 'এই বছর'},
 }
+
+
+def window_text(lang, window):
+    """How a time window reads in a sentence; "m11" reads "in November"."""
+    if window and window[0] == 'm' and window[1:].isdigit():
+        month = int(window[1:]) - 1
+        name = understand.MONTH_NAMES[month].capitalize()
+        return {'en': f'in {name}', 'bl': f'{name} mashe', 'bn': f'{BN_MONTHS[month]} মাসে'}[lang]
+    return WINDOW_TEXT[lang][window]
+
 
 T = {
     'greet': {
@@ -328,12 +338,13 @@ def cash_surplus(db, business, window, lang):
     ds = read_cache.dataset(db, business)
     came, went = (figure(db, business, kind, window, ds)['amount_minor'] for kind in ('income', 'expenses'))
     show = lambda minor: money(minor, ds.currency, lang)  # noqa: E731
-    w = WINDOW_TEXT[lang][window]
-    return {'en': f'{show(came)} came in and {show(went)} went out {w}, so {show(came - went)} is left.\n'
+    w = window_text(lang, window)
+    left, less = show(abs(came - went)), came < went
+    return {'en': f'{show(came)} came in and {show(went)} went out {w}, so {left} ' + ('more went out than came in.' if less else 'is left.') + '\n'
                   'That is cash, not full profit: credit sales, unpaid bills and unsold stock are not counted.',
-            'bl': f'{w.capitalize()} {show(came)} esheche ar {show(went)} khoroch hoyeche, tai {show(came - went)} ache.\n'
+            'bl': f'{w.capitalize()} {show(came)} esheche ar {show(went)} khoroch hoyeche, tai {left} ' + ('beshi khoroch hoyeche.' if less else 'ache.') + '\n'
                   'Eta nogod taka, puro labh noy: baki bikri, na deya bill ar na bikri howa mal dhora hoy ni.',
-            'bn': f'{w} এসেছে {show(came)}, খরচ হয়েছে {show(went)}, তাই থাকে {show(came - went)}।\n'
+            'bn': f'{w} এসেছে {show(came)}, খরচ হয়েছে {show(went)}, তাই ' + (f'{left} বেশি খরচ হয়েছে।' if less else f'থাকে {left}।') + '\n'
                   'এটা নগদ টাকা, পুরো লাভ নয়: বাকি বিক্রি, না দেওয়া বিল আর অবিক্রীত মাল এতে ধরা হয়নি।'}[lang]
 
 
@@ -342,7 +353,7 @@ def answer_topic(db, ctx, kind, window, lang, ds):
     code = result['currency']
     amount = money(result['amount_minor'], code, lang)
     n = len(result['source_ids'])
-    w = WINDOW_TEXT[lang][window]
+    w = window_text(lang, window)
     buttons = []
     if kind == 'balance':
         text = {'en': f'You have {amount} in cash right now.', 'bl': f'Ekhon apnar hate {amount} cash ache.',
@@ -406,28 +417,9 @@ def answer_topic(db, ctx, kind, window, lang, ds):
                      'bl': ' ⚠️ Mane cash-e ghatti — ke ke theke tola jay dekhben?',
                      'bn': ' ⚠️ মানে নগদে ঘাটতি — কার কাছ থেকে টাকা তোলা যায় দেখবেন?'}[lang]
             buttons = [(BUTTONS['list'][lang], '__list_receivables__')]
+        else:
+            text += owner.late_note(db, ctx.business, ds, lang, days)
     return text, buttons
-
-
-def low_point(db, business, ds, lang):
-    """When cash first drops below the reserve in the next 30 days, and the lowest day."""
-    from api.app.contracts import ScenarioRequest
-    from api.app.services.finance import project_cashflow
-    from api.app.services.receivables import open_receipts
-    policy = db.execute('SELECT reserve_minor FROM security_policies WHERE business_id=?', (business,)).fetchone()
-    reserve = policy[0] if policy else 0
-    path = project_cashflow(ds, ScenarioRequest(as_of=ds.as_of, horizon_days=30, reserve_minor=reserve), open_receipts(db, business))
-    low = min(path['days'], key=lambda d: d['projected_balance_minor'])
-    amount, when = money(low['projected_balance_minor'], ds.currency, lang), day_label(date.fromisoformat(low['date']), lang)
-    line = {'en': f'The lowest point in the next 30 days is {amount} on {when}.', 'bl': f'Agami 30 dine sobcheye kom thakbe {amount}, {when} e.',
-            'bn': f'আগামী ৩০ দিনে সবচেয়ে কম থাকবে {amount}, {when}।'}[lang]
-    if not path['first_shortfall_on']:
-        return {'en': 'If nothing changes, cash stays above your reserve. ', 'bl': 'Kichu na bodlale cash reserve er niche nambe na. ',
-                'bn': 'কিছু না বদলালে নগদ নিরাপদ সীমার নিচে নামবে না। '}[lang] + line
-    first, floor = day_label(date.fromisoformat(path['first_shortfall_on']), lang), money(reserve, ds.currency, lang)
-    return {'en': f'If nothing changes, cash falls below your reserve of {floor} on {first}. ',
-            'bl': f'Kichu na bodlale {first} e cash apnar reserve {floor} er niche nambe. ',
-            'bn': f'কিছু না বদলালে {first} নগদ আপনার নিরাপদ সীমা {floor}-এর নিচে নামবে। '}[lang] + line
 
 
 def top_list(db, ctx, which, lang, ds):
@@ -473,17 +465,12 @@ def top_list(db, ctx, which, lang, ds):
 
 
 def summary(db, ctx, lang, ds):
-    from api.app.contracts import ScenarioRequest
-    from api.app.services.finance import project_cashflow
-    from api.app.services.receivables import open_receipts
     code = ds.currency
     m = lambda kind, window=None: figure(db, ctx.business, kind, window, ds)
     bal, inc, exp = m('balance'), m('income', 'this_month'), m('expenses', 'this_month')
     owe, owed, late_in = m('payables'), m('receivables'), m('overdue_receipts')
     late_out = m('overdue_bills')
-    policy = db.execute('SELECT reserve_minor FROM security_policies WHERE business_id=?', (ctx.business,)).fetchone()
-    month = project_cashflow(ds, ScenarioRequest(as_of=ds.as_of, horizon_days=30, reserve_minor=policy[0] if policy else 0,
-                                                 delay_inflows_days=0), open_receipts(db, ctx.business))
+    _, month, _ = owner.paths(db, ctx.business, ds)  # at each customer's usual pace, like the Cash Radar
     f = lambda r: money(r['amount_minor'], code, lang)
     week = m('week')
     if lang == 'en':
@@ -599,7 +586,7 @@ def _decide(db, ctx, text):
         return Reply(say('nothing_pending', lang), lang=lang)
 
     asked = links.wants(text)
-    if ctx.chat_enabled and not p.small_talk and (asked == 'late' or not p.record_like) \
+    if ctx.chat_enabled and not p.small_talk and (asked in ('late', 'habit') or not p.record_like) \
             and (asked or p.topic in ('payables', 'receivables')):
         linked = links.answer(db, ctx, text, lang, read_cache.dataset(db, ctx.business), asked or 'about')
         if linked:
@@ -610,6 +597,18 @@ def _decide(db, ctx, text):
         return Reply(say('fraud', lang), lang=lang, route='guard')
     if not p.small_talk and not p.guide and not p.record_like and ORDER.search(text):
         return Reply(say('order', lang), lang=lang, route='guard')
+
+    if re.fullmatch(r'[\d০-৯,.৳\s]+', text):  # a bare number: no model can know what it is for
+        return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
+
+    question = None if p.small_talk or p.guide and not (owner.FLAT.search(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
+    if question:
+        if question != 'loan' and not ctx.chat_enabled:
+            return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
+        told = owner.answer(db, ctx, text, p, lang, None if question == 'loan' else read_cache.dataset(db, ctx.business), question)
+        if told:
+            save_state(db, ctx, lang, keep_topic=True)
+            return Reply(told, lang=lang, route='books')
 
     # "Why does a flat loan cost more?" wants a reason, not a figure and not the page to open. "What is my balance?" wants the figure.
     own_figure = p.topic and understand.MINE.search(text) and not understand.WHY.search(text)
@@ -633,20 +632,23 @@ def _decide(db, ctx, text):
             return Reply('Only the owner can see product costs and break-even prices.', lang=lang)
         return Reply(advisor.answer(db, ctx.business, ask), lang=lang)
 
+    if not p.small_talk and not p.record_like and not understand.WHY.search(text) and understand.PROFIT.search(text) \
+            and not INCREASE.search(text) and (understand.MINE.search(text) or understand.FIGURE_QUESTION.search(text) or PROFITABLE.search(text) or len(p.tokens) <= 2):
+        if not ctx.chat_enabled:
+            return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
+        save_state(db, ctx, lang, keep_topic=True)
+        return Reply(cash_surplus(db, ctx.business, p.window or 'this_month', lang), lang=lang)
+
     about = None if p.small_talk or p.record_like else business_answers.detect(text)
     if about and not (p.topic and about in ('market', 'products')):  # "what is my business?", "give me ideas", "who are my competitors?"
         if not ctx.chat_enabled:
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
         facts = context.gather(db, ctx.business, ctx.role)  # already inside the caller's transaction
         # Without a profile only "what is my business?" gets the set-up hint; other questions can still use the model.
+        if about == 'profile' and not facts.get('profile') and facts.get('owner') and HEALTH.search(text):
+            return Reply(summary(db, ctx, lang, read_cache.dataset(db, ctx.business)), lang=lang)
         if facts.get('profile') or about == 'profile' or not facts.get('owner') or not (ctx.allow_llm and llm_available(db, ctx.business)):
             return Reply(business_answers.answer(about, facts, lang), lang=lang)
-
-    if not p.small_talk and not p.record_like and not understand.WHY.search(text) and understand.PROFIT.search(text) \
-            and (understand.MINE.search(text) or understand.FIGURE_QUESTION.search(text)):
-        if not ctx.chat_enabled:
-            return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
-        return Reply(cash_surplus(db, ctx.business, p.window or 'this_month', lang), lang=lang)
 
     if p.small_talk:
         save_state(db, ctx, lang, keep_topic=True)
@@ -661,7 +663,7 @@ def _decide(db, ctx, text):
         return Reply(say(p.small_talk, lang), lang=lang)
 
     wants_books = p.topic or p.record_like or normalized.startswith('__list') or normalized == '__summary__' \
-        or ((p.window or p.listing) and state['last_kind'])
+        or ((p.window or p.listing) and state['last_kind'] and len(p.tokens) <= 5)
     if wants_books and not ctx.chat_enabled:
         return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
 
@@ -693,12 +695,12 @@ def _decide(db, ctx, text):
 
     kind = p.topic
     window = p.window
-    if not kind and (p.window or p.listing) and state['last_kind']:
+    if not kind and (p.window or p.listing) and state['last_kind'] and len(p.tokens) <= 5:
         kind = state['last_kind']
     if p.low_point:
         ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind='month')
-        return Reply(low_point(db, ctx.business, ds, lang), lang=lang)
+        return Reply(owner.low_point(db, ctx.business, ds, lang), lang=lang)
     if kind == 'forecast':
         kind = 'month' if understand.HORIZON_30.search(p.text) else 'week'
     if kind in ('overdue_bills', 'overdue_receipts'):
@@ -720,11 +722,19 @@ def _decide(db, ctx, text):
     save_state(db, ctx, lang, keep_topic=True)
     if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
         return Reply('', llm=text, lang=lang)
-    return without_model(text, lang)
+    reply = without_model(text, lang)
+    if not reply.understood and ctx.chat_enabled and links.MONEY.search(text):  # "can I delay the Padma payment?": show what the books say about the name
+        linked = links.answer(db, ctx, text, lang, read_cache.dataset(db, ctx.business), 'about')
+        if linked:
+            return Reply(linked, lang=lang, route='links')
+    return reply
 
 
-REASON = re.compile(r"\b(?:why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
-                    r"explain|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
+REASON = re.compile(r"\b(?:ki ki|why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
+                    r"explain|accurate|trust|reliable|kotota (?:thik|shothik|sothik)|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
+HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|valo|kharap|cholche)\b|ভালো|খারাপ|চলছে', re.I)
+PROFITABLE = re.compile(r'\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
+INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
 ORDER = re.compile(r"^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
                    r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
@@ -839,10 +849,12 @@ def ask_llm(db, ctx, question, lang):
     from api.app.assist import owner_allows_cloud
     from api.app.chat import llm
     passages = knowledge.search(question)
+    # "What is a guarantor?" is answered from the guide. Sending the books or the chat with it would only cost tokens.
+    general = bool(passages) and not understand.PERSONAL.search(question) and knowledge.index().sure(question, passages)
     try:
         with sec.transaction(db):
-            facts = context.text(db, ctx.business, ctx.role)  # the whole business, not only the cash books
-            history = load_history(db, ctx)
+            facts = '' if general else context.text(db, ctx.business, ctx.role)  # the whole business, not only the cash books
+            history = [] if general else load_history(db, ctx)
             share = owner_allows_cloud(db, ctx.business)
         calls = []
         answer, provider = llm.reply(question, history, facts, share_facts=share, passages=knowledge.prompt(passages), calls=calls)

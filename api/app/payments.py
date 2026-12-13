@@ -101,7 +101,7 @@ def share(body: Share, actor=Depends(principal), db=Depends(db_connection)):
 
 
 @router.get('/feed')
-def feed(before: int | None = Query(default=None, gt=0), actor=Depends(principal), db=Depends(db_connection)):
+def feed(before: int | None = Query(default=None, gt=0, lt=2**63), actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db,actor) as current:
         business=current.business_id
         rows=db.execute('''SELECT rowid AS cursor,* FROM payment_events WHERE business_id=? AND (? IS NULL OR rowid<?)
