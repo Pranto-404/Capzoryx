@@ -308,3 +308,35 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
 @keyframes chat-dot { 50% { opacity: .2; } }
 @container (max-width: 430px) { .chat-heading p { display: none; } .chat-compose .chat-chip { padding: 7px 10px; } }
 @media (prefers-reduced-motion: reduce) { .chat-dots i { animation: none; } }
+
+/* ---------- easier on a phone: short header, cards instead of wide tables, room between buttons ---------- */
+.panel :is(.form-row, div:not([class]), form:not([class])) > button + button { margin-inline-start: 8px; }
+.merchant-toggle, .match-quotes { margin-top: 14px; }
+.panel.notice, main > .error, main > .notice { margin-bottom: 18px; }
+.jump-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.jump-chips button { display: inline-flex; align-items: center; gap: 8px; border-radius: 99px; font-size: 14px; }
+.jump-chips .ui-icon { width: 17px; height: 17px; }
+#voice-note-title, #quick-add-title, #record-form-title { scroll-margin-top: 90px; }
+:where(:root[data-theme]) button.link { padding-block: 5px; }
+@media (max-width: 760px) {
+  .wide-only { display: none !important; }
+  .shell > aside { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding-block: 11px; }
+  .shell > aside .identity { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0 !important; }
+  .shell > aside .identity-user { width: auto; min-width: 44px; padding: 2px; justify-content: center; }
+  .shell > aside .identity-user > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shell > aside .identity select { max-width: 104px; min-height: 40px; padding-block: 6px; font-size: 13px; }
+  .shell > aside .identity > button.secondary { min-height: 40px; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
+  .shell > aside .brand-name b { display: none; }
+  #workspace { padding-top: 16px; }
+  #workspace > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; margin-bottom: 12px; }
+  #workspace > header .eyebrow { display: none; }
+  #workspace > header h1 { margin: 2px 0 4px; font-size: 24px; }
+  #workspace > header .header-actions { width: auto; overflow: visible; }
+  .currency-controls { padding: 0 !important; margin-bottom: 14px; border: 0; background: none; box-shadow: none !important; }
+  .phone-cards, .phone-cards tbody, .phone-cards tr, .phone-cards td { display: block; width: 100%; min-width: 0; }
+  .phone-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .phone-cards tr { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+  .phone-cards td { padding: 5px 0; border: 0; text-align: start; white-space: normal; }
+  .phone-cards td[data-label] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .phone-cards td[data-label]::before { content: attr(data-label); color: var(--muted); }
+}

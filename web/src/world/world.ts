@@ -22,13 +22,14 @@ export type WorldOpts = {
   cash: number[]; plan: number[]; reserve: number; text: WorldText; reduced: boolean;
   onFrame: (t: number, day: number, value: number) => void;
 };
-export type World = { setT: (t: number) => void; setEnd: (top: number) => void; resize: () => void; setVisible: (v: boolean) => void; dispose: () => void };
+export type World = { setT: (t: number) => void; setPlan: (cash: number[], on: readonly boolean[]) => void; turn: (dx: number, dy: number) => void; letGo: () => void; setEnd: (top: number) => void; resize: () => void; setVisible: (v: boolean) => void; dispose: () => void };
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a: number, b: number, v: number) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const rand = (seed: number) => { const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
+const UP = new THREE.Vector3(0, 1, 0);
 const C = { green: new THREE.Color('#1fe08a'), pale: new THREE.Color('#b9ffdc'), ember: new THREE.Color('#ff4a3d'), gold: new THREE.Color('#d8ff6a') };
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const NOISE = /* glsl */`
@@ -86,7 +87,9 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     return mix(arr[i], arr[i + 1], k * k * (3 - 2 * k));
   };
   const roadY = (d: number) => yOf(at(o.cash, d));
-  const bridgeY = (d: number) => yOf(at(o.plan, d));
+  let goal = o.plan, goalOn = [1, 1, 1], settled = true; // the plan the visitor has chosen, and the one the bridge is moving from
+  const live = [...o.plan], liveOn = [1, 1, 1];
+  const bridgeY = (d: number) => yOf(at(live, d));
   const shared = { uTime: { value: 0 }, uFog: { value: fog.color }, uDen: { value: fog.density }, uPx: { value: 1 } };
   const FOG = /* glsl */`float fd=length(vView); float ff=1.-exp(-uDen*uDen*fd*fd); col=mix(col,uFog,ff);`;
 
@@ -184,7 +187,19 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     return { body, u: own };
   }
   const road = river(0, -2, 22.4);
-  const bridge = river(1, 5, 46);
+  const bridge = river(1, 5, 46); bridge.body.frustumCulled = false;
+  /** Lets the bridge rise or sink to the plan the visitor chose. */
+  function reshape(dt: number) {
+    if (settled) return;
+    const k = o.reduced ? 1 : 1 - Math.exp(-dt * 4.5); settled = true;
+    live.forEach((v, i) => { const left = goal[i] - v; live[i] = Math.abs(left) < 200 ? goal[i] : v + left * k; if (live[i] !== goal[i]) settled = false; });
+    liveOn.forEach((v, i) => { const left = goalOn[i] - v; liveOn[i] = Math.abs(left) < 0.01 ? goalOn[i] : v + left * k; if (liveOn[i] !== goalOn[i]) settled = false; });
+    const p = bridge.body.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setY(i, bridgeY(-p.getZ(i) / DAY));
+    p.needsUpdate = true;
+    hoops.forEach((g) => { g.userData.y = bridgeY(g.userData.day) + 1.4; });
+    names[1].position.y = Math.max(bridgeY(8.8) + 0.4, roadY(10.3) + 4.4); // never over the other name
+  }
 
   /* The safe limit: a thin red sheet you must not sink below */
   const resU = { ...shared, uR: { value: C.ember }, uO: { value: 0 } };
@@ -348,7 +363,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     const fine = new THREE.Mesh(keep(new THREE.TorusGeometry(7.05, 0.014, 6, 160)), hoopMat); fine.position.z = 0.2; g.add(fine);
     const t = keep(tex(1024, 200, (c) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(0,8,5,.95)'; c.shadowBlur = 26; c.fillStyle = '#fff'; fit(c, o.text.steps[i], 100, 960, 600); c.fillText(o.text.steps[i], 512, 104); c.fillText(o.text.steps[i], 512, 104); }));
     const lab = new THREE.Mesh(keep(new THREE.PlaneGeometry(7.6, 1.48)), keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }))); lab.position.y = 8.2; lab.renderOrder = 6; g.add(lab);
-    g.position.set(0, bridgeY(d) + 1.4, -d * DAY); g.userData.y = g.position.y; walk.add(g);
+    g.position.set(0, bridgeY(d) + 1.4, -d * DAY); g.userData.y = g.position.y; g.userData.day = d; walk.add(g);
     return g;
   });
 
@@ -450,7 +465,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     names.forEach((m, i) => { const k = smooth(2.8, 2.98, t) * (1 - smooth(3.08, 3.24, t)); m.visible = k > 0.01; (m.material as THREE.MeshBasicMaterial).opacity = k * (i ? 1 : 0.95); m.quaternion.copy(camera.quaternion); if (!i) { const d = W / H < 0.95 ? 12.4 : 10.3; m.position.set(0, roadY(d) + 0.6, -d * DAY); } });
     bridge.u.uShow.value = mix(5, 46, smooth(2.5, 4, t)); bridge.body.visible = t > 2.45;
     resU.uO.value = smooth(1.35, 1.9, t) * (1 - 0.55 * smooth(2.8, 3.3, t)) * (1 - smooth(3.7, 4.3, t));
-    hoops.forEach((g, i) => { const k = smooth(2.55 + i * 0.14, 2.98 + i * 0.14, t); g.visible = k > 0.001; g.scale.setScalar(0.7 + 0.3 * k); g.position.y = g.userData.y - (1 - k) * 14; g.rotation.y = (1 - k) * 1.2; });
+    hoops.forEach((g, i) => { const k = smooth(2.55 + i * 0.14, 2.98 + i * 0.14, t) * liveOn[i]; g.visible = k > 0.001; g.scale.setScalar(0.7 + 0.3 * k); g.position.y = g.userData.y - (1 - k) * 14; g.rotation.y = (1 - k) * 1.2; });
 
     slab.rotation.y = mix(-0.2, Math.PI - 0.3, smooth(3.6, 3.97, t)); slab.position.y = bridgeY(SLAB_DAY) + 7.6 + Math.sin(time * 0.7) * 0.14; slab.visible = t > 2.9 && t < 5;
     ring2.rotation.z = -time * 0.05; ticks.rotation.z = time * 0.03 + t * 0.6;
@@ -509,7 +524,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     camera.aspect = W / H; camera.fov = W / H < 0.8 ? 68 : W / H < 1.2 ? 60 : 50;
     if (up) draw(0);
   };
-  let up = false, target = 0, cur = 0, vel = 0, raf = 0, last = 0, visible = true, dead = false, px = 0, py = 0, mx = 0, my = 0, slow = 0, time = 5, endTop = 0.6; const tmpV = new THREE.Vector3();
+  let up = false, target = 0, cur = 0, vel = 0, raf = 0, last = 0, visible = true, dead = false, px = 0, py = 0, mx = 0, my = 0, slow = 0, time = 5, endTop = 0.6, yaw = 0, pitch = 0, yawTo = 0, pitchTo = 0, held = false; const tmpV = new THREE.Vector3();
   function draw(dt: number) {
     if (dead) return;
     if (o.reduced) cur = Math.round(target);
@@ -521,6 +536,9 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     }
     px += (mx - px) * (1 - Math.exp(-dt * 2)); py += (my - py) * (1 - Math.exp(-dt * 2));
     const c = clamp(cur, 0, LAST); route(c);
+    reshape(dt);
+    if (!held) { const k = Math.exp(-dt * 0.9); yawTo *= k; pitchTo *= k; }
+    yaw += (yawTo - yaw) * (o.reduced ? 1 : 1 - Math.exp(-dt * 7)); pitch += (pitchTo - pitch) * (o.reduced ? 1 : 1 - Math.exp(-dt * 7));
     const amp = c > 6.6 ? 5 : 1.1;
     camera.position.copy(pos); camera.position.x += px * amp; camera.position.y += -py * amp * 0.65 + (o.reduced ? 0 : Math.sin(time * 0.4) * 0.1);
     stage(c, time);
@@ -528,6 +546,13 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     const fin = smooth(12.25, 12.9, c), head = Math.min(0.14, 84 / H), room = Math.max(0.18, endTop - head);
     if (fin > 0) { const far = Math.max(70, 42 / (room * 0.94 * 2 * Math.tan((camera.fov * Math.PI) / 360))); tmpV.copy(camera.position).sub(look); camera.position.copy(look).addScaledVector(tmpV, mix(1, far / tmpV.length(), fin)); }
     if (W / H < 0.95) { const back = smooth(6.5, 7, c) * 0.34 * (1 - fin); camera.position.lerpVectors(look, camera.position, 1 + back); } // narrow screens stand further back from the shapes
+    if (Math.abs(yaw) + Math.abs(pitch) > 0.0005) {
+      // On the ground you turn your head; in front of a shape you walk around it.
+      const around = smooth(6.4, 7, c);
+      tmpV.copy(look).sub(camera.position); const far = tmpV.length();
+      tmpV.applyAxisAngle(UP, -yaw * (1 - around)); tmpV.y += pitch * far * 0.5 * (1 - around); look.copy(camera.position).add(tmpV);
+      tmpV.copy(camera.position).sub(look).applyAxisAngle(UP, -yaw * 1.5 * around); tmpV.y -= pitch * far * 0.7 * around; camera.position.copy(look).add(tmpV);
+    }
     camera.lookAt(look);
     camera.rotateZ(clamp(-vel * 0.016, -0.03, 0.03)); // leans a little into the movement
     // keep the subject clear of the words: beside them on wide screens, above or below on phones
@@ -538,7 +563,7 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
     grade.uniforms.uT.value = (time * 61) % 97;
     if (composer) composer.render(); else renderer.render(scene, camera);
     const plan = c > 2.75;
-    o.onFrame(c, day, at(plan ? o.plan : o.cash, Math.round(day)));
+    o.onFrame(c, day, at(plan ? goal : o.cash, Math.round(day)));
   }
   const loop = (now: number) => {
     if (dead || !visible || document.hidden) { raf = 0; return; }
@@ -571,6 +596,9 @@ export async function createWorld(canvas: HTMLCanvasElement, o: WorldOpts, gone:
 
   return {
     setT: (t) => { target = clamp(t, 0, LAST); if (o.reduced) draw(0); },
+    setPlan: (cash, on) => { goal = cash; goalOn = on.map(Number); settled = false; if (o.reduced) draw(0); },
+    turn: (dx, dy) => { held = true; yawTo = clamp(yawTo + dx, -0.85, 0.85); pitchTo = clamp(pitchTo + dy, -0.28, 0.28); if (o.reduced) draw(0); },
+    letGo: () => { held = false; if (o.reduced) { yawTo = pitchTo = 0; draw(0); } },
     setEnd: (v) => { endTop = clamp(v, 0.3, 0.95); }, resize, setVisible: (v) => { visible = v; wake(); },
     dispose,
   };
