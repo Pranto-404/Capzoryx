@@ -14,7 +14,7 @@ KINDS = {
     'payment_profile_changed': (('owner', 'approver', 'viewer', 'bookkeeper'), 'Invoices'),
     'duplicate_bill': (('owner',), 'Invoices'),
     'bill_due': (('owner',), 'Invoices'),
-    'customer_overdue': (('owner',), 'Invoices'),
+    'customer_overdue': (('owner',), 'Customers'),
     'cash_breach': (('owner', 'approver'), 'Cash flow'),
     'boishakh_planning': (('owner',), 'Cash flow'),
     'eid_planning': (('owner',), 'Cash flow'),

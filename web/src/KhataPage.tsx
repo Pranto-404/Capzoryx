@@ -93,7 +93,7 @@ export default function KhataPage({request,session,onSaved}:{request:Request;ses
       {current.kind==='customer_receipt'&&<label>{t('Select receivable')}<select required value={selected} onChange={e=>{setChecked(false);setSelected(e.target.value);}}>
         <option value="">{t('Select receivable')}</option>{book?.receivables.filter(r=>r.open_minor>0).map(r=><option key={r.id} value={r.id}>
           {names.get(r.customer_id)} · {r.number||r.due_on} · {nativeMoney(r.open_minor)}</option>)}</select></label>}
-      {current.kind==='customer_credit'&&book&&!book.customers.length&&<p>{t('Add missing customers under Invoices before you scan this page.')}</p>}
+      {current.kind==='customer_credit'&&book&&!book.customers.length&&<p>{t('Add missing customers on the Customers page before you scan this page.')}</p>}
       {current.kind==='supplier_bill'&&<label>{t('Supplier name')}<input required maxLength={80} value={vendor} onChange={e=>{setChecked(false);setVendor(e.target.value);}}/></label>}
       {(current.kind==='supplier_bill'||current.kind==='customer_credit')&&<>
         <label>{t('Due date')}<input required type="date" min={current.day} value={due} onChange={e=>{setChecked(false);setDue(e.target.value);}}/></label>

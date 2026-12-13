@@ -151,7 +151,7 @@ def test_loan_rate_without_its_kind_shows_both_costs(shop):
 
 
 def test_payroll_questions(shop):
-    assert 'No employee is on the Payroll page' in shop('who are my employees')['text']
+    assert 'No employee is on the Salaries page' in shop('who are my employees')['text']
     c = shop.__closure__[0].cell_contents
     for name, pay in (('Hasina Begum', 1200000), ('Jalal Uddin', 1500000)):
         assert c.post('/api/payroll/employees', json={'name': name, 'designation': 'Operator', 'salary_minor': pay}).status_code == 201

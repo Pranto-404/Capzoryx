@@ -93,7 +93,7 @@ export function Receivables({request,onSaved}:Props){
       <button type="button" className="secondary" disabled={busy} onClick={()=>setMode('customer')}>{t('Add customer')}</button>
       <button type="button" disabled={busy||!book.customers.length} onClick={()=>setMode('debt')}>{t('Add receivable')}</button>
     </div>
-    {mode&&<form key={mode+(selected?.id||'')} onSubmit={submit}>
+    {mode&&<form id="receivable-form" key={mode+(selected?.id||'')} onSubmit={submit}>
       <h3>{mode==='customer'?t('New customer'):mode==='debt'?t('New receivable'):t('Record receipt')}</h3>
       {mode==='customer'&&<>
         <label>{t('Customer name')}<input required name="name" maxLength={100} autoComplete="off"/></label>
@@ -113,11 +113,11 @@ export function Receivables({request,onSaved}:Props){
       <div className="form-row"><button disabled={busy}>{mode==='collect'?t('Confirm receipt'):t('Save')}</button>
       <button type="button" className="secondary" disabled={busy} onClick={()=>setMode(null)}>{t('Cancel')}</button></div>
     </form>}
-    {!!book.receivables.length&&<ul className="people">{book.receivables.map(debt=><li key={debt.id}>
+    {!!book.receivables.length&&<ul className="people">{book.receivables.map(debt=><li key={debt.id} id={'debt-'+debt.id}>
       <div><strong>{names.get(debt.customer_id)}{debt.number&&' · '+debt.number}</strong>
       <small>{t('Due date')} {formatDate(debt.due_on)} · {t('Still owed')} {nativeMoney(debt.open_minor)} / {nativeMoney(debt.amount_minor)}</small>
       {debt.open_minor>0&&<><PaymentTiming outlook={book.collection_outlook?.[debt.id]}/><ReminderDraft key={debt.open_minor} request={request} id={debt.id}/></>}</div>
-      {debt.open_minor>0?<button type="button" className="secondary" disabled={busy} onClick={()=>{setSelected(debt);setMode('collect');}}>{t('Record receipt')}</button>:<span>{t('Paid in full')}</span>}
+      {debt.open_minor>0?<button type="button" className="secondary record-receipt" disabled={busy} onClick={()=>{setSelected(debt);setMode('collect');requestAnimationFrame(()=>document.getElementById('receivable-form')?.scrollIntoView({block:'center'}));}}>{t('Record receipt')}</button>:<span>{t('Paid in full')}</span>}
     </li>)}</ul>}
     {book.customers.some(c=>c.phone)&&<details><summary>{t('Customer contact details')}</summary>
       <ul className="people">{book.customers.filter(c=>c.phone).map(c=><li key={c.id}><div><strong>{c.name}</strong><small>{c.phone}</small></div>

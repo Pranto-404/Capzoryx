@@ -1,16 +1,17 @@
 import type {Draft} from './types';
 import type {Model,TaggedFields} from './hisabTagger';
+import {readNote} from './noteReader';
 
 /** Reads a sentence such as "I paid Rahman 5k for freight yesterday" into a draft record. Everything here is a
  *  suggestion shown to the user for confirmation; nothing is saved until the owner presses Save. */
 const BN='০১২৩৪৫৬৭৮৯';
 export const asciiDigits=(s:string)=>s.replace(/[০-৯]/g,c=>String(BN.indexOf(c)));
-const IN=/\b(?:received|receive|got paid|got|earned|earn|sold|sale|sales|collected|collect|deposit(?:ed)?|income|came in|paid me|pailam|peyechi|pelam|peyesi|nilam)\b|পেয়েছি|পেলাম|বিক্রি|আয়|জমা|গ্রহণ/i;
+const IN=/\b(?:received|receive|got paid|got|earned|earn|sold|sale|sales|collected|collect|deposit(?:ed)?|income|came in|(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)|pailam|peyechi|pelam|peyesi|nilam)\b|পেয়েছি|পেলাম|বিক্রি|আয়|জমা|গ্রহণ/i;
 const TAKEN=/\b(?:niyechi|niyechhi|niyesi|nilam)\b|নিয়েছি|নিয়েছি|নিলাম/i;
 const FROM_SOURCE=/\b(?:from|theke)\b|থেকে/i;
 const NEGATED_RECEIPT=/\b(?:na|nai|not|never)\b|নিইনি|(?<!\S)না(?![\p{L}\p{M}])/iu;
 const isReceipt=(text:string)=>IN.test(text)||TAKEN.test(text)&&FROM_SOURCE.test(text);
-const OUT=/\b(?:paid|pay|spent|spend|bought|buy|purchased|purchase|expense|rent|salary|wages|withdrew|gave|dibo|dilam|diyechi|disi|kinechi|kinlam)\b|দিলাম|দিয়েছি|খরচ|কিনেছি|কিনলাম|ভাড়া|বেতন|পরিশোধ/i;
+const OUT=/\b(?:paid|pay|spent|spend|bought|buy|purchased|purchase|expense|rent|salary|wages|withdrew|gave|give|dibo|dilam|diyechi|disi|kinechi|kinlam)\b|দিলাম|দিয়েছি|খরচ|কিনেছি|কিনলাম|ভাড়া|বেতন|পরিশোধ/i;
 const INVOICE=/\b(?:bill|invoice|payable|owe|owed|due)\b|বাকি|বিল|পাওনা/i;
 const PAID_ALREADY=/\b(?:paid|gave|dilam|diyechi|disi)\b|দিলাম|দিয়েছি|পরিশোধ/i;
 export const looksLikeOpenBill=(text:string)=>INVOICE.test(text)&&!PAID_ALREADY.test(text)&&!isReceipt(text);
@@ -19,6 +20,7 @@ const NOT_PAID=/\b(?:did\s+not|didn'?t|not\s+paid|never\s+paid|dey\s?nai|dei\s?n
 const QUESTION=/\?|^(?:how|what|why|when|where|which|who|can|could|should|do|does|is|are|will|would|please explain|show|tell|list|কত|কি|কী|কেন|কিভাবে|কীভাবে)\b/i;
 const MULT:Record<string,number>={k:1e3,thousand:1e3,হাজার:1e3,hajar:1e3,hazar:1e3,lakh:1e5,lac:1e5,লাখ:1e5,lakhs:1e5,crore:1e7,কোটি:1e7,m:1e6,million:1e6};
 const MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const UNIT_PRICE=/\b(?:each|apiece|kore|dore)\b|করে(?![\p{L}\p{M}])|দরে/iu;
 const pad=(n:number)=>String(n).padStart(2,'0');
 const iso=(d:Date)=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addDays=(d:Date,n:number)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
@@ -103,33 +105,40 @@ export function parseRecordSentence(raw:string,opts:ParseOptions,tagged?:TaggedF
   if(text.length<4||text.length>400||QUESTION.test(text))return null;
   if(TAKEN.test(text)&&NEGATED_RECEIPT.test(text))return null;
   if(NOT_PAID.test(text))return null;
-  const inflow=isReceipt(text),outflow=OUT.test(text),invoice=INVOICE.test(text);
-  if(!tagged&&!inflow&&!outflow&&!invoice)return null;
-  const ruleAmount=findAmount(text,opts.digits);
+  const note=tagged?null:readNote(raw);
+  const inflow=note?note.type==='in'||note.type==='owed':isReceipt(text),outflow=note?note.type==='out':OUT.test(text),invoice=INVOICE.test(text);
+  if(!tagged&&!note&&!inflow&&!outflow&&!invoice)return null;
+  // Two numbers that the reader could not settle ("12 ta 250 kore") are left to the owner, not guessed.
+  if(!tagged&&!note&&UNIT_PRICE.test(text))return null;
+  const found=findAmount(text,opts.digits);
+  const ruleAmount=note?{minor:Math.round(note.amount*10**opts.digits),span:found?.span||[0,0] as [number,number]}:found;
   if(tagged&&ruleAmount&&tagged.amountMinor!==ruleAmount.minor)return null;
   const amount=tagged?{minor:tagged.amountMinor,span:ruleAmount?.span||[0,0] as [number,number]}:ruleAmount;
-  if(!amount||amount.minor<=0)return null;
+  if(!amount||amount.minor<=0||amount.minor>1e12*10**opts.digits)return null;
   const today=opts.today||new Date();
-  const {date,explicit}=findDate(text,today);
+  const dated=findDate(text,today),ago=/(\d{1,2})\s*(?:din|দিন|days?)\s*(?:age|আগে|ago)/i.exec(text);
+  const {date,explicit}=note?.type==='owed'?{date:iso(addDays(today,note.days??7)),explicit:note.days!==null}:ago?{date:iso(addDays(today,-Number(ago[1]))),explicit:true}:dated;
   const todayIso=iso(today);
   const party=tagged?.party||findParty(text,amount.span);
   const warnings:string[]=[];
   if(!explicit && /\bkal\b|কাল/i.test(text))warnings.push('Please confirm the date: kal can mean yesterday or tomorrow.');
   // "paid"/"gave" with a past action is cash out; "owe"/"due"/"bill" without a payment verb is an unpaid supplier bill.
-  const isInvoice=tagged?tagged.direction==='due':invoice&&!PAID_ALREADY.test(text)&&!inflow;
+  const isInvoice=tagged?tagged.direction==='due':note?note.type==='due':invoice&&!PAID_ALREADY.test(text)&&!inflow;
   const memo=title(text).slice(0,200);
   const base={ok:true,currency:opts.currency,workspace_currency:opts.currency,currency_mismatch:false,can_save:true,confidence:0.8,memo};
   if(isInvoice){
     const dueIn=text.match(/\b(?:in|within)\s+(\d{1,3})\s+days?\b/i);
     const dueOn=text.match(/\bdue\s+(?:on\s+)?(.+)$/i);
-    let due=dueIn?iso(addDays(today,+dueIn[1])):dueOn?findDate(dueOn[1],today).date:'';
+    let due=note?.days?iso(addDays(today,note.days)):dueIn?iso(addDays(today,+dueIn[1])):dueOn?findDate(dueOn[1],today).date:'';
     const issued=date>todayIso?todayIso:date;
     if(!due||due<issued){due=iso(addDays(new Date(issued+'T00:00:00'),30));warnings.push('No due date was given, so 30 days after the bill date was used.');}
     const vendor=party;if(!vendor)warnings.push('Add the supplier name before saving.');
     return {...base,kind:'invoice',amount_minor:amount.minor,effective_on:issued,due_on:due,vendor_name:vendor,vendor_id:slug(vendor)||'unknown-vendor',invoice_number:'INV-'+issued.replaceAll('-',''),warnings:[...warnings,'No invoice number was given; one was made up from the date. Please check.']};
   }
-  const direction:'inflow'|'outflow'=tagged&&tagged.direction!=='due'?tagged.direction:inflow&&!outflow?'inflow':outflow&&!inflow?'outflow':/\b(?:paid me|from)\b/i.test(text)?'inflow':'outflow';
-  if(inflow&&outflow&&!/\bpaid me\b/i.test(text))warnings.push('Check the direction: it could be money in or money out.');
+  const direction:'inflow'|'outflow'=tagged&&tagged.direction!=='due'?tagged.direction:note?(note.type==='out'?'outflow':'inflow'):inflow&&!outflow?'inflow':outflow&&!inflow?'outflow':/\b(?:(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)|from)\b/i.test(text)?'inflow':'outflow';
+  if(inflow&&outflow&&!/\b(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)\b/i.test(text))warnings.push('Check the direction: it could be money in or money out.');
+  if(note&&!note.sure)warnings.push('Check the direction: it could be money in or money out.');
+  if(note?.type==='owed')warnings.push('This money has not come in yet, so it is saved as expected.');
   const future=date>todayIso;
   if(future)warnings.push('The date is in the future, so this is saved as planned.');
   return {...base,kind:'cash',direction,status:future?'scheduled':'cleared',amount_minor:amount.minor,effective_on:date,vendor_name:party||undefined,memo:party&&!explicit?memo:memo,warnings,confidence:explicit?0.9:0.8};
@@ -160,5 +169,5 @@ export const slug=(name:string)=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').r
 /** True when a sentence looks like someone describing a transaction but the on-device parser could not read it. */
 export function looksLikeTransaction(raw:string):boolean{
   const text=asciiDigits(raw);
-  return !QUESTION.test(text)&&/\d/.test(text)&&(isReceipt(text)||OUT.test(text)||INVOICE.test(text));
+  return !!readNote(raw)||!QUESTION.test(text)&&/\d/.test(text)&&(isReceipt(text)||OUT.test(text)||INVOICE.test(text));
 }

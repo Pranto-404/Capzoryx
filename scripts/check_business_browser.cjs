@@ -91,7 +91,7 @@ async function openPage(page,name){
     assert.ok(saved.profile.consent.alerts && saved.profile.consent.monitoring && saved.profile.consent.external_research);
     assert.deepEqual(saved.products.map(p=>[p.name,p.unit,p.market_key,p.cost_minor]),[['22K Gold','bhori','gold_22k',19400000],['Silver ring','piece','silver',120000]]);
 
-    // D/H: Overview shows this business's market; every figure carries its source, or says it is unavailable.
+    // D/H: Research shows this business's market; every figure carries its source, or says it is unavailable.
     const panel=owner.locator('.market-panel');
     await panel.getByRole('heading',{name:'Your market'}).waitFor();
     await panel.locator('.market-list li').first().waitFor();
@@ -109,6 +109,7 @@ async function openPage(page,name){
     // Phase 3: the owner's own numbers. 22K gold bought at 194,000 is now quoted at 200,000 with no selling costs entered.
     const numbers=owner.locator('.insights-panel');
     await owner.reload();
+    await openPage(owner,'Insights');
     await numbers.getByRole('heading',{name:'Your numbers'}).waitFor();
     const goldRow=numbers.locator('tbody tr').filter({hasText:'22K Gold'});
     assert.match(await goldRow.innerText(),/In profit[\s\S]*BDT\s194,000\.00[\s\S]*BDT\s200,000\.00[\s\S]*BDT\s6,000\.00/);
@@ -119,6 +120,7 @@ async function openPage(page,name){
     const advice=await (await owner.request.get(origin+'/api/advisor')).json();
     assert.equal(advice.insights.length,0);
     assert.deepEqual(advice.gaps.map(g=>g.lever),['Digital visibility']);  // setup no longer asks for sales channels
+    await openPage(owner,'Research');
     await owner.locator('.advisor-panel').getByText('Where you can compete').waitFor();
     // When the price drops close to break-even, the advisor explains it and offers three costed options.
     const again=owner.locator('.market-panel .market-list > li').filter({hasText:'Local 22K gold dealer price'});
@@ -128,6 +130,7 @@ async function openPage(page,name){
     await again.getByRole('button',{name:'Save price'}).click();
     await again.getByText(/BDT\s195,000\.00/).waitFor();
     await owner.reload();
+    await openPage(owner,'Research');
     const advisor=owner.locator('.advisor-panel');
     await advisor.getByText('22K Gold is close to break-even').waitFor();
     for(const option of ['Protect what you have, no spending','Move stock at a margin with a small offer','Buy more only if cash is strong'])await advisor.getByRole('heading',{name:option}).waitFor();
@@ -135,7 +138,7 @@ async function openPage(page,name){
     await advisor.getByText(/You chose this/).waitFor();
     await advisor.scrollIntoViewIfNeeded();await owner.screenshot({path:path.join(process.env.SETUP_SHOTS||require('node:os').tmpdir(),'advisor.png'),clip:await advisor.boundingBox()}).catch(()=>{});
 
-    await numbers.scrollIntoViewIfNeeded();await owner.screenshot({path:path.join(process.env.SETUP_SHOTS||require('node:os').tmpdir(),'insights.png'),clip:await numbers.boundingBox()}).catch(()=>{});
+    await openPage(owner,'Insights');await numbers.waitFor();await numbers.scrollIntoViewIfNeeded();await owner.screenshot({path:path.join(process.env.SETUP_SHOTS||require('node:os').tmpdir(),'insights.png'),clip:await numbers.boundingBox()}).catch(()=>{});
 
     await shot(owner,'market-panel');
 
@@ -150,9 +153,9 @@ async function openPage(page,name){
     assert.equal(await wizard.count(),0);
     assert.equal(await owner.locator('.biz-resume').count(),0);
 
-    // The profile stays editable on My business, where any business data can also be submitted.
+    // The profile stays editable on Business setup, where any business data can also be submitted.
     await owner.getByLabel('Search pages and settings').fill('business');
-    await owner.getByRole('option').getByRole('button',{name:/My business/}).click();
+    await owner.getByRole('option').getByRole('button',{name:/Business setup/}).click();
     await owner.locator('.biz-edit').getByLabel('Business name').waitFor();
     assert.equal(await owner.locator('.biz-edit').getByLabel('Business name').inputValue(),'Golden Heritage BD');
     const data=owner.locator('.business-data');
@@ -163,15 +166,14 @@ async function openPage(page,name){
     await data.locator('.business-data-list li').first().waitFor();
     assert.match(await data.locator('.business-data-list').innerText(),/New shop nearby/);
     await shot(owner,'setup-settings');
-    // Phone: My business must not scroll sideways, and a new owner's analysis comes before empty cash panels.
+    // Phone: Business setup must not scroll sideways, and Today opens with the cash in hand.
     await owner.setViewportSize({width:390,height:844});
     await owner.waitForTimeout(300);
     const wide=await owner.evaluate(()=>document.documentElement.scrollWidth);
     assert.ok(wide<=392,`page is ${wide}px wide on a 390px phone`);
     await owner.locator('nav [data-tour="Overview"]').click();
-    await owner.locator('.advisor-panel, .market-panel').first().waitFor();
-    const order=await owner.evaluate(()=>{const a=document.querySelector('.market-panel'),b=document.querySelector('.balance-cards, .dashboard-grid');return !!a&&!!b&&!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);});
-    assert.ok(order,'business panels should come before the empty cash panels');
+    const first=await owner.locator('main .today-cash').boundingBox();
+    assert.ok(first&&first.y<320,'cash in hand should open the page');
     console.log('PASS business setup and market: new owner sees setup, profile saved, market figures sourced or marked unavailable, returning owner goes straight in');
   }finally{
     await browser?.close();

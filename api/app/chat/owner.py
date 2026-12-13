@@ -241,7 +241,7 @@ def call(db, ctx, ds, lang, m, day):
 
 
 def staff(db, ctx, lang, m):
-    """Who is on the payroll and what is still unpaid this month. Owner only, like the Payroll page."""
+    """Who is on the payroll and what is still unpaid this month. Owner only, like the Salaries page."""
     from api.app import payroll
     from api.app.accounts import today_bd
     from api.app.chat.brain import count
@@ -249,9 +249,9 @@ def staff(db, ctx, lang, m):
         return {'en': 'Only the owner can see payroll.', 'bl': 'Beton er hisab shudhu owner dekhte paren.', 'bn': 'বেতনের হিসাব শুধু মালিক দেখতে পারেন।'}[lang]
     people = [e for e in payroll.employees(db, ctx.business) if e['status'] == 'active']
     if not people:
-        return {'en': 'No employee is on the Payroll page yet. Open Payroll → Add employee, and I can answer this.',
-                'bl': 'Payroll page-e ekhono kono kormochari nei. Payroll → Add employee diye jog korun, tarpor ami bolte parbo.',
-                'bn': 'Payroll পেজে এখনো কোনো কর্মচারী নেই। Payroll → Add employee দিয়ে যোগ করুন, তারপর আমি বলতে পারব।'}[lang]
+        return {'en': 'No employee is on the Salaries page yet. Open Salaries → Add employee, and I can answer this.',
+                'bl': 'Salaries page-e ekhono kono kormochari nei. Salaries → Add employee diye jog korun, tarpor ami bolte parbo.',
+                'bn': 'Salaries পেজে এখনো কোনো কর্মচারী নেই। Salaries → Add employee দিয়ে যোগ করুন, তারপর আমি বলতে পারব।'}[lang]
     paid = {r[0] for r in db.execute("SELECT employee_id FROM payroll_payments WHERE business_id=? AND period=? AND kind='salary'", (ctx.business, str(today_bd())[:7])).fetchall()}
     total, due = sum(e['salary_minor'] for e in people), sum(e['salary_minor'] for e in people if e['id'] not in paid)
     n = count(len(people), lang)

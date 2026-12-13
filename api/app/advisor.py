@@ -156,12 +156,12 @@ def find(data, profile):
             key=f"cash:{g['month']}", kind='cash_negative', severity=3,
             title='You spent more than you earned last month',
             what=f"Income {m(g['income_minor'], c)} against expenses {m(g['expenses_minor'], c)} in {g['month']}.",
-            why='Repeated months like this drain cash; the forecast on Cash flow shows when it runs short.',
+            why='Repeated months like this drain cash; the forecast on Look ahead shows when it runs short.',
             impact_minor=g['net_minor'], confidence='high', evidence=['Your cleared records'], measure='Cash margin next month.',
             strategies=[
                 strategy('A', 'Cut and collect, no spending',
                          [f"Review your largest regular cost{' (' + biggest['name'] + ', ' + m(biggest['monthly_minor'], c) + ' a month)' if biggest else ''}.",
-                          'Call customers who owe you money; see Cash flow for the collection plan.', 'Delay purchases that are not urgent.'],
+                          'Call customers who owe you money; see Look ahead for the collection plan.', 'Delay purchases that are not urgent.'],
                          'No cost', 'Each taka collected or not spent goes straight to cash.', 'Low', 'Pushing customers too hard can cost sales.', 'Income minus expenses next month.'),
                 strategy('B', 'Small targeted sales push', ['Run one offer for your best-selling item to your existing customers.'],
                          'A small, fixed amount you choose', 'More sales from people who already buy from you.', 'Medium', 'Offers cut margin.', 'Sales during the offer.'),
@@ -260,7 +260,7 @@ def answer_from(data, ask):
     if ask[0] == 'break_even':
         if not usable:
             return ('I cannot work out a break-even price yet. Add your products with purchase cost (and any selling costs) '
-                    'on the My business page, and a current price.')
+                    'on the Business setup page, and a current price.')
         lines = ['Minimum selling price to avoid a loss (cost + your selling costs):']
         for p in usable:
             cushion = p['cushion_bp']
@@ -276,7 +276,7 @@ def answer_from(data, ask):
     held = [p for p in usable if p.get('quantity') and p['reference']['basis'] == 'market']
     if not held:
         return ('I cannot run this scenario yet: it needs products with a market price, purchase cost and quantity. '
-                'Add them on the My business page, with a current price.')
+                'Add them on the Business setup page, with a current price.')
     worse, better = (move * Decimal('1.5'), move / 2) if move < 0 else (move / 2, move * Decimal('1.5'))
     today = net_at(held, 0)
     exposure = sum(p['exposure_minor'] for p in held)

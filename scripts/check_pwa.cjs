@@ -47,7 +47,7 @@ async function poll(check){
       data:{username:'offline_browser_test',password:'Fictional workspace for QA 57!'}});
     assert.equal(signup.status(),201);
     await page.reload();
-    await page.getByRole('heading',{name:'Financial overview',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Today',exact:true}).waitFor();
     await poll(async()=>!!(await page.evaluate(()=>window.capzoryxStore.scope())));
     // The quick tour no longer opens by itself; close it only if an older build shows it.
     {const skip=page.locator('dialog[open]').getByRole('button',{name:/skip/i});if(await skip.isVisible({timeout:1500}).catch(()=>false))await skip.click();}
@@ -91,6 +91,7 @@ async function poll(check){
     assert.equal(invitation.status(),201);
     const code=(await invitation.json()).code;
     const id=new URL(page.url()).searchParams.get('id');
+    await page.locator('nav .more-toggle').click();
     await page.getByRole('button',{name:'Sign out',exact:true}).click();
     await poll(()=>page.evaluate(async id=>!(await window.capzoryxStore.scope()) && !(await window.capzoryxStore.getShare(id)) &&
       !(await caches.keys()).some(k=>k.startsWith('capzoryx-')),id));

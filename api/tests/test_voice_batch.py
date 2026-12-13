@@ -397,3 +397,59 @@ def test_not_paid_and_promised_money_never_become_drafts(note, reason):
 def test_refunds_and_corrections_keep_the_right_direction(note, entry_type, amount):
     drafts, dropped, _ = vb.split_note(note, TODAY, 'BDT', 2, use_ai=False)
     assert dropped == [] and [(d['entry_type'], d['amount_minor']) for d in drafts] == [(entry_type, amount)]
+
+
+# ---------- a whole day said in one breath ----------
+BREATH_DAY = date(2026, 12, 13)
+
+
+def read_note(text):
+    drafts, dropped, _ = vb.split_note(text, BREATH_DAY, 'BDT', 2, use_ai=False)
+    return [(d['entry_type'], d['amount_minor'] // 100, d['effective_on'][-2:]) for d in drafts], [d['reason'] for d in dropped]
+
+
+@pytest.mark.parametrize('text,want', [
+    ('Rohim give me 500 taka yesterday and today I give Fahim 100 taka.', [('income', 500, '12'), ('expense', 100, '13')]),
+    ('aj dokan vara 5000 taka dilam transport 300 taka rahim theke 12000 taka paichi ar cha nasta 150 taka',
+     [('expense', 5000, '13'), ('expense', 300, '13'), ('income', 12000, '13'), ('expense', 150, '13')]),
+    ('আজ দোকান ভাড়া ৫,০০০ টাকা দিলাম ট্রান্সপোর্ট ৩০০ টাকা রহিম থেকে ১২,০০০ টাকা পাইছি আর চা নাস্তা ১৫০ টাকা',
+     [('expense', 5000, '13'), ('expense', 300, '13'), ('income', 12000, '13'), ('expense', 150, '13')]),
+    ('today I paid rent 5000 transport 300 received 12000 from Rahim paid 150 for snacks',
+     [('expense', 5000, '13'), ('expense', 300, '13'), ('income', 12000, '13'), ('expense', 150, '13')]),
+    ('karim 500 dilam rahim 500 dilam', [('expense', 500, '13'), ('expense', 500, '13')]),
+    ('চা নাস্তা দেড়শো টাকা', [('expense', 150, '13')]),
+    ('12 december rahim theke 500 taka pelam', [('income', 500, '12')]),
+])
+def test_a_day_in_one_breath_becomes_one_entry_for_each_payment(text, want):
+    assert read_note(text) == (want, [])
+
+
+@pytest.mark.parametrize('text,kind', [
+    ('Karim gave me 700 taka', 'income'), ('Karim paid me 700 taka', 'income'), ('Karim sent 1,700 taka to me', 'income'),
+    ('I gave Karim 700 taka', 'expense'), ('Rent paid 700', 'expense'), ('জামাল ভাই আমাকে ৭০০ টাকা দিয়েছে', 'income'), ('জামাল ভাইকে ৭০০ টাকা দিলাম', 'expense')])
+def test_who_gave_the_money_decides_its_direction(text, kind):
+    drafts, _, _ = vb.split_note(text, BREATH_DAY, 'BDT', 2, use_ai=False)
+    assert [d['entry_type'] for d in drafts] == [kind] and not drafts[0]['needs_review']
+
+
+@pytest.mark.parametrize('text', ['Karim gave 700 taka', 'rohim 700 taka dise', 'জামাল ভাই ৭০০ টাকা দিয়েছে'])
+def test_money_given_by_someone_is_income_that_the_owner_checks(text):
+    drafts, _, _ = vb.split_note(text, BREATH_DAY, 'BDT', 2, use_ai=False)
+    assert drafts[0]['entry_type'] == 'income' and drafts[0]['needs_review']
+
+
+def test_unsafe_notes_are_left_for_the_owner():
+    assert read_note('rohim 500 taka dey nai karim theke 300 taka pelam') == ([('income', 300, '13')], ['NOT_PAID'])
+    assert read_note('1000 takar moddhe 500 taka dilam') == ([], ['AMBIGUOUS_AMOUNT'])
+    assert read_note('500 600 taka') == ([], ['AMBIGUOUS_AMOUNT'])
+    assert read_note('dokan vara 5000 dilam transport 300, mot khoroch 5300 taka') == ([('expense', 5000, '13'), ('expense', 300, '13')], ['BALANCE_ONLY'])
+
+
+def test_thousands_of_made_up_day_notes():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location('check_day_notes', Path(__file__).parents[2] / 'scripts/check_day_notes.py')
+    notes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(notes)
+    result, _ = notes.run(1500, seed=7)
+    assert result['wrong'] == 0 and result['right'] >= 1490

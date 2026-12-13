@@ -4,7 +4,14 @@ import {currencyDigits,parseMinor} from './api';
 import {slug} from './recordParser';
 import {prettyVendor,todayIso} from './format';
 import type {Draft} from './types';
-import {t} from './i18n';
+import {T,t} from './i18n';
+
+// What recordParser.ts may ask the owner to check, listed here so that each one is translated.
+export const DRAFT_WARNINGS=[
+  T('Please confirm the date: kal can mean yesterday or tomorrow.'),T('No due date was given, so 30 days after the bill date was used.'),T('Add the supplier name before saving.'),
+  T('No invoice number was given; one was made up from the date. Please check.'),T('Check the direction: it could be money in or money out.'),
+  T('This money has not come in yet, so it is saved as expected.'),T('The date is in the future, so this is saved as planned.'),
+];
 
 type Props={draft:Draft;revision:string;request:<T>(path:string,body?:unknown)=>Promise<T>;onSaved:()=>Promise<void>|void;onDiscard:()=>void;canTrustVendor:boolean;compact?:boolean};
 const major=(minor:number,currency:string)=>{const d=currencyDigits(currency);return (minor/10**d).toFixed(d);};
@@ -49,7 +56,7 @@ export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVend
   if(done)return <div className="draft-card saved" role="status"><strong><Icon name="check"/> {t('Added to your records.')}</strong><p className="small muted">{t('It now appears in your balance, forecast and activity.')}</p></div>;
   return <div className={'draft-card'+(compact?' compact':'')}>
     <div className="draft-head"><strong>{t('Check and add this')}</strong>{draft.confidence!==null&&<span className="badge">{draft.confidence>=0.8?'Looks clear':t('Please double-check')}</span>}</div>
-    {draft.warnings.map((w,i)=><p className="notice small" key={i}>{w}</p>)}
+    {draft.warnings.map((w,i)=><p className="notice small" key={i}>{t(w)}</p>)}
     {draft.currency_mismatch&&<p className="error small" role="alert">{t('This looks like {a}. Switch to a {a} workspace, or type the {b} amount below.',{a:draft.currency,b:currency})}</p>}
     <div className="form-grid">
       <label>What is it

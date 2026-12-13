@@ -60,7 +60,7 @@ export function PhoneSms({request,scope,onAdded}:{request:Request;scope:{busines
       if(!await m.enableSms(scope)){setMessage(t('SMS permission was not given. You can allow it later in Android Settings → Apps → Capzoryx → Permissions.'));return;}
       setOn(true);
       const added=await m.syncSms(request,scope);
-      setMessage(added?t('{count} payments found in your SMS. Review them under Invoices.',{count:added}):t('Done. New bKash, Nagad and bank payments will appear for review by themselves.'));
+      setMessage(added?t('{count} payments found in your SMS. Review them under Bills to pay.',{count:added}):t('Done. New bKash, Nagad and bank payments will appear for review by themselves.'));
       if(added)onAdded?.(added);
     }catch(e){setMessage(e instanceof Error?e.message:t('Request failed.'));}finally{setBusy(false);}
   }

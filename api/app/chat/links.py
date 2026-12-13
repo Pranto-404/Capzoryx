@@ -1,7 +1,7 @@
 """Questions that need more than one record: "what if Karim pays 10 days late?", "tell me about Padma Traders".
 
 The books are read as a small graph: a customer owes invoices, each invoice brings cash on a day, that cash pays the
-supplier bills due after it. The answer follows those links with the same forecast code the Cash flow page uses, so
+supplier bills due after it. The answer follows those links with the same forecast code the Look ahead page uses, so
 every figure is exact and no language model is involved.
 """
 import re

@@ -25,8 +25,8 @@ HEAD = {
     'products': {'en': 'Your products', 'bl': 'Apnar product', 'bn': 'আপনার পণ্য'},
     'risk': {'en': 'Risks right now', 'bl': 'Ekhonkar jhuki', 'bn': 'এখনকার ঝুঁকি'},
 }
-NOT_SET = {'en': 'Your business profile is not set up yet. Add it on the My business page (about 3 minutes) and I can answer this.',
-           'bl': 'Apnar business profile ekhono deya hoyni. My business page-e diye din (3 minute), tarpor ami eta bolte parbo.',
+NOT_SET = {'en': 'Your business profile is not set up yet. Add it on the Business setup page (about 3 minutes) and I can answer this.',
+           'bl': 'Apnar business profile ekhono deya hoyni. Business setup page-e diye din (3 minute), tarpor ami eta bolte parbo.',
            'bn': 'আপনার ব্যবসার প্রোফাইল এখনও দেওয়া হয়নি। "আমার ব্যবসা" পাতায় দিন (৩ মিনিট), তারপর আমি এটা বলতে পারব।'}
 OWNER_ONLY = {'en': 'Only the owner of this workspace can see the business profile, products and advice.',
               'bl': 'Business profile, product ar poramorsho shudhu ei workspace-er owner dekhte paren.',
@@ -64,7 +64,7 @@ def answer(intent, ctx, lang='en'):
         if ctx['advice']:
             for n, a in enumerate(ctx['advice'][:3], start=1):
                 out.append(f"{n}. {a['title']}. {a['why']}" + (f"\n   First step: {a['first']}" if a['first'] else ''))
-            out.append('All options with cost and risk: Overview → What to do next.')
+            out.append('All options with cost and risk: Research.')
         else:
             weak = [a for a in ctx['capability']['areas'] if a['score'] is None and a['missing']][:2]
             out.append('• Nothing urgent in your numbers right now.')
@@ -85,7 +85,7 @@ def answer(intent, ctx, lang='en'):
         if r:
             out += [f"• {f['text']}" + (f" [{f['sources'][0]['title']}]" if f.get('sources') else '') for f in r.get('findings', [])[:3]]
         if len(out) == 1:
-            out.append('• No market prices yet. Add prices you see on Overview → Your market, or run research there.')
+            out.append('• No market prices yet. Add prices you see on the Research page, or run research there.')
     elif intent == 'competitors':
         r = ctx.get('research') or {}
         for x in (r.get('competitors') or [])[:6]:
@@ -93,7 +93,7 @@ def answer(intent, ctx, lang='en'):
         if p['competitors']:
             out.append(f"• You named: {', '.join(p['competitors'])}.")
         if len(out) == 1:
-            out.append('• None known yet. Name a few on the My business page, or run research there.')
+            out.append('• None known yet. Name a few on the Business setup page, or run research there.')
     elif intent == 'products':
         ranked = sorted((x for x in ctx['positions'] if x['status'] != 'incomplete'), key=lambda x: -(x.get('margin_bp') or 0))
         for x in ranked[:5]:
@@ -102,7 +102,7 @@ def answer(intent, ctx, lang='en'):
         if missing:
             out.append(f"• No profit figure yet (cost or price missing): {', '.join(missing[:5])}.")
         if len(out) == 1:
-            out.append('• No products yet. Add them on the My business page.')
+            out.append('• No products yet. Add them on the Business setup page.')
     elif intent == 'risk':
         risky = [x for x in ctx['positions'] if x['status'] in ('loss', 'thin')]
         for x in risky[:4]:

@@ -62,7 +62,7 @@ def render(ctx):
         return '\n'.join(lines)
     p = ctx.get('profile')
     if not p:
-        lines.insert(0, 'BUSINESS: not set up yet (the owner can add it on the My business page).')
+        lines.insert(0, 'BUSINESS: not set up yet (the owner can add it on the Business setup page).')
         lines += [f"- Owner's note ({n['kind']}): {n['title']}: {n['text']}" for n in ctx.get('notes') or []]
         return '\n'.join(lines)
     c = ctx['currency']

@@ -69,19 +69,21 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 
 | Area | What the owner gets |
 | --- | --- |
-| **Overview** | Cash in hand, money in and out, open bills, a shortfall warning with the date, and a plan to close the gap. |
+| **Today** | Cash in hand, the day it may run short, the next 30 days as bars you slide across, and the decisions waiting for the owner. |
 | **Add records** | Type or say "Rahim theke 5000 taka pelam", photograph a bill or a khata page, or fill in a form. Every draft is checked before saving; offline entries sync later. |
-| **Cash flow** | Deterministic 7- and 30-day outlook with a safety reserve, what-if scenarios and an early-collection planner. |
-| **Assistant** | Bangla, Banglish and English questions answered from the books: balance, sales, spending, dues, bills, forecast, summary. |
+| **Look ahead** | Deterministic 7- and 30-day outlook with a safety reserve, what-if scenarios and an early-collection planner. |
+| **Ask your books** | Bangla, Banglish and English questions answered from the books: balance, sales, spending, dues, bills, forecast, summary. |
 | **Telegram bot** | One-tap connect from Settings. Ask anything, get a morning summary, save cash entries with a Save button. |
 | **Payment SMS** | Forward bKash, Nagad, Rocket and bank SMS from an Android phone; each payment becomes a draft with Save or Skip. OTP and PIN messages are dropped. |
-| **Receivables** | Customer dues, collection estimates and polite reminders the owner sends. |
+| **Customers** | Who owes money, when each one usually pays, and polite reminders the owner sends. |
+| **Shop counter** | Tap the notes when someone pays and the phone says it aloud. Money taken home is kept apart from shop money. |
+| **Stock, goal boxes, your month** | Which item runs out first and whether the month can carry a refill; saving a few notes at a time; the month in a few cards. |
 | **Loans** | Real offers compared on effective annual cost against the business's own cash flow. |
 | **Approvals and activity** | Review payments as a solo owner or assign a separate approver. See the signed activity history. |
 | **Cash-flow passport** | A signed, expiring summary a lender can verify by QR, revocable at any time. |
 | **Everywhere** | 37 interface languages (right-to-left included), 150+ currencies, installable web app, Android build, light and dark themes, Ctrl+K quick jump. |
 
-<p align="center"><img src="docs/screenshots/mobile.png" width="260" alt="Overview on a phone in dark mode"></p>
+<p align="center"><img src="docs/screenshots/mobile.png" width="260" alt="Today on a phone in dark mode"></p>
 
 ## From the idea document to the code
 
@@ -135,7 +137,7 @@ questions the right article is in the top three 92.5% of the time, against 55% f
 `python -m evals.knowledge`
 
 **Questions across records, `api/app/chat/links.py`.** "What if Karim pays 10 days late?" follows customer → invoice →
-cash day → supplier bills with the same forecast code as the Cash flow page. No model is involved.
+cash day → supplier bills with the same forecast code as the Look ahead page. No model is involved.
 
 **Model comparison, `evals/models.py`.** Seven open-weight models, two of them our own, run locally through Ollama on 60
 cases with the production prompts and checks. Four of them also ran 44 cases written after our model was trained. Results,

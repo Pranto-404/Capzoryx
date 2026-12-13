@@ -15,4 +15,4 @@ A shortfall seen three weeks ahead is a few phone calls. The same shortfall seen
 
 ## The gap plan
 
-The gap plan in Cash flow takes your real bills and dues and tests which steps close the gap. Each step shows the amount and the date. It is a suggestion. Nothing is sent or paid until you do it yourself.
+The gap plan on the Look ahead page takes your real bills and dues and tests which steps close the gap. Each step shows the amount and the date. It is a suggestion. Nothing is sent or paid until you do it yourself.
