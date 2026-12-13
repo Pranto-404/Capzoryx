@@ -85,6 +85,9 @@ for i, forms in enumerate(['ek', 'du dui', 'tin', 'char', 'pach panch', 'choy ch
     for form in forms.split():
         for ending in ('sho', 'sh', 'show', 'shoto'):
             _HUNDREDS[form + ending] = (i + 1) * 100
+for form, value in (('দেড়শ', 150), ('দেড়শো', 150), ('আড়াইশ', 250), ('আড়াইশো', 250), ('dersho', 150), ('dershow', 150), ('deersho', 150),
+                    ('araisho', 250), ('araishow', 250), ('adaisho', 250)):
+    _HUNDREDS[unicodedata.normalize('NFC', form)] = value
 HUNDRED = {'hundred', 'শ', 'শো', 'শত', 'sho', 'shoto'}
 SCALES = {'thousand': 1000, 'হাজার': 1000, 'hajar': 1000, 'hazar': 1000, 'k': 1000,
           'lakh': 100_000, 'lac': 100_000, 'lakhs': 100_000, 'লাখ': 100_000, 'লক্ষ': 100_000,
@@ -107,10 +110,9 @@ def _digit(token):
     return value * 1000 if token.endswith('k') else value
 
 
-def spoken_amounts(text):
-    """Every amount said in `text`, as numbers in major units ("2 hajar 500" -> 2500, "দেড় হাজার" -> 1500)."""
-    found = set()
-    tokens = TOKEN.findall(_norm(text))
+def _amount_runs(tokens):
+    """(value, first token, token after the last) for every amount said in normalised `tokens`."""
+    found = []
     i = 0
     while i < len(tokens):
         start = i
@@ -119,13 +121,17 @@ def spoken_amounts(text):
             word = tokens[i]
             number = _digit(word) if word[0].isdigit() else None
             if number is not None:
+                if i > start and tokens[i - 1][0].isdigit():  # "500 600": two numbers, not 1,100
+                    break
                 current += number
             elif word in _SMALL:
                 current += _SMALL[word]
             elif word in _HUNDREDS:
-                current += _HUNDREDS[word]
+                current, half = current + _HUNDREDS[word] + (50 if half else 0), False
+            elif word in HUNDRED and fraction:  # "দেড় শ"
+                current, fraction = current + fraction * 100, 0.0
             elif word in HUNDRED and seen:
-                current = max(current, 1) * 100
+                current, half = max(current, 1) * 100 + (50 if half else 0), False
             elif word in FRACTIONS:
                 fraction = FRACTIONS[word]
             elif word in HALF_MORE:
@@ -143,10 +149,15 @@ def spoken_amounts(text):
         if seen:
             value = total + current
             if math.isfinite(value) and value > 0:
-                found.add(round(value, 2))
+                found.append((round(value, 2), start, i))
         if i == start:
             i += 1
     return found
+
+
+def spoken_amounts(text):
+    """Every amount said in `text`, as numbers in major units ("2 hajar 500" -> 2500, "দেড় হাজার" -> 1500)."""
+    return {value for value, _, _ in _amount_runs(TOKEN.findall(_norm(text)))}
 
 
 # ---------- dates said aloud ----------
@@ -174,6 +185,12 @@ def _weekday(text):
     return None
 
 
+MONTHS = [tuple(_norm(form) for form in forms.split()) for forms in (
+    'january জানুয়ারি', 'february ফেব্রুয়ারি', 'march মার্চ', 'april এপ্রিল', 'may মে', 'june জুন', 'july জুলাই', 'august আগস্ট',
+    'september সেপ্টেম্বর', 'october অক্টোবর', 'november নভেম্বর', 'december ডিসেম্বর')]
+MONTH_DAY = re.compile(r'(?<![\d.,])(\d{1,2})(?:st|nd|rd|th|e|i|ই|শে)?\s*(' + '|'.join(form for forms in MONTHS for form in forms) + r')(?![\w\u0980-\u09ff])')
+
+
 def said_day(text, today, week_start=None):
     """The day a phrase refers to, or None. A weekday falls in the chosen week (week_start .. +6 days); without one,
     in the seven days ending today."""
@@ -196,6 +213,17 @@ def said_day(text, today, week_start=None):
         return today - timedelta(days=1)
     if any(w in words for w in TODAY_WORDS):
         return today
+    named = MONTH_DAY.search(lowered)
+    if named:
+        month = next(i for i, forms in enumerate(MONTHS, 1) if named.group(2) in forms)
+        for year in (today.year, today.year - 1):  # a note is about the past: "28 december" said in January is last year
+            try:
+                day = date(year, month, int(named.group(1)))
+            except ValueError:
+                return None
+            if day <= today:
+                return day
+        return None
     iso = re.search(r'(20\d\d)-(\d\d)-(\d\d)', lowered)
     if iso:
         try:
@@ -207,13 +235,16 @@ def said_day(text, today, week_start=None):
 
 # ---------- what kind of statement a part is ----------
 INCOME = re.compile(r'\b(?:received|got|earned|sold|sale|sales|collected|income|pelam|pailam|peyechi|peyesi|paisi|'
-                    r'bikri|becha|bechlam|joma|borrowed|nilam|niyechilam)\b|পেয়েছি|পেলাম|পাইলাম|বিক্রি|বেচা|বেচলাম|আয়|জমা|'
+                    r'bikri|becha|bechlam|joma|borrowed|nilam|niyechilam)\b|পেয়েছি|পেলাম|পাইলাম|বিক্রি|বেচা|বেচলাম|(?<![\u0980-\u09ff])আয়(?![\u0980-\u09ff])|জমা|'
                     r'নিয়েছিলাম|নিয়েছি|নিলাম|পেয়েছিলাম|পাইসি|পাইছি|পাইছিলাম|পাইসিলাম|পেয়েছি|পাইছে|পাইসে|\bpaichi\b|\bpaisilam\b|\bpaichilam\b', re.I)
 BILL = re.compile(r'\b(?:baki|due|owe|bill pending|unpaid)\b|(?<!\w)বাকি(?![\w\u0981-\u09cd])|পাওনা', re.I)
-SPENT = re.compile(r'\b(?:paid|pay|spent|bought|buy|gave|dilam|diyechi|disi|dichi|kinlam|kinechi|khoroch|khorch|bhara|vara|'
+SPENT = re.compile(r'\b(?:paid|pay|spent|spend|bought|buy|gave|given|give|dilam|diyechi|disi|dichi|kinlam|kinechi|khoroch|khorch|bhara|vara|'
                    r'rent|transport|bill|salary|beton|mal|bazar|nasta|chaa|cha|lunch|tel|fuel|repair|kharcha|expense|kinsi|'
-                   r'delivery|packaging)\b|'
-                   r'দিলাম|দিয়েছি|দিয়েছিলাম|দিতে পেরেছি|কিনলাম|কিনেছি|খরচ|ভাড়া|বিল|বেতন|মাল|বাজার|নাস্তা|চা|তেল', re.I)
+                   r'delivery|packaging|electricity|biddut|snacks?|food|tea|rickshaw|riksha|internet|wifi|recharge|wages?|kisti)\b|'
+                   # Whole words only: "জামাল" holds "মাল" and "চাচা" holds "চা", and neither is a cost.
+                   r'(?<![\u0980-\u09ff])(?:দিলাম|দিসি|দিছি|দিয়েছি|দিয়েছিলাম|দিতে পেরেছি|কিনলাম|কিনেছি|কিনছি|খরচ|ভাড়া|'
+                   r'(?:বিল|বেতন|মাল|বাজার|নাস্তা|নাশতা|চা|তেল|ট্রান্সপোর্ট|পরিবহন|যাতায়াত|রিকশা|বিদ্যুৎ|কিস্তি|মজুরি|ডেলিভারি|মেরামত)'
+                   r'(?:য়ের|ের|র|ে|টা)?(?![\u0980-\u09ff]))', re.I)
 PURCHASE = re.compile(r'(?:৳\s*\d+(?:[.,]\d+)*|টাকা)\s+দিয়ে(?:ই)?\s+|'
                       r'\b(?:paid for|bought|spent on)\b', re.I)
 REQUESTED = re.compile(r'ধার\s+চে(?:য়ে|ই)ছিল|টাকা\s+চে(?:য়ে|ই)ছিল|'
@@ -224,10 +255,12 @@ BALANCE = re.compile(r'আমার কাছে.{0,80}টাকা (?:আছে
 NEGATED = re.compile(r'\b(?:dey ?nai|dei ?nai|dey ?ni|deini|dini|dei nii|pai ?nai|pay ?nai|paini|hoy ?nai|hoini|'
                      r'not paid|didn\'?t|did not|never|no payment)\b|দেয়নি|দেয়নি|দেইনি|দিইনি|দিনি|পাইনি|পায়নি|পায়নি|হয়নি|হয়নি', re.I)
 # Plans and questions are not money that moved: "kal dibo", "will pay", "koto dibo?".
-PLANNED = re.compile(r'\b(?:dibo|debo|dibe|debe|diben|deben|pabo|pabe|dite hobe|korbo|kinbo|will pay|will buy|going to|plan|planning|next week|'
+PLANNED = re.compile(r'\b(?:dibo|debo|dibe|debe|diben|deben|pabo|pabe|dite hobe|korbo|kinbo|will pay|will buy|will give|going to|need to|have to|must|plan|planning|next week|'
                      r'agami|porer shoptahe)\b|দিব|দেব|পাবো|পাব(?:ে|েন)?(?![\u0980-\u09ff])|দিতে হবে|কিনব|করব|আগামী|পরের সপ্তাহে', re.I)
 # "amake Sadia 500 dise", "আমাকে রহিম ৫০০ টাকা দিয়েছে": someone gave money TO the owner, so it came in.
-TO_ME = re.compile(r'\b(?:amake|amare|amay|amaye)\b.{0,60}\b(?:dise|disey|dichhe|dicche|dilo|dilen|diyeche|diyechen|dise)\b|'
+TO_ME = re.compile(r'\b(?:gave|gives?|given|paid|pays?|sent|sends?|handed|returned|repaid|transferred)\s+(?:(?:it|this|that|back)\s+)?(?:to\s+)?(?:me|us)\b|'
+                   r'\b(?:gave|gives?|paid|pays?|sent|sends?|handed|returned|repaid|transferred)\b[^;।]{0,40}\bto\s+(?:me|us)\b|'
+                   r'\b(?:amake|amare|amay|amaye)\b.{0,60}\b(?:dise|disey|dichhe|dicche|dilo|dilen|diyeche|diyechen|dise)\b|'
                    r'(?:আমাকে|আমারে|আমায়).{0,60}(?:দিসে|দিছে|দিল|দিলো|দিয়েছে|দিয়েছেন|দিয়েছে|দিলেন)|'
                    # "Karim 700 taka ferot dise": someone paid money back to the owner.
                    r'\bferot\s+(?:dise|dichhe|dicche|dilo|dilen|diyeche|diyechen)\b|'
@@ -238,6 +271,34 @@ BN_NEGATED = re.compile(r'(?:দেয়|দেই|দিই|পাই|পা�
 # "500 taka dilam na" (I did not give it): a verb followed by "na". "na na" is a correction, not a negation.
 VERB_NA = re.compile(r'\b(?:dilam|disi|dichi|diyechi|dise|dilo|dey|dei|pailam|pelam|paisi|paichi|korlam|kinlam|kinsi|'
                      r'nilam|hoise|hoyeche)\s+na\b(?!\s+na\b)', re.I)
+
+# "Rohim gave 500 taka", "Salma paid 700": someone else is the giver, so the money most likely came in. The owner checks it.
+COST_WORD = (r'(?:i|we|ami|amra|and|then|also|today|yesterday|rent|bills?|salary|salaries|wages?|staff|workers?|transport|electricity|current|gas|water|'
+             r'internet|wifi|phone|mobile|recharge|tax|vat|loan|kisti|installments?|advance|suppliers?|repairs?|food|lunch|tea|snacks?|'
+             r'delivery|packaging|shop|stock|fuel|beton|vara|bhara|bazar|mal|cha|nasta|khoroch)')
+THEY_GAVE = re.compile(r'^\W*(?:(?:today|yesterday|aj|ajke|kal|gotokal|and|then)\s+)*(?!' + COST_WORD + r'\b)[a-z][\w.\'-]*'
+                       r'(?:\s+(?!' + COST_WORD + r'\b)[a-z][\w.\'-]*){0,2}?\s+(?:gave|gives?|paid|pays|sent|sends?|returned|repaid)\s+(?:back\s+)?(?:bdt|tk|taka|৳)?\s*\d', re.I)
+DID_GIVE = re.compile(r'\b(?:dise|disey|dichhe|dicche|dilo|dilen|diyeche|diyechen|pathaise|pathailo)\b|'
+                      r'(?:দিসে|দিছে|দিলো|দিলেন|দিয়েছে|দিয়েছেন|পাঠিয়েছে|পাঠাইছে)(?![\u0980-\u09ff])', re.I)
+TO_SOMEONE = re.compile(r'\b\w+\s+ke\b|\b\w{3,}ke\b|[\u0980-\u09ff]কে(?![\u0980-\u09ff])', re.I)
+FROM_SOMEONE = re.compile(r'\b(?:from|theke|thekey)\b|থেকে|থেইকা', re.I)
+
+
+def _composed(pattern):
+    """The text is compared in one Unicode form (য় can be typed two ways), so the patterns use that form too."""
+    return re.compile(unicodedata.normalize('NFC', pattern.pattern), pattern.flags)
+
+
+INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL = map(
+    _composed, (INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL))
+
+
+def likely_income(text):
+    """For a part with no clear payment word: does it read like money that came in? Always shown to the owner for a check."""
+    text = _norm(text)
+    if THEY_GAVE.search(text) or FROM_SOMEONE.search(text):
+        return True
+    return bool(DID_GIVE.search(text)) and not TO_SOMEONE.search(text)
 
 
 def intent(text):
@@ -261,6 +322,8 @@ def intent(text):
         return 'expense'
     if INCOME.search(text):
         return 'income'
+    if THEY_GAVE.search(text):
+        return 'unclear'
     if SPENT.search(text):
         return 'expense'
     return 'unclear'
@@ -275,6 +338,14 @@ CONTRAST = re.compile(r'^(?:কিন্তু|but)\s+', re.I)
 JOIN = re.compile(r'\b(?:and|ar|r)\b|(?<!\w)আর(?!\w)', re.I)
 CORRECTED = re.compile(CORRECTION, re.I)
 ISO_DAY = re.compile(r'\b20\d\d-\d\d-\d\d\b')
+# Numbers that are not money: phone numbers, dates ("12 december"), weights and counts ("5 kg", "3 ta").
+NOT_MONEY = re.compile(
+    r'(?<!\d)(?:\+?88)?01\d{9}(?!\d)|'
+    r'(?<![\d.,])\d{1,2}(?:st|nd|rd|th|e|i|ই|শে)?\s*(?:tarikh|তারিখ|january|february|march|april|may|june|july|august|'
+    r'september|october|november|december|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)(?![\w\u0980-\u09ff])|'
+    r'(?<![\d.,])\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|keji|gram|gm|litre|liter|pcs|pieces?|dozen|meters?|metres?|goj|gaj|bosta|packets?|'
+    r'কেজি|কিলো|গ্রাম|লিটার|পিস|ডজন|মিটার|গজ|বস্তা|প্যাকেট|%|percent)(?![\w\u0980-\u09ff])|'
+    r'(?<![\d.,])\d{1,2}\s*(?:ta|ti|jon|টা|টি|জন)(?![\w\u0980-\u09ff])', re.I)
 WORD_AGO = re.compile(r'(?<!\w)(?:' + '|'.join(re.escape(word) for word, value in _SMALL.items() if value <= 13)
                       + r')\s*(?:din|দিন|days?)\s*(?:age|আগে|ago)(?!\w)')
 CURRENCY_WORDS = {
@@ -285,12 +356,17 @@ CURRENCY_WORDS = {
     'INR': r'₹|\b(?:inr|indian\s+rupees?)\b',
 }
 DOLLAR_CURRENCIES = {'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'}
-FILLER = re.compile(r'\b(?:taka|tk|bdt|dilam|diyechi|disi|pelam|pailam|e|te|theke|ke|r|ar|and|then|tarpor)\b|টাকা|দিলাম|পেলাম|থেকে', re.I)
+FILLER = re.compile(r'\b(?:i|me|us|gave|gives?|today|yesterday|aj|ajke|kal|gotokal|dise|dilo|diyeche|taka|tk|bdt|hundred|january|february|march|april|june|july|august|september|october|november|december|dilam|diyechi|disi|pelam|pailam|paichi|paisi|e|te|theke|ke|r|ar|and|then|tarpor)\b|টাকা|দিলাম|পেলাম|থেকে|গতকাল|(?<![\u0980-\u09ff])আজ(?:কে)?(?![\u0980-\u09ff])|দিয়েছে|দিসে|দিছে', re.I)
+
+
+# "sold 3 shirts 2400 taka": a small bare number right after the verb counts things; the money comes later.
+COUNTED = re.compile(r'\b(sold|bought|buy|got|received|sent|kinlam|kinsi|kinechi|bechlam|কিনলাম|কিনেছি|বেচলাম)\s+\d{1,2}\s+'
+                     r'(?!taka|tk|bdt|টাকা|hajar|hazar|lakh|lac|thousand|crore|koti|হাজার|লাখ|কোটি|for|from|to|and|ar|on|by)(?=[a-z\u0980-\u09ff]+(?:\s+[a-z\u0980-\u09ff]+){0,1}\s+(?:for\s+|at\s+)?(?:৳|tk|bdt)?\s*\d)', re.I)
 
 
 def _payment_amounts(text):
-    normalized = _norm(text)
-    normalized = ISO_DAY.sub(' ', WORD_AGO.sub(' ', AGO.sub(' ', normalized)))
+    normalized = COUNTED.sub(r'\1 ', _norm(text))
+    normalized = NOT_MONEY.sub(' ', ISO_DAY.sub(' ', WORD_AGO.sub(' ', AGO.sub(' ', normalized))))
     return spoken_amounts(CORRECTED.split(normalized)[-1])
 
 
@@ -339,11 +415,79 @@ def _note_parts(transcript):
             # Two payments joined by "and"/"আর": split when both halves have an amount and real words, and at least one
             # half says what happened ("one hundred and fifty" has no words besides numbers, so it stays together).
             known = (intent(left) != 'unclear') + (intent(right) != 'unclear')
-            if (known == 2 or (known and _wordy(left) and _wordy(right))) and _payment_amounts(left) and _payment_amounts(right):
+            if (known == 2 or (_wordy(left) and _wordy(right))) and _payment_amounts(left) and _payment_amounts(right):
                 parts.append(left)
                 start = match.end()
         parts.append(fragment[start:].strip())
-    return parts
+    return [clause for part in parts for clause in _run_on_clauses(part)]
+
+
+# A whole day said in one breath, with no pause or "and": "dokan vara 5000 dilam transport 300 rahim theke 12 hajar pelam".
+MONEY_WORDS = {'taka', 'tk', 'bdt', 'taaka', 'টাকা', 'টাকার', 'takar'}
+END_VERBS = {_norm(word) for word in (
+    'dilam disi dichi diyechi dise disey dichhe dicche dilo dilen diyeche diyechen pelam pailam paisi paichi peyechi peyesi nilam '
+    'niyechi korlam korsi korechi khoroch khorch kinlam kinsi kinechi bechlam hoise hoyeche hoilo lagse legeche gese gelo geche joma '
+    'ferot dey dei pai hoy na nai ni দিলাম দিসি দিছি দিয়েছি দিয়েছিলাম দিসে দিছে দিল দিলো দিলেন দিয়েছে দিয়েছেন পেলাম পাইলাম পাইসি পাইছি পেয়েছি '
+    'নিলাম নিয়েছি করলাম করছি করেছি খরচ কিনলাম কিনছি কিনেছি বেচলাম হইছে হইসে হয়েছে লাগছে লেগেছে গেছে গেল জমা ফেরত দেয় দেই পাই হয় না নাই নি').split()}
+START_VERBS = {'i', 'we', 'paid', 'pay', 'gave', 'give', 'got', 'received', 'spent', 'bought', 'sold', 'sent', 'collected', 'earned'}
+PREPOSITIONS = {'from', 'to', 'for', 'on', 'by', 'as', 'in', 'at'}
+DAY_WORDS = {_norm(word) for word in TODAY_WORDS + YESTERDAY_WORDS + DAY_BEFORE_WORDS}
+JOINS = {'and', 'ar', 'r', 'o', 'then', 'also', 'plus', 'আর', 'ও', 'এবং', 'ebong'}
+# These tie two numbers together ("1000 taka'r moddhe 500 dilam"), so the clause is left whole for the owner to split.
+TIED = {_norm(word) for word in ('moddhe modhye moddhye out of baki between per kore instead discount bad মধ্যে বাকি করে বাদ প্রতি').split()}
+
+
+def _run_on_clauses(part):
+    """Cut a clause that holds several payments after each amount and its verb. Returns [part] when that is not safe."""
+    if CORRECTED.search(_norm(part)) or len(_payment_amounts(part)) < 1:
+        return [part]
+    found = list(TOKEN.finditer(part))
+    words = [_norm(m.group()) for m in found]
+    money = _payment_amounts(part)
+    runs = []
+    for value, first, after in _amount_runs(words):
+        tail = _norm(part[found[first].start():found[min(after, len(found) - 1)].end()])
+        counted = first and COUNTED.match(' '.join(words[first - 1:]))
+        if value in money and not counted and not NOT_MONEY.match(tail) and not AGO.match(tail):
+            runs.append((first, after))
+    if len(runs) < 2:
+        return [part]
+    cuts = []
+    for (_, after), (following, _) in zip(runs, runs[1:]):
+        between = words[after:following]
+        if TIED & set(between):
+            return [part]
+        j = 0
+        while j < len(between) and between[j] in MONEY_WORDS:
+            j += 1
+        if j and j < len(between) and between[j] in ('theke', 'থেকে'):  # "1000 taka theke 500 dilam": out of the 1000
+            return [part]
+        while j < len(between) and between[j] in END_VERBS:
+            j += 1
+        if j < len(between) and between[j] in PREPOSITIONS:
+            stop = next((k for k in range(j + 1, len(between)) if between[k] in START_VERBS | JOINS | DAY_WORDS), None)
+            j = stop if stop is not None else min(j + 2, len(between))
+        if j + 1 < len(between) and between[j] in DAY_WORDS and between[j + 1] in DAY_WORDS | JOINS:
+            j += 1
+        while j < len(between) and between[j] in JOINS:
+            j += 1
+        if all(word in DAY_WORDS or word in MONEY_WORDS for word in between[j:]):
+            return [part]  # two bare numbers: only the owner knows what the second one is
+        cuts.append(found[after + j].start())
+    edges = [0, *cuts, len(part)]
+    clauses = [re.sub(r'\s+(?:and|ar|r|আর|এবং|ও)$', '', part[a:b].strip(' ,'), flags=re.I) for a, b in zip(edges, edges[1:])]
+    return clauses if all(_payment_amounts(clause) for clause in clauses) else [part]
+
+
+SUM_WORDS = {_norm(word) for word in 'mot total sob mile miliye shob altogether মোট সব মিলিয়ে মিলে khoroch khorch cost spent খরচ holo হলো হইলো hoilo is'.split()}
+
+
+def _only_a_total(part):
+    """"mot khoroch 5450 taka" after the payments: the sum of them, not one more payment."""
+    words = [_norm(m.group()) for m in TOKEN.finditer(part)]
+    rest = {w for w in words if not w[0].isdigit() and w not in _SMALL and w not in SCALES and w not in _HUNDREDS
+            and w not in HUNDRED and w not in MONEY_WORDS and w not in DAY_WORDS}
+    return bool(rest & {_norm(w) for w in ('mot', 'total', 'altogether', 'মোট', 'মিলিয়ে', 'mile', 'miliye', 'মিলে')}) and rest <= SUM_WORDS
 
 
 def _title(part):
@@ -502,6 +646,10 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         quote = _flat(evidence)
         candidates = ([raw['position']] if from_rules else
                       [i for i, part in enumerate(parts) if quoted(evidence, part)])
+        if not candidates and quoted(evidence, transcript):
+            # The quote runs past the place where the note was cut: use the clause that holds its amount.
+            near = [i for i, part in enumerate(parts) if quoted(part, evidence) or quoted(' '.join(_flat(part).split()[:3]), evidence)]
+            candidates = [i for i in near if _payment_amounts(parts[i]) & _payment_amounts(evidence)]
         if not candidates:
             dropped.append(dict(evidence=evidence[:120], reason='NOT_IN_NOTE'))
             continue
@@ -510,6 +658,9 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         what = intent(part)
         if what in SKIP_REASONS:
             dropped.append(dict(evidence=part[:120], reason=SKIP_REASONS[what]))
+            continue
+        if position and _only_a_total(part):
+            dropped.append(dict(evidence=part[:120], reason='BALANCE_ONLY'))
             continue
         if _foreign_currency(part, currency):
             dropped.append(dict(evidence=part[:120], reason='CURRENCY_MISMATCH'))
@@ -536,7 +687,7 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         effective, date_warnings, unsafe_date = dates[position]
         warnings = date_warnings.copy()
         claimed = raw.get('type') if raw.get('type') in ('expense', 'income', 'bill') else None
-        kind = what if what in ('expense', 'income', 'bill') else (claimed or 'expense')
+        kind = what if what in ('expense', 'income', 'bill') else (claimed or ('income' if likely_income(part) else 'expense'))
         if what == 'unclear':
             warnings.append('No payment word was heard. Check whether this money was paid or received.')
         elif claimed and claimed != what:
@@ -546,7 +697,9 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         category = category if CATEGORY.match(category) else ''
         title = re.sub(r'[\x00-\x1f]+', ' ', str(raw.get('title') or '')).strip()[:40] or _title(part) or category.capitalize()
         taken.add((position, quote))
-        ambiguous = len(_payment_amounts(part)) > 1 or corrected
+        # A second "taka" with no number the reader knows, or a count next to the money, also needs the owner's eye.
+        unread = sum(word in MONEY_WORDS for word in _flat(part).split()) > 1
+        ambiguous = len(_payment_amounts(part)) > 1 or corrected or unread or bool(COUNTED.search(_norm(part)))
         if ambiguous:
             warnings.append('Two numbers were said here. Check that this is the right amount.')
         memo = ' · '.join(x for x in (title, party if party and party not in title else '') if x)[:200]

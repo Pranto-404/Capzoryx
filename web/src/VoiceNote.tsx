@@ -18,7 +18,7 @@ type Recognition={lang:string;continuous:boolean;interimResults:boolean;start():
 const TYPE:Record<EntryType,string>={expense:T('Money paid'),income:T('Money received'),bill:T('Bill still to pay')};
 const DROPPED:Record<string,string>={
   AMOUNT_NOT_SAID:T('The amount was not clearly said.'),
-  AMBIGUOUS_AMOUNT:T('Say each payment and its amount in a separate sentence.'),
+  AMBIGUOUS_AMOUNT:T('More than one amount was said here. Put a comma between the payments.'),
   AMOUNT_OUT_OF_RANGE:T('This amount is outside the supported range.'),
   BALANCE_ONLY:T('This amount is a balance mentioned in the story.'),
   CURRENCY_MISMATCH:T('Record this payment in a workspace for its currency.'),

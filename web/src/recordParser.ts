@@ -5,12 +5,12 @@ import type {Model,TaggedFields} from './hisabTagger';
  *  suggestion shown to the user for confirmation; nothing is saved until the owner presses Save. */
 const BN='০১২৩৪৫৬৭৮৯';
 export const asciiDigits=(s:string)=>s.replace(/[০-৯]/g,c=>String(BN.indexOf(c)));
-const IN=/\b(?:received|receive|got paid|got|earned|earn|sold|sale|sales|collected|collect|deposit(?:ed)?|income|came in|paid me|pailam|peyechi|pelam|peyesi|nilam)\b|পেয়েছি|পেলাম|বিক্রি|আয়|জমা|গ্রহণ/i;
+const IN=/\b(?:received|receive|got paid|got|earned|earn|sold|sale|sales|collected|collect|deposit(?:ed)?|income|came in|(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)|pailam|peyechi|pelam|peyesi|nilam)\b|পেয়েছি|পেলাম|বিক্রি|আয়|জমা|গ্রহণ/i;
 const TAKEN=/\b(?:niyechi|niyechhi|niyesi|nilam)\b|নিয়েছি|নিয়েছি|নিলাম/i;
 const FROM_SOURCE=/\b(?:from|theke)\b|থেকে/i;
 const NEGATED_RECEIPT=/\b(?:na|nai|not|never)\b|নিইনি|(?<!\S)না(?![\p{L}\p{M}])/iu;
 const isReceipt=(text:string)=>IN.test(text)||TAKEN.test(text)&&FROM_SOURCE.test(text);
-const OUT=/\b(?:paid|pay|spent|spend|bought|buy|purchased|purchase|expense|rent|salary|wages|withdrew|gave|dibo|dilam|diyechi|disi|kinechi|kinlam)\b|দিলাম|দিয়েছি|খরচ|কিনেছি|কিনলাম|ভাড়া|বেতন|পরিশোধ/i;
+const OUT=/\b(?:paid|pay|spent|spend|bought|buy|purchased|purchase|expense|rent|salary|wages|withdrew|gave|give|dibo|dilam|diyechi|disi|kinechi|kinlam)\b|দিলাম|দিয়েছি|খরচ|কিনেছি|কিনলাম|ভাড়া|বেতন|পরিশোধ/i;
 const INVOICE=/\b(?:bill|invoice|payable|owe|owed|due)\b|বাকি|বিল|পাওনা/i;
 const PAID_ALREADY=/\b(?:paid|gave|dilam|diyechi|disi)\b|দিলাম|দিয়েছি|পরিশোধ/i;
 export const looksLikeOpenBill=(text:string)=>INVOICE.test(text)&&!PAID_ALREADY.test(text)&&!isReceipt(text);
@@ -128,8 +128,8 @@ export function parseRecordSentence(raw:string,opts:ParseOptions,tagged?:TaggedF
     const vendor=party;if(!vendor)warnings.push('Add the supplier name before saving.');
     return {...base,kind:'invoice',amount_minor:amount.minor,effective_on:issued,due_on:due,vendor_name:vendor,vendor_id:slug(vendor)||'unknown-vendor',invoice_number:'INV-'+issued.replaceAll('-',''),warnings:[...warnings,'No invoice number was given; one was made up from the date. Please check.']};
   }
-  const direction:'inflow'|'outflow'=tagged&&tagged.direction!=='due'?tagged.direction:inflow&&!outflow?'inflow':outflow&&!inflow?'outflow':/\b(?:paid me|from)\b/i.test(text)?'inflow':'outflow';
-  if(inflow&&outflow&&!/\bpaid me\b/i.test(text))warnings.push('Check the direction: it could be money in or money out.');
+  const direction:'inflow'|'outflow'=tagged&&tagged.direction!=='due'?tagged.direction:inflow&&!outflow?'inflow':outflow&&!inflow?'outflow':/\b(?:(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)|from)\b/i.test(text)?'inflow':'outflow';
+  if(inflow&&outflow&&!/\b(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)\b/i.test(text))warnings.push('Check the direction: it could be money in or money out.');
   const future=date>todayIso;
   if(future)warnings.push('The date is in the future, so this is saved as planned.');
   return {...base,kind:'cash',direction,status:future?'scheduled':'cleared',amount_minor:amount.minor,effective_on:date,vendor_name:party||undefined,memo:party&&!explicit?memo:memo,warnings,confidence:explicit?0.9:0.8};
