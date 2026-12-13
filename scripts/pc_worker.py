@@ -3,7 +3,7 @@
   python scripts/pc_worker.py init                     make the key once; prints the public half for CAPZORYX_PC_PUBLIC_KEY
   python scripts/pc_worker.py run                      ask the API for work until Ctrl+C
 
-Two models share the work. Hisab-LM v2 answers short questions about the owner's own figures, where it measured best. Gemma 3 12B
+Two models share the work. Hisab-LM v3 answers short questions about the owner's own figures, where it measured best. Gemma 3 12B
 writes long answers and general advice, where a small model knows too little. Both fit on a 16 GB card together.
 """
 import argparse
@@ -85,7 +85,7 @@ def run(api, model, large):
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument('command', choices=('init', 'run'))
-    cli.add_argument('--model', default='hisab-lm-v2')
+    cli.add_argument('--model', default='hisab-lm-v3')
     cli.add_argument('--large', default='gemma3:12b', help='for long answers and general advice; give the same name twice to use one model')
     cli.add_argument('--api', default=API)
     options = cli.parse_args()

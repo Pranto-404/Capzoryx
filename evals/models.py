@@ -157,7 +157,7 @@ def main():
     p.add_argument('--url', default='http://127.0.0.1:11434')
     p.add_argument('--hardware', default='')
     p.add_argument('--out', type=Path, default=HERE / 'results/models.json')
-    p.add_argument('--second', action='store_true', help='use the second set, written after the last model was trained')
+    p.add_argument('--second', action='store_true', help='use the second set, written after Hisab-LM v2 was trained and before v3')
     p.add_argument('--keep', action='store_true', help='keep the other models already in the report and replace only these')
     args = p.parse_args()
     folder = 'second/' if args.second else ''
