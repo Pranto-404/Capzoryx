@@ -36,8 +36,9 @@ export default function App() {
     return ()=>{window.removeEventListener('online',connected);window.removeEventListener('offline',disconnected);};
   },[]);
 
-  // The Android app opens the last account straight away (also offline); the server check below confirms or ends it.
-  const [auth,setAuthState]=useState<{session:Session}|null>(()=>{const s=savedSession();if(s)cacheScope(s);return s?{session:s}:null;});
+  // A refresh, and the installed app, open the last account straight away; the server check below confirms or ends it.
+  // The website without a connection cannot fetch the workspace code, so there it waits and offers offline recording.
+  const [auth,setAuthState]=useState<{session:Session}|null>(()=>{const s=online||installedApp?savedSession():null;if(s)cacheScope(s,false);return s?{session:s}:null;});
   // Answers asked for early belong to the session being restored. A new sign-in or another workspace must never see them.
   const setAuth=(value:{session:Session}|null,restored=false)=>{if(!restored)dropEarly();if(value){keepSession(value.session);cacheScope(value.session);noteSignedIn(true);}setAuthState(value);};
   // Someone was signed in here last time: show the logo, not the public page, until the server has answered.

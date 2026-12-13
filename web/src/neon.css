@@ -24,7 +24,7 @@
   --grid: rgba(6, 92, 52, .05); --glow-a: .2;
   --lift: 0 0 0 1px rgba(10, 50, 30, .05), 0 1px 2px rgba(10, 50, 30, .06), 0 18px 32px -24px rgba(10, 50, 30, .34);
   --lift-2: 0 0 0 1px rgba(10, 50, 30, .07), 0 2px 4px rgba(10, 50, 30, .08), 0 24px 40px -24px rgba(10, 50, 30, .4);
-  --logo-tile: #04140b; --logo-mark: #39ff8f; --logo-coin: #c9ff4a; --logo-edge: rgba(57, 255, 143, 0);
+  --logo-tile: #04140b; --logo-edge: rgba(57, 255, 143, 0);
   --r: 22px; --r-2: 14px;
   --ease: cubic-bezier(.16, 1, .3, 1);
   --sans: 'Anek Bangla', 'Hind Siliguri', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -229,8 +229,6 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 
 /* =====================================================================  Logo */
 .logo-mark .logo-tile { fill: var(--logo-tile); stroke: var(--logo-edge); stroke-width: 1.2; }
-.logo-mark .logo-road { stroke: var(--logo-mark); }
-.logo-mark .logo-coin { fill: var(--logo-coin); }
 
 /* =====================================================================  Motion */
 /* page change inside the app: the frame holds still, only the page moves */
@@ -245,12 +243,6 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
   :root[data-theme] #workspace.page-enter > * { animation: none; }
 }
 
-/* =====================================================================  Opening logo */
-/* The road draws itself from the coin, then the coin lands; the page takes over as soon as it is ready. */
-@media (prefers-reduced-motion: no-preference) {
-  .brand .logo-road { stroke-dasharray: 1; animation: neon-draw-in 1.1s .2s var(--ease) both; }
-  .brand .logo-coin { transform-box: fill-box; transform-origin: center; animation: neon-coin .5s 1s var(--ease) both; }
-}
 @keyframes neon-draw { to { stroke-dashoffset: 0; } }
 @keyframes neon-draw-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes neon-coin { from { scale: 0; opacity: 0; } 70% { scale: 1.25; opacity: 1; } to { scale: 1; } }
@@ -358,3 +350,56 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
 @media (max-width: 480px) { .lender-months :is(td, th) { padding: 8px 6px; font-size: 12px; } .lender-months small { display: block; } }
 .lender-note { padding: 0 6px; }
 @media print { .lender-print, .lender-page > header .language-picker, .lender-page > header select { display: none; } .lender-page .panel { break-inside: avoid; box-shadow: none; } }
+
+/* =====================================================================  Passport: a card you can tilt and turn over */
+.pp { display: grid; justify-items: center; gap: 14px; min-width: 0; }
+.pp-scene { width: 100%; max-width: 560px; perspective: 1500px; padding: 6px 4px 20px; touch-action: pan-y; }
+.pp-card { display: grid; transform-style: preserve-3d; transform: rotateX(calc((.36 - var(--ly, .36)) * -13deg)) rotateY(calc((var(--lx, .5) - .5) * 15deg)); transition: transform .28s ease-out; }
+.pp-card.turned { transform: rotateX(calc((.36 - var(--ly, .36)) * -13deg)) rotateY(calc((var(--lx, .5) - .5) * 15deg + 180deg)); }
+.pp-card:not(:hover) { transition: transform .6s var(--ease); }
+.pp-face { --pp-2: #c6e2d3; --pp-3: #9dc2af; grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; gap: 18px; min-width: 0; padding: 26px 78px 16px 28px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; color: #effdf5; border-radius: 20px; background: linear-gradient(150deg, #11503a, #0b3325 48%, #0d3f2d); box-shadow: inset 0 1px 0 rgba(210, 255, 232, .22), inset 0 0 0 1px rgba(160, 255, 208, .1), 0 3px 4px rgba(0, 0, 0, .3), 0 34px 46px -26px rgba(0, 20, 10, .7); }
+.pp-face.pp-back { transform: rotateY(180deg); padding-right: 28px; }
+.pp-face > :not(.pp-waves):not(.pp-foil) { position: relative; margin: 0; }
+.pp-face::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(420px circle at calc(var(--lx, .25) * 100%) calc(var(--ly, 0) * 100%), rgba(225, 255, 240, .15), transparent 70%); }
+.pp-waves { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #86ffc3; stroke-width: .8; opacity: .13; }
+.pp-foil { position: absolute; top: 0; bottom: 0; right: 26px; width: 30px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='34' fill='none'%3E%3Cpath d='M14.700 8.500A8.500 8.500 0 1 0 23.500 17.300' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M24.500 7.500L15 12l4 1.500 1.500 4z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 30px 34px, linear-gradient(115deg, #e6fff2, #8fe9ff 14%, #e6ffb0 28%, #59eda5 42%, #cdc9ff 56%, #9ffbd0 70%, #f7ffd9 84%, #e6fff2) calc(var(--lx, .4) * 260% + var(--ly, .4) * 90%) 0 / 420% 100%; background-blend-mode: overlay, normal; opacity: .82; box-shadow: -1px 0 0 rgba(255, 255, 255, .35), 1px 0 0 rgba(0, 0, 0, .2); transition: background-position .28s ease-out; }
+:root[data-theme] .pp-face small { color: var(--pp-2); font-size: 14px; }
+.pp-head { display: flex; align-items: center; gap: 13px; line-height: 1.35; } .pp-head > div { min-width: 0; } .pp-head b, .pp-head small { display: block; } .pp-head b { font-size: 17px; }
+.pp-main small { display: block; } .pp-main strong { display: block; font-size: clamp(27px, 7.6vw, 38px); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pp .pp-facts > div { display: block; padding: 0; border: 0; } .pp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; } .pp .pp-facts dt { color: var(--pp-3); font-size: 14px; } .pp .pp-facts dd { margin: 0; text-align: start; font-size: 18px; font-weight: 640; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pp-foot { display: flex; align-items: center; gap: 18px; } .pp-foot > div { flex: 1; min-width: 0; line-height: 1.4; } .pp-foot p { margin: 8px 0 0; } .pp-foot small { display: block; }
+.pp-qr { flex: none; display: block; width: 104px; height: 104px; border-radius: 10px; background: #f1fff7; } .blank .pp-qr { background: none; border: 2px dashed rgba(190, 255, 220, .35); }
+.pp-seal { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 8px; border-radius: 20px; background: #6df5ad; color: #04170c; font-size: 14px; font-weight: 650; } .pp-seal .ui-icon { width: 16px; height: 16px; stroke-width: 3; }
+.pp-life { display: block; height: 5px; margin: 8px 0 6px; border-radius: 5px; background: rgba(190, 255, 220, .18); overflow: hidden; } .pp-life i { display: block; height: 100%; border-radius: 5px; background: #6df5ad; }
+.pp .pp-face .pp-lines { margin-right: 0; padding-top: 11px; border-top: 1px solid rgba(190, 255, 220, .14); overflow: hidden; white-space: nowrap; font: 500 11.5px/1.7 var(--mono) !important; letter-spacing: .05em; color: var(--pp-2); opacity: .7; }
+.pp .pp-mono { font-family: var(--mono); font-size: .78em; letter-spacing: 0; }
+.pp-tick { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #6df5ad; color: #04170c; } .pp-tick .ui-icon { width: 24px; height: 24px; }
+.pp-steps { padding-left: 22px; display: grid; gap: 8px; line-height: 1.45; } .pp-face .pp-note { display: flex; gap: 10px; align-items: flex-start; margin-top: auto; padding-bottom: 8px; color: var(--pp-2); font-size: 15px; } .pp-note .ui-icon { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.pp-turn { display: inline-flex; align-items: center; gap: 8px; } .pp-turn .ui-icon { width: 17px; height: 17px; }
+.pp-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 34px; align-items: start; }
+.pp-right h2 { margin-top: 8px; } .pp-right .actions { margin-top: 18px; } .pp-right .pp-more { margin-top: 10px; }
+.pp-ask { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: var(--ctl); } .pp-ask p { margin: 0; } .pp-ask .actions { margin-top: 14px; }
+.pp-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+:root[data-theme] .pp-list button { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; width: 100%; text-align: left; background: var(--ctl); color: var(--ink); border: 0; box-shadow: none; } :root[data-theme] .pp-list button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--neon-ink); }
+.passport-page { max-width: 620px; margin: 0 auto; padding: 30px 18px 48px; text-align: center; } .passport-page .pp-face, .passport-page .panel { text-align: left; }
+.pp-ok { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 8px 18px 8px 14px; border-radius: 30px; background: rgba(var(--neon-rgb), .14); color: var(--neon-ink); font-weight: 650; } .pp-ok .ui-icon { width: 20px; height: 20px; stroke-width: 2.6; }
+.passport-print { margin-top: 10px; }
+@media (max-width: 900px) { .pp-page { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+@media (max-width: 480px) { .pp-face { padding: 20px 52px 14px 18px; gap: 14px; } .pp-foil { right: 14px; width: 24px; background-size: 24px 28px, 420% 100%; } .pp-face.pp-back { padding-right: 18px; } .pp .pp-face .pp-lines { font-size: 9.5px !important; letter-spacing: 0; } .pp-foot { gap: 13px; } .pp-qr { width: 88px; height: 88px; } .pp .pp-facts dd { font-size: 16px; } .pp-facts { gap: 10px 12px; } .pp-right .actions > * { flex: 1 1 140px; } }
+@media (prefers-reduced-motion: reduce) { .pp-card { transition: none !important; } }
+@media print { .passport-print, .pp-turn, .pp-back, .pp-ok { display: none !important; } .pp-card { transform: none !important; } .pp-face { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none; } .passport-page { padding: 0; } }
+
+/* Live figures are on the way while the saved ones are already on screen: a thin line, nothing moves. */
+.sync-line { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; margin: 0; overflow: hidden; background: rgba(var(--neon-rgb), .16); }
+.sync-line::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 34%; border-radius: 3px; background: linear-gradient(90deg, #1fe08a, #c9ff4a); animation: sync-run 1.1s ease-in-out infinite; }
+@keyframes sync-run { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* =====================================================================  Buttons: one size in a row, icons in the middle */
+button > span > .ui-icon:only-child { display: block; } button > span:has(> .ui-icon:only-child) { display: grid; place-items: center; line-height: 0; }
+.header-actions .theme-toggle > span[aria-hidden] { display: grid; place-items: center; line-height: 0; }
+:root[data-theme] a.button { min-height: 44px; padding: 10px 17px; font-size: 1rem; font-weight: 640; line-height: 1.3; }
+:root[data-theme] a.button.small, :root[data-theme] a.button.small-button { min-height: 38px; padding: 7px 13px; font-size: 14px; }
+:root[data-theme] .app-sheet-grid a.button { font-size: 12px; padding: 10px 6px; }
+:root[data-theme] .chat-chip { min-height: 46px; }
+@media (max-width: 760px) { :root[data-theme] .metric-source { min-height: 40px; } }
+@media (min-width: 761px) { :root[data-theme] .shell > aside .identity select, :root[data-theme] .shell > aside .identity > button.secondary { height: 42px; min-height: 42px; margin: 0; } }

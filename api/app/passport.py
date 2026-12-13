@@ -50,6 +50,11 @@ def signer():
         sec.fail(503, 'PASSPORT_SIGNER_UNAVAILABLE')
 
 
+def card(report):
+    """What the owner's own page draws. The public link still checks the signature of the stored text."""
+    return {k: v for k, v in report.items() if k != 'chain_head'}
+
+
 @router.post('/passport/create', status_code=201)
 def create(actor=Depends(principal), db=Depends(db_connection)):
     with sec.transaction(db):
@@ -77,16 +82,16 @@ def create(actor=Depends(principal), db=Depends(db_connection)):
                    (report['id'], current.business_id, (ds.as_of-start).days+1, encoded, report['chain_head'],
                     signature, key_id, issued, report['expires_at']))
         sec.audit(db, current, str(uuid.uuid4()), 'PASSPORT_ISSUED', {'expires_at': report['expires_at']})
-    return {'id': report['id'], 'expires_at': report['expires_at'], 'simulation_only': True}
+    return {**card(report), 'simulation_only': True}
 
 
 @router.get('/passport/list')
 def active(actor=Depends(principal), db=Depends(db_connection)):
     if actor.role != 'owner':
         sec.fail(403, 'OWNER_REQUIRED')
-    rows = db.execute('SELECT id, expires_at FROM passports WHERE business_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC',
+    rows = db.execute('SELECT summary_json FROM passports WHERE business_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC',
                       (actor.business_id, sec.now()))
-    return {'passports': [{'id': row[0], 'expires_at': row[1]} for row in rows], 'simulation_only': True}
+    return {'passports': [card(json.loads(row[0])) for row in rows], 'simulation_only': True}
 
 
 class Revoke(Contract):

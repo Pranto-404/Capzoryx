@@ -221,7 +221,7 @@ def set_email(body: EmailSet, actor=Depends(principal), db=Depends(db_connection
     if mailer.configured() and mailer.reserve(email):
         code = issue_code(db, 'verify', account + ':' + email)
         sent = mailer.send(email, *mailer.code_message('verify', code))
-    return dict(sent=sent, email_service=mailer.configured(), simulation_only=True)
+    return dict(sent=sent, email_service=mailer.usable(), simulation_only=True)
 
 
 class CodeBody(Exact):
@@ -361,6 +361,7 @@ class ResetRequest(Exact):
 def reset_request(body: ResetRequest, request: Request, db=Depends(db_connection)):
     browser_origin(request)
     rate(request, db, 'reset', 5, 20, 30)
+    # configured(), not usable(): a refusal caused by this very request would tell a stranger that the address is registered.
     if not mailer.configured():sec.fail(503, 'EMAIL_NOT_CONFIGURED')
     try:email = normalize_email(body.email)
     except ValueError:sec.fail(422, 'INVALID_EMAIL')

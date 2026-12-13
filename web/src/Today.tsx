@@ -94,7 +94,8 @@ export function TodayTop({snapshot,month,events,invoices,decisions,scope,owner,s
   const {money}=useCurrency();
   const voice=useVoice();
   const [span,setSpan]=useState<7|30>(30);
-  const [named,setNamed]=useState(false);
+  // The figure counts up the first time the app opens; after a refresh it is there at once.
+  const [named,setNamed]=useState(()=>document.documentElement.classList.contains('boot-again'));
   useEffect(()=>{setNamed(true);},[]);
   const short=month?.days.find(d=>d.date===month.first_shortfall_on);
   const say=t('You have {cash} in hand.',{cash:money(snapshot.balance_minor)})+' '+(!month?'':short?t('Cash falls below your safe limit on {date}.',{date:formatDate(short.date)}):t('Cash stays above your safe limit for the next 30 days.'));
