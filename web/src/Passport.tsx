@@ -4,7 +4,7 @@ import {Icon} from './Icon';
 import {Logo} from './Logo';
 import {t, useI18n} from './i18n';
 import {currencyDigits} from './api';
-import {formatDate, formatTime} from './format';
+import {formatCount, formatDate, formatTime} from './format';
 
 type Send = <T>(path: string, body?: unknown) => Promise<T>;
 type Summary = {id:string; key_id:string; format:string; start:string; as_of:string; issued_at:number; expires_at:number;
@@ -71,7 +71,7 @@ export function PassportCard({report,verified=false}:{report:Summary|null;verifi
           <dl className="pp-facts"><div><dt>{t('Money received')}</dt><dd>{value(report?.receipts_minor)}</dd></div><div><dt>{t('Money spent')}</dt><dd>{value(report?.expenses_minor)}</dd></div></dl>
           <div className="pp-foot">{qr?<img className="pp-qr" src={qr} width="104" height="104" alt={t('QR code to check the current passport')}/>:<span className="pp-qr" aria-hidden="true"/>}
             <div>{report?<><span className="pp-seal"><Icon name="check"/>{verified?t('Signature verified'):t('Signed')}</span>
-              <p>{t('Valid until {date}',{date:until})}</p><span className="pp-life" aria-hidden="true"><i style={{width:`${life}%`}}/></span><small>{t('{count} days left',{count:days})}</small></>
+              <p>{t('Valid until {date}',{date:until})}</p><span className="pp-life" aria-hidden="true"><i style={{width:`${life}%`}}/></span><small>{t('{count} days left',{count:formatCount(days)})}</small></>
               :<p>{t('Create your passport and it appears here, ready to share.')}</p>}</div></div>
           <p className="pp-lines" aria-hidden="true">{`CZ<CASHFLOW<PASSPORT${'<'.repeat(30)}`}<br/>{report?`${report.id.slice(0,16).toUpperCase()}<${report.currency}<${report.as_of.replaceAll('-','')}${'<'.repeat(20)}`:'<'.repeat(50)}</p>
         </section>

@@ -12,6 +12,7 @@ export function roleLabel(role:string):string{
     default:return role;
   }
 }
+export const formatCount=(n:number)=>n.toLocaleString(locale());
 export const formatTime=(ts:number)=>new Date(ts*1000).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'});
 export const formatDate=(iso:string)=>{const d=new Date(iso+'T00:00:00');return Number.isNaN(d.getTime())?iso:d.toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'});};
 export const shortDate=(iso:string)=>{const d=new Date(iso+'T00:00:00');return Number.isNaN(d.getTime())?iso:d.toLocaleDateString(locale(),{day:'numeric',month:'short'});};
