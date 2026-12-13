@@ -12,7 +12,7 @@ import type {BusinessView} from './BusinessSetup';
 
 type Request=<T>(path:string,body?:unknown)=>Promise<T>;
 type Lists={workspaces:WorkspaceItem[];cleared:WorkspaceItem[]};
-export type SettingsProps={connections?:ReactNode;onBusinessSaved?:(view:BusinessView)=>void;session:Session;profile:Profile|null;request:Request;reloadProfile:()=>Promise<void>;changeSession:(s:Session)=>void;lists:Lists;reloadLists:()=>Promise<void>;onExportPdf:()=>Promise<void>;onExportJson:()=>Promise<void>;exporting:boolean;cloudAvailable:boolean;voiceNoteSpeech:boolean};
+export type SettingsProps={connections?:ReactNode;limits?:ReactNode;onBusinessSaved?:(view:BusinessView)=>void;session:Session;profile:Profile|null;request:Request;reloadProfile:()=>Promise<void>;changeSession:(s:Session)=>void;lists:Lists;reloadLists:()=>Promise<void>;onExportPdf:()=>Promise<void>;onExportJson:()=>Promise<void>;exporting:boolean;cloudAvailable:boolean;voiceNoteSpeech:boolean};
 const tabs=['Profile','Connections','Security','Sharing','Data'] as const;
 type Tab=typeof tabs[number];
 const tabNames:Record<Tab,string>={Profile:T('Profile'),Connections:T('Connections'),Security:T('Password & 2-step'),Sharing:T('Sharing'),Data:T('Data & workspaces')};
@@ -37,7 +37,7 @@ export default function Settings(props:SettingsProps){
   return <div className="settings">
     <div className="settings-head"><Avatar profile={profile} name={name} size={56}/><div><h2>{name}</h2><p className="muted">{profile?.email||session.username}</p></div></div>
     <div className="settings-tabs" role="tablist" aria-label={t('Settings sections')}>{tabs.filter(tb=>tb!=='Connections'||!!props.connections).map(tb=><button key={tb} role="tab" aria-selected={tab===tb} className={tab===tb?'active':'secondary'} onClick={()=>setTab(tb)}>{t(tabNames[tb])}</button>)}</div>
-    {tab==='Profile'&&<ProfileTab {...props}/>}
+    {tab==='Profile'&&<>{props.limits}<ProfileTab {...props}/></>}
     {tab==='Connections'&&props.connections}
     {tab==='Security'&&<><SecurityTab {...props}/><AppDevices request={props.request}/></>}
     {tab==='Sharing'&&<SharingTab {...props}/>}

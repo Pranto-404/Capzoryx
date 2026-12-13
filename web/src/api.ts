@@ -65,7 +65,7 @@ const friendly: Record<string,string> = {
   INVOICE_FIELDS_REQUIRED:T('A bill needs a supplier, a bill number and a due date.'),
   WORKSPACE_LIMIT_REACHED:T('You already have the most workspaces one account can hold.'),
   WORKSPACE_NOT_EMPTY:T('This workspace already has records, so this can no longer be changed.'),
-  PAYMENT_LIMIT_EXCEEDED:T('This bill is above your payment limit.'),
+  PAYMENT_LIMIT_EXCEEDED:T('This bill is above your payment limit. You can change the limit in Settings.'),
   PAYEE_NOT_ALLOWLISTED:T('This supplier is not on your trusted list yet.'),
   INDEPENDENT_HUMAN_EXECUTOR_REQUIRED:T('The approver must record this payment, not the person who prepared it.'),
   EMPLOYEE_LIMIT_REACHED:T('You have reached the most staff a workspace can hold.'),

@@ -40,7 +40,7 @@ GUIDE = {
         'en': 'Open Shop counter and tap the notes when someone pays; the phone says the amount aloud and the sale goes into your books. Switch to Home money to write down what you take home.',
         'bl': 'Shop counter khule keu taka dile note-gula chapun; phone taka-r poriman bole dey ar bikri hisab-e jay. Ghore neya taka Home money-te likhun.',
         'bn': 'Shop counter খুলে কেউ টাকা দিলে নোটগুলো চাপুন; ফোন টাকার পরিমাণ বলে দেয় আর বিক্রি হিসাবে যায়। ঘরে নেওয়া টাকা Home money-তে লিখুন।'}),
-    'goals': (('goal', 'goals', 'box', 'boxes', 'save', 'saving', 'jomano', 'jomabo', 'লক্ষ্য', 'জমাব', 'জমানো'), 'Goals', {
+    'goals': (('goal', 'goals', 'box', 'boxes', 'save', 'saving', 'jomano', 'jomabo', 'jomar', 'baksho', 'বাক্স', 'লক্ষ্য', 'জমাব', 'জমানো'), 'Goals', {
         'en': 'Open Goal boxes, name what you are saving for and its price, then put money in. The box shows the date it fills at your weekly amount. The money stays in your cash; the box only marks it.',
         'bl': 'Goal boxes khule ki kinben ar dam likhun, tarpor taka rakhun. Proti shoptahe koto rakhle kobe bhorbe ta dekhabe. Taka apnar cash-ei thake, box shudhu alada kore dekhay.',
         'bn': 'Goal boxes খুলে কী কিনবেন আর দাম লিখুন, তারপর টাকা রাখুন। সপ্তাহে কত রাখলে কবে ভরবে তা দেখাবে। টাকা আপনার নগদেই থাকে, বাক্স শুধু আলাদা করে দেখায়।'}),
@@ -92,6 +92,10 @@ GUIDE = {
         'en': 'Settings → Connections → Share with a lender. You choose what the bank sees and for how long; it gets totals and a band from A to D, never names. You send one link that opens the report. A signed cash-flow passport with a QR code is the other way.',
         'bl': 'Settings → Connections → Share with a lender. Bank ki dekhbe ar koto din, apni thik korben; tara mot hisab ar A theke D band dekhe, kono naam noy. Ekta link pathaben, sheta khullei report. QR code shoho cash-flow passport o dite paren.',
         'bn': 'Settings → Connections → Share with a lender। ব্যাংক কী দেখবে আর কত দিন, আপনি ঠিক করবেন; তারা মোট হিসাব আর A থেকে D ব্যান্ড দেখে, কোনো নাম নয়। একটি লিংক পাঠাবেন, খুললেই রিপোর্ট। QR কোডসহ ক্যাশ-ফ্লো পাসপোর্টও দিতে পারেন।'}),
+    'limits': (('limit', 'limits', 'reserve', 'safe', 'shima', 'sima', 'nirapod', 'সীমা', 'রিজার্ভ', 'নিরাপদ'), 'Settings', {
+        'en': 'Open Settings; "Your safe limits" is at the top. Write the cash you always want to keep in hand and the largest payment that may be approved, then press Save limits.',
+        'bl': 'Settings khulun; upore "Your safe limits" ache. Shob shomoy hate koto taka rakhte chan ar shobcheye boro kon payment approve kora jabe ta likhe Save limits chapun.',
+        'bn': 'সেটিংস খুলুন; উপরে "আপনার নিরাপদ সীমা" আছে। সব সময় হাতে কত টাকা রাখতে চান আর সবচেয়ে বড় কোন পেমেন্ট অনুমোদন করা যাবে তা লিখে "সীমা সেভ করুন" চাপুন।'}),
     'team': (('team', 'member', 'invite', 'share', 'sharing', 'staff', 'accountant', 'bookkeeper', 'manager', 'lok', 'karmochari', 'kormochari', 'সদস্য', 'শেয়ার'), 'Settings', {
         'en': 'Settings → Sharing → invite a person as approver, bookkeeper or viewer. Each role sees and does only what it should; you can remove access anytime.',
         'bl': 'Settings → Sharing theke kauke approver, bookkeeper ba viewer hishebe invite korun. Proti role shudhu nijer kaj korte pare; jokhon khushi access batil korte paren.',
@@ -121,6 +125,7 @@ PAGE_LABEL = {'Data': 'Add records', 'Invoices': 'Bills to pay', 'Cash flow': 'L
               'Payroll': 'Salaries', 'Audit': 'Activity', 'Settings': 'Settings', 'Customers': 'Customers', 'Research': 'Research', 'Passport': 'Passport',
               'Counter': 'Shop counter', 'Goals': 'Goal boxes', 'Stock': 'Stock', 'Story': 'Your month', 'Business': 'Business setup'}
 
+WHERE = {'kothay', 'kothai', 'kothaye'}  # "where", not "kotha" (speech)
 ADVICE = re.compile(r'\b(?:bara\w*|kom[ai]\w*|kinbo|tulbo|uchit|should|worth)\b|বাড়া|কমা|কিনব|তুলব|উচিত', re.I)
 
 
@@ -128,7 +133,7 @@ def match(normalized, tokens, text):
     """The guide entry a how-to question is about, or None."""
     best, score = None, 0
     for key in sorted(GUIDE, key=lambda k: k in GENERIC):
-        hits = sum(1 for k in GUIDE[key][0] if k in tokens or (len(k) > 4 and any(t.startswith(k) for t in tokens)))
+        hits = sum(1 for k in GUIDE[key][0] if k in tokens or (len(k) > 4 and any(t.startswith(k) and t not in WHERE for t in tokens)))
         if hits > score:
             best, score = key, hits
     # A how-to cue and one feature word, or two feature words on their own ("khata er page er chobi").

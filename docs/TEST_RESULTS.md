@@ -57,6 +57,10 @@ built from the committed reports in [`evals/results/`](../evals/results/).
 - **Every button again:** a script pressed the buttons on all 20 pages at desktop size and checked phone width for sideways scroll. Fixed: the Business setup page opened
   scrolled down, a list on the Shop counter broke on phones, overdue-customer notices opened the wrong page, and four Bangla phrases held letters from other scripts.
 
+- **A setting that was missing:** the guide told owners to set their safety reserve in Settings, but there was no place to do it, and a bill above
+  100,000 in the shop's currency could never be approved. Owners can now set both limits. Each change is in the signed history, and a payment that is
+  already waiting is checked again against the new limit. Tests: `api/tests/test_safe_limits.py`.
+
 The rest of this page is the full audit of 24 November 2026.
 
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same

@@ -8,7 +8,7 @@ from pydantic import Field
 from api.app import security as sec
 from api.app.services import record_notes
 from api.app.accounts import today_bd
-from api.app.contracts import Contract, PositiveMinor, ISODate, RecordId, Currency
+from api.app.contracts import Contract, Minor, PositiveMinor, ISODate, RecordId, Currency
 from api.app.routes import db_connection, principal
 from api.app.services.finance import validated, fingerprint, snapshot
 
@@ -229,3 +229,25 @@ def set_currency(body:WorkspaceCurrency,actor=Depends(principal),db=Depends(db_c
         db.execute('UPDATE security_policies SET reserve_minor=0,payment_limit_minor=? WHERE business_id=?',(100000*scale(new.currency),current.business_id))
         sec.audit(db,current,'currency-'+uuid.uuid4().hex,'CURRENCY_CHANGED',dict(previous_currency=previous.currency,currency=new.currency,dataset_sha256=fingerprint(new),reserve_minor=0,payment_limit_minor=100000*scale(new.currency)))
     return dict(simulation_only=True)
+
+
+class SafeLimits(Contract):
+    reserve_minor: Minor
+    payment_limit_minor: PositiveMinor
+
+
+@router.post('/workspace/limits')
+def set_limits(body: SafeLimits, actor=Depends(principal), db=Depends(db_connection)):
+    """The cash an owner never wants to go below, and the largest bill one approval may cover."""
+    from api.app.receivables import owner_transaction
+    with owner_transaction(db, actor) as owner:
+        before = db.execute('SELECT reserve_minor,payment_limit_minor FROM security_policies WHERE business_id=?', (owner.business_id,)).fetchone()
+        if before is None:
+            sec.fail(409, 'POLICY_NOT_CONFIGURED')
+        if tuple(before) != (body.reserve_minor, body.payment_limit_minor):
+            db.execute('UPDATE security_policies SET reserve_minor=?,payment_limit_minor=? WHERE business_id=?',
+                       (body.reserve_minor, body.payment_limit_minor, owner.business_id))
+            sec.audit(db, owner, 'limits-' + uuid.uuid4().hex, 'LIMITS_CHANGED',
+                      dict(reserve_minor=body.reserve_minor, payment_limit_minor=body.payment_limit_minor,
+                           previous_reserve_minor=before[0], previous_payment_limit_minor=before[1]))
+    return dict(reserve_minor=body.reserve_minor, payment_limit_minor=body.payment_limit_minor, simulation_only=True)
