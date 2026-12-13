@@ -22,14 +22,21 @@ def main():
     # Every reachable committed blob once;no matching content is emitted.
     objects=git('rev-list','--objects','--all').splitlines()
     seen=set()
+    # One git process answers for every object, instead of two new processes for each.
+    reader=subprocess.Popen(['git','cat-file','--batch'],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
     for entry in objects:
         parts=entry.split(b' ',1)
         if len(parts)!=2:continue
         sha,name=parts
-        if sha in seen or git('cat-file','-t',sha.decode()).strip()!=b'blob':continue
-        seen.add(sha);data=git('cat-file','blob',sha.decode());scanned+=1
+        if sha in seen:continue
+        reader.stdin.write(sha+b'\n');reader.stdin.flush()
+        _,found,size=reader.stdout.readline().split()
+        data=reader.stdout.read(int(size));reader.stdout.read(1)
+        if found!=b'blob':continue
+        seen.add(sha);scanned+=1
         for kind,pattern in PATTERNS.items():
             if pattern.search(data):candidates.append({'scope':'history','object':sha.decode(),'path':name.decode(errors='replace'),'kind':kind})
+    reader.stdin.close();reader.wait()
     names=git('ls-files','-z').decode().split('\0');forbidden=[]
     for name in filter(None,names):
         p=ROOT/name
