@@ -1,7 +1,7 @@
 {
   "run_at": "2026-12-13",
   "checks": [
-    {"name": "Backend tests", "command": "python -m pytest api/tests -q", "result": "1057 passed"},
+    {"name": "Backend tests", "command": "python -m pytest api/tests -q", "result": "1060 passed"},
     {"name": "Web tests", "command": "npm test --prefix web", "result": "69 passed"},
     {"name": "Type check and production build", "command": "npm run build --prefix web", "result": "passed"},
     {"name": "Interface text in 37 languages", "command": "node scripts/check_i18n.cjs", "result": "passed"},
