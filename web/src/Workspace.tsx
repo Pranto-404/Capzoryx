@@ -196,6 +196,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     focusTarget.current=null;
   },[tab]);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
+  const shown=useRef(false);shown.current=!!snapshot;
   const [invoices,setInvoices]=useState<Invoice[]>([]);
   const [events,setEvents]=useState<CashEvent[]>([]);
   const [proposals,setProposals]=useState<Proposal[]>([]);
@@ -246,6 +247,8 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
       if(!mine.signal.aborted)show(data);
     }catch(e){
       if(mine.signal.aborted)return;
+      // A slow or sleeping server must not blank the books that are already on screen.
+      if(shown.current&&!(e instanceof ApiError&&[401,403,404].includes(e.status))){report(e);return;}
       setNextCollection(null);setSnapshot(null);setInvoices([]);setEvents([]);setProposals([]);setAudit(null);setWeek(null);setForecast(null);setBaselineMonth(null);
       const noData=e instanceof ApiError&&e.code==='DATASET_NOT_FOUND';setMissing(noData);if(!noData)report(e);
     }
@@ -265,7 +268,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   useEffect(()=>{
     // StrictMode remounts effects in development; each mount gets its own cancellation scope.
     const controller=new AbortController();scope.current=controller;actionLock.current=false;
-    // The installed app shows the books it saved last time at once; the live ones replace them a moment later.
+    // Show the books saved last time at once; the live ones replace them a moment later.
     const saved=recall<Books>('/workspace');if(saved?.data?.snapshot)show(saved.data);
     void run(refresh);void reloadProfile();void reloadLists();
     void accountRequest<{cloud_assist:boolean;hisab_lm?:boolean;voice_note_speech?:boolean}>('/auth/capabilities',undefined,controller.signal).then(c=>{setCloudAvailable(c.cloud_assist);setHisabAvailable(!!c.hisab_lm);setVoiceNoteSpeech(!!c.voice_note_speech);}).catch(()=>{});
@@ -338,7 +341,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const viewIn=<CurrencyControls key={currency} ready={!!snapshot}/>;
   const body=<>
       {offlineAt>0&&<p className="notice offline-data" role="status">{t('No connection. Showing your data saved on this phone at {time}. Records you add are kept on the phone and sent when you are back online.',{time:new Date(offlineAt).toLocaleString()})}</p>}
-      <div aria-live="polite" role="status">{busy&&<p className="notice">{t('Loading your latest data…')}</p>}{message&&<p className="success">{message}</p>}</div>
+      <div aria-live="polite" role="status">{busy&&(snapshot?<p className="sync-line"><span className="sr-only">{t('Loading your latest data…')}</span></p>:<p className="notice">{t('Loading your latest data…')}</p>)}{message&&<p className="success">{message}</p>}</div>
       {error&&<p className="error" role="alert">{error}</p>}
       {profile&&profile.email&&!profile.email_verified&&profile.email_service&&tab!=='Settings'&&<p className="notice">{t('Verify your email so you can reset your password with a code.')} <button className="link" onClick={()=>setTab('Settings')}>{t('Verify now')}</button></p>}
       {missing&&<p className="notice">{t('Nothing here yet.')} {canAddRecords?<button className="link" onClick={()=>setTab('Data')}>{t('Add your first record')}</button>:t('Ask the owner to add records.')}</p>}

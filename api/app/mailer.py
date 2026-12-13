@@ -64,6 +64,24 @@ def configured():
     return provider() is not None
 
 
+# The provider itself turned the message away (its permission was withdrawn, or the address is gone). Asking again in a
+# minute cannot help, so for a while the app says that codes cannot be sent instead of inviting another try.
+REFUSED_FOR = 600
+_refused = {'until': 0.0}
+
+
+def usable():
+    return configured() and time.monotonic() >= _refused['until']
+
+
+def _answered(kind, ok, status):
+    if ok:_refused['until'] = 0.0
+    else:
+        if status in (401, 403, 404):_refused['until'] = time.monotonic() + REFUSED_FOR
+        log.warning('Email not accepted; provider=%s status=%s', kind, status)
+    return ok
+
+
 def sender():
     raw = os.environ.get('SAFELEDGER_MAIL_FROM') or os.environ.get('SAFELEDGER_SMTP_USER') or ''
     name, address = parseaddr(raw)
@@ -81,17 +99,17 @@ def send(to, subject, text):
             url = os.environ['SAFELEDGER_MAIL_RELAY_URL']
             if not url.startswith('https://script.google.com/'):return False
             r = httpx.post(url, timeout=20, follow_redirects=True, json={'secret': os.environ['SAFELEDGER_MAIL_RELAY_SECRET'], 'to': to, 'subject': subject, 'text': text, 'name': name})
-            return r.status_code == 200 and r.json().get('ok') is True
+            return _answered(kind, r.status_code == 200 and r.json().get('ok') is True, r.status_code)
         if kind == 'brevo':
             r = httpx.post('https://api.brevo.com/v3/smtp/email', timeout=10, follow_redirects=False,
                            headers={'api-key': os.environ['SAFELEDGER_BREVO_API_KEY'], 'accept': 'application/json'},
                            json={'sender': {'name': name, 'email': address}, 'to': [{'email': to}], 'subject': subject, 'textContent': text})
-            return r.status_code in (200, 201, 202)
+            return _answered(kind, r.status_code in (200, 201, 202), r.status_code)
         if kind == 'resend':
             r = httpx.post('https://api.resend.com/emails', timeout=10, follow_redirects=False,
                            headers={'Authorization': 'Bearer ' + os.environ['SAFELEDGER_RESEND_API_KEY']},
                            json={'from': f'{name} <{address}>', 'to': [to], 'subject': subject, 'text': text})
-            return r.status_code in (200, 201, 202)
+            return _answered(kind, r.status_code in (200, 201, 202), r.status_code)
         message = EmailMessage()
         message['From'] = f'{name} <{address}>'
         message['To'] = to

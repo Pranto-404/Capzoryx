@@ -28,9 +28,9 @@ export function Dashboard({scope,more,simple,setSimple,openPage,role,nextCollect
  </>;
 }
 
-/** Counts up to a figure once, so the overview feels alive; the final value is always exact. */
+/** Counts up to a figure the first time the app opens; after a refresh the exact figure is there at once. */
 function CountUp({value,format}:{value:number;format:(minor:number)=>string}){
-  const [shown,setShown]=useState(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches?value:0;}catch{return value;}});
+  const [shown,setShown]=useState(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('boot-again')?value:0;}catch{return value;}});
   useEffect(()=>{
     if(shown===value)return;
     const from=shown,start=performance.now();let raf=0;

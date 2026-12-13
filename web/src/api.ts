@@ -38,7 +38,7 @@ export function client(token: string, signal: AbortSignal, onUnauthorized: () =>
       response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
     } catch (error) {
       if (signal.aborted) throw error;
-      const saved = body === undefined ? recall<T>(path) : null;  // Android app offline: the last data this screen loaded
+      const saved = installedApp && body === undefined ? recall<T>(path) : null;  // Installed app offline: the last data this screen loaded
       if (saved) { window.dispatchEvent(new CustomEvent('capzoryx:offline-data', {detail: saved.at})); return saved.data; }
       throw new ApiError('CONNECTION_FAILED', 0, 'Could not reach the server. Check the connection and retry. A timed-out action may have completed; refresh before retrying.');
     }
