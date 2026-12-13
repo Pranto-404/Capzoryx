@@ -89,6 +89,8 @@ def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
     profile = call('credit_profile')
     assert profile['balance_minor'] == 50_000 and profile['band'] == 'N' and 'lender' not in profile
     assert profile['suggested_max_instalment_minor'] is None
+    # Bill totals are a separate choice, so the summary must not carry them.
+    assert 'obligations' not in profile and '900' not in json.dumps(profile['checks'])
     owed = call('obligations')
     assert owed['overdue_bills_minor'] == 900 and owed['overdue_bills_count'] == 1
     text = json.dumps([profile, owed])
@@ -104,7 +106,7 @@ def test_lender_grant_scope_cache_revocation_and_isolation(world, monkeypatch):
     assert call('credit_profile')['balance_minor'] == 51_000  # a write invalidates the cached view
 
     rest = c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + key})
-    assert rest.status_code == 200 and set(rest.json()) == {'scopes', 'credit_profile', 'obligations'}
+    assert rest.status_code == 200 and set(rest.json()) == {'scopes', 'access_expires_at', 'credit_profile', 'obligations'}
     assert c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + key, 'Origin': 'https://evil.invalid'}).status_code == 403
     owner_key = c.post('/api/workspace/mcp-tokens', json={}).json()['token']
     assert c.get('/api/lender/v1/profile', headers={'Authorization': 'Bearer ' + owner_key}).status_code == 401

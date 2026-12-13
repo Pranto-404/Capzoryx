@@ -115,7 +115,7 @@ def revoke_user(db, user_id):
 
 def authenticate(db, digest):
     """Grant for a token hash, or 401. The owner who granted it must still own an open personal workspace."""
-    row = db.execute("""SELECT g.id,g.business_id,g.scopes,g.lender_name FROM lender_grants g
+    row = db.execute("""SELECT g.id,g.business_id,g.scopes,g.lender_name,g.expires_at FROM lender_grants g
                         JOIN security_users u ON u.user_id=g.created_by AND u.business_id=g.business_id
                         JOIN workspace_meta w ON w.business_id=g.business_id
                         WHERE g.token_hash=? AND g.revoked_at IS NULL AND g.expires_at>?
@@ -124,7 +124,7 @@ def authenticate(db, digest):
     if row is None:
         sec.fail(401, 'INVALID_OR_EXPIRED_LENDER_TOKEN')
     sec.budget(db, 'lender-token:' + row[0], 60)
-    return dict(id=row[0], business=row[1], scopes=set(json.loads(row[2])), lender=row[3])
+    return dict(id=row[0], business=row[1], scopes=set(json.loads(row[2])), lender=row[3], expires_at=row[4])
 
 
 def note_read(db, grant, tool, channel):
@@ -150,7 +150,10 @@ def answer(facts, tool):
     # The lender's own name is not echoed: the owner typed it, and it would reach the lender's AI as if it were data.
     base = dict(currency=facts['currency'], as_of=facts['as_of'])
     if tool == 'credit_profile':
-        return dict(base, **facts['credit'])
+        # Bill totals have their own switch, so they are not slipped in here when the owner left that one off.
+        view = {k: v for k, v in facts['credit'].items() if k != 'obligations'}
+        view['checks'] = [dict(c, figure=None) if c['check'] == 'bills_paid_on_time' else c for c in view['checks']]
+        return dict(base, **view)
     if tool == 'monthly_cash_flow':
         return dict(base, months=facts['months'])
     if tool == 'obligations':
@@ -173,4 +176,4 @@ def rest_profile(request: Request, db=Depends(db_connection)):
         facts, _ = read_cache.books(db, grant['business'])
         out = {tool: answer(facts, tool) for tool in TOOLS if TOOLS[tool][0] in grant['scopes']}
         note_read(db, grant, ','.join(sorted(out)), 'rest')
-    return dict(scopes=sorted(grant['scopes']), **out)
+    return dict(scopes=sorted(grant['scopes']), access_expires_at=grant['expires_at'], **out)

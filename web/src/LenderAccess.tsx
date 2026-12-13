@@ -1,12 +1,13 @@
 import {useState} from 'react';
 import {formatTime} from './format';
+import {nativeBuild} from './apiBase';
 import {t, T} from './i18n';
 
 type Request=<T,>(path:string,body?:unknown)=>Promise<T>;
 type Grant={id:string;lender_name:string;purpose:string;scopes:string[];created_at:number;expires_at:number;
   revoked_at:number|null;last_read_at:number|null;reads:number};
 const SCOPES=[
-  ['credit_profile',T('Credit summary'),T('Monthly averages, five checks, a screening band and a safe instalment ceiling')],
+  ['credit_profile',T('Credit summary'),T('Your balance, monthly averages, five checks, a screening band and a safe instalment ceiling')],
   ['monthly_cash_flow',T('Monthly cash flow'),T('Money in and out for each of the last 12 months')],
   ['obligations',T('Bills and dues'),T('Totals of open and overdue supplier bills. No supplier names')],
   ['verification',T('Proof of records'),T('Audit chain check and how fresh the records are')],
@@ -19,7 +20,8 @@ export function LenderAccess({request}:{request:Request}){
   const [purpose,setPurpose]=useState('');
   const [days,setDays]=useState(30);
   const [scopes,setScopes]=useState<string[]>(SCOPES.map(s=>s[0]));
-  const [token,setToken]=useState('');
+  const [token,setToken]=useState('');const [copied,setCopied]=useState(false);
+  const site=nativeBuild?'https://capzoryx.vercel.app':location.origin,link=site+'/lender#'+token;
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   async function load(){setGrants((await request<{grants:Grant[]}>('/workspace/lender-grants')).grants);}
@@ -33,7 +35,7 @@ export function LenderAccess({request}:{request:Request}){
     <p>{t('Give a bank or SME foundation a read-only credit view for a loan check. They see totals and checks, never your customers, suppliers or single entries. You can stop it any time.')}</p>
     <form onSubmit={e=>{e.preventDefault();void run(async()=>{
       const made=await request<{token:string}>('/workspace/lender-grants',{lender_name:name.trim(),purpose:purpose.trim(),scopes,days});
-      setToken(made.token);setName('');setPurpose('');await load();
+      setToken(made.token);setCopied(false);setName('');setPurpose('');await load();
     });}}>
       <label>{t('Lender name')}<input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={80} placeholder={t('e.g. SME Foundation loan desk')}/></label>
       <label>{t('Why they need it (optional)')}<input value={purpose} onChange={e=>setPurpose(e.target.value)} maxLength={160} placeholder={t('e.g. Working capital loan')}/></label>
@@ -47,8 +49,10 @@ export function LenderAccess({request}:{request:Request}){
         <button type="button" className="secondary" disabled={busy} onClick={()=>void run(load)}>{t('See who has access')}</button></div>
     </form>
     {token&&<div className="lender-token">
-      <label>{t('Send this key to the lender privately. It is shown only once.')}<input type="text" readOnly value={token} spellCheck={false} autoComplete="off" onFocus={e=>e.target.select()}/></label>
-      <p><small>{t('MCP clients connect to {url}. Other systems can call {rest} with the key as a Bearer token.',{url:location.origin+'/api/mcp',rest:location.origin+'/api/lender/v1/profile'})}</small></p>
+      <label>{t('Send this link to the lender privately. It opens the report and is shown only once.')}<input type="text" readOnly value={link} spellCheck={false} autoComplete="off" onFocus={e=>e.target.select()}/></label>
+      <div className="actions"><button type="button" onClick={()=>void navigator.clipboard?.writeText(link).then(()=>setCopied(true))}>{copied?t('Copied'):t('Copy link')}</button><a className="button secondary" href={link} target="_blank" rel="noopener noreferrer">{t('See what they see')}</a></div>
+      <details><summary>{t('For bank software')}</summary><label>{t('Key')}<input type="text" readOnly value={token} spellCheck={false} autoComplete="off" onFocus={e=>e.target.select()}/></label>
+        <p><small>{t('MCP clients connect to {url}. Other systems can call {rest} with the key as a Bearer token.',{url:site+'/api/mcp',rest:site+'/api/lender/v1/profile'})}</small></p></details>
       <button type="button" className="secondary" onClick={()=>setToken('')}>{t('Hide key')}</button></div>}
     {grants&&(grants.length?<ul className="people">{grants.map(g=><li key={g.id}><div><strong>{g.lender_name}</strong>
       <small>{g.scopes.map(s=>t(SCOPES.find(x=>x[0]===s)?.[1]??s)).join(' · ')}</small>

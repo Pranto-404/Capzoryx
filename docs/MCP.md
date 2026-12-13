@@ -10,14 +10,16 @@ For an MCP client supporting stdio, launch `python scripts/mcp_stdio.py` from th
 
 An owner can also share a credit screening view with a lender. In Settings → Connections → **Share with a lender**, the owner types the lender's name, picks what it may see and sets how long access lasts (1 to 90 days). The lender gets a `czl_` key. It is shown once and stored only as a SHA-256 hash. The owner can see when the lender last looked and can stop access at any time. Removing or demoting the owner, the owner leaving, or clearing the workspace ends every grant that owner made.
 
-A lender key works in two places and nowhere else in the API:
+The owner sends the lender one link, `https://capzoryx.vercel.app/lender#czl_…`. It opens a page a loan officer can read and print, with no software to install. The key sits after the `#`, so browsers never send it to a server in the address, and the page removes it from the address bar at once.
+
+Banks with their own software can use the key directly. It works in two places and nowhere else in the API:
 
 - `POST /api/mcp` (Streamable HTTP, `Authorization: Bearer czl_…`). `tools/list` shows only the views the owner shared.
 - `GET /api/lender/v1/profile` (same header), for loan systems that do not speak MCP. It returns every shared view in one JSON object.
 
 | Tool / key | What it contains |
 | --- | --- |
-| `credit_profile` | Averages over the full months on record, five checks with the rule behind each, a screening band, a 30-day forecast and a suggested instalment ceiling |
+| `credit_profile` | The balance, averages over the full months on record, five checks with the rule behind each, a screening band, a 30-day forecast and a suggested instalment ceiling. Bill totals are left out; they have their own switch |
 | `monthly_cash_flow` | Money in and out for up to 12 months. A month with 1 or 2 entries shows no amounts, so single transactions cannot be read from it |
 | `obligations` | Totals of open and overdue supplier bills, plus receivables the owner has entered, labelled unverified |
 | `verification` | Whether the audit chain verified, an approximate record count and how fresh the records are |
