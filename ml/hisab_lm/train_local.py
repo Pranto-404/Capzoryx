@@ -9,10 +9,12 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import time
 from pathlib import Path
 
 import torch
+from huggingface_hub import hf_hub_download
 from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForImageTextToText, AutoProcessor, Trainer, TrainingArguments
 
@@ -109,6 +111,8 @@ def main():
     merged.config.use_cache = True
     merged.save_pretrained(a.out / 'merged', safe_serialization=True)
     processor.save_pretrained(a.out / 'merged')
+    for name in ('tokenizer.model', 'added_tokens.json'):  # Ollama needs both; without them its replies are garbled
+        shutil.copy(hf_hub_download(a.base, name, revision=a.revision), a.out / 'merged' / name)
     (a.out / 'training.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf8')
     print(json.dumps(evidence, indent=1))
 

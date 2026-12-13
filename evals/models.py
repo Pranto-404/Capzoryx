@@ -87,8 +87,8 @@ def answer_case(row):
         system = llm.system_prompt(row['question'], passages=passages)
         row['_known'] = passages
     else:
-        system = llm.system_prompt(row['question'], facts=FACTS)
-        row['_known'] = FACTS
+        system = llm.system_prompt(row['question'], facts=row['facts'])
+        row['_known'] = row['facts']
     return [{'role': 'system', 'content': system}, {'role': 'user', 'content': row['question']}]
 
 
@@ -157,9 +157,12 @@ def main():
     p.add_argument('--url', default='http://127.0.0.1:11434')
     p.add_argument('--hardware', default='')
     p.add_argument('--out', type=Path, default=HERE / 'results/models.json')
+    p.add_argument('--second', action='store_true', help='use the second set, written after the last model was trained')
     p.add_argument('--keep', action='store_true', help='keep the other models already in the report and replace only these')
     args = p.parse_args()
-    rows = [dict(r, job='extract') for r in load('records.jsonl')] + load('answers.jsonl')
+    folder = 'second/' if args.second else ''
+    facts = (HERE / 'fixtures/second/facts.txt').read_text(encoding='utf8').strip() if args.second else FACTS
+    rows = [dict(r, job='extract') for r in load(folder + 'records.jsonl')] + [dict(r, facts=facts) for r in load(folder + 'answers.jsonl')]
     report = dict(run_at=datetime.now(timezone.utc).date().isoformat(), hardware=args.hardware, temperature=0, models=[], cases={})
     if args.keep and args.out.exists():
         old = json.loads(args.out.read_text(encoding='utf8'))

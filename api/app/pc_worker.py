@@ -36,6 +36,7 @@ class Result(Contract):
     text: str = Field(max_length=8000)
     prompt_tokens: int = Field(default=0, ge=0, le=1_000_000)
     completion_tokens: int = Field(default=0, ge=0, le=1_000_000)
+    model: str | None = Field(default=None, pattern=r'^[A-Za-z0-9][A-Za-z0-9._:/-]{1,79}$')
 
 
 def signed_text(stamp, path, body):
@@ -112,6 +113,6 @@ def result(body: Result):
         _seen['at'] = time.monotonic()
         job = _taken.pop(body.id, None)
         if job:
-            job.update(text=body.text, usage=dict(prompt_tokens=body.prompt_tokens, completion_tokens=body.completion_tokens))
+            job.update(text=body.text, usage=dict(prompt_tokens=body.prompt_tokens, completion_tokens=body.completion_tokens, model=body.model))
             job['done'].set()
     return dict(used=bool(job))

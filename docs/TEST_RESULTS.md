@@ -34,6 +34,15 @@ built from the committed reports in [`evals/results/`](../evals/results/).
   Both are fixed. Tests: `api/tests/test_lender_access.py`.
 - **Research mode:** names of customers, suppliers and staff, email addresses and amounts are removed before a web search. A result
   with a phone number or a link is dropped, so a scam number cannot reach an owner. Tests: `api/tests/test_chat_research.py`.
+- **Own model:** Hisab-LM v2 passed 56 of 60 benchmark cases, and 40 of 44 cases written after it was trained. Gemma 3 12B passed 55
+  and 35. Its first conversion to Ollama scored 21 of 60, because a tokenizer file was missing; the training script now copies it.
+- **Research with a real model:** answers had named institutions as sources without having read them. A sentence that names one now
+  needs a passage that names it, and the shop's figures are written by code, above the model's advice.
+- **Consent gap, fixed:** without Smart assist the books were held back from outside models, but a follow-up question still carried the
+  earlier messages, which can hold figures and customer names. Those now need the same consent. Test:
+  `test_earlier_messages_need_the_same_consent_as_the_books`.
+- **Answers in the wrong language:** Gemma 3 12B wrote Banglish for three of five English research questions, and the checks dropped
+  them. The language is now also named right under the question; in the last run nine of nine questions got an answer.
 - **Slow patterns:** 14 hostile inputs of 800 characters against every text rule in the chat; the slowest took 62 ms.
 
 The rest of this page is the full audit of 24 November 2026.

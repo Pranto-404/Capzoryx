@@ -32,6 +32,7 @@
 - [Guide search (RAG)](https://capzoryx.vercel.app/docs#guide-search-rag)
 - [Links between records (graph questions)](https://capzoryx.vercel.app/docs#links-between-records-graph-questions)
 - [Evaluation across models](https://capzoryx.vercel.app/docs#evaluation-across-models)
+- [A second test set](https://capzoryx.vercel.app/docs#a-second-test-set)
 - [Using the team's own computer](https://capzoryx.vercel.app/docs#using-the-team-s-own-computer)
 - [Guardrails](https://capzoryx.vercel.app/docs#guardrails)
 - [Prompts](https://capzoryx.vercel.app/docs#prompts)
