@@ -128,6 +128,9 @@ PAGE_LABEL = {'Data': 'Add records', 'Invoices': 'Bills to pay', 'Cash flow': 'L
 WHERE = {'kothay', 'kothai', 'kothaye'}  # "where", not "kotha" (speech)
 ADVICE = re.compile(r'\b(?:bara\w*|kom[ai]\w*|kinbo|tulbo|uchit|should|worth)\b|বাড়া|কমা|কিনব|তুলব|উচিত', re.I)
 
+LOAN_PAPERS = re.compile(r'\b(?:papers?|documents?|kagoj\w*|collateral|guarantor)\b|কাগজ|জামানত|গ্যারান্টর', re.I)
+NOT_LIMIT = re.compile(r'\b(?:data|information|privacy|private|tottho|buy|kinte|kinbo)\b|তথ্য|ডেটা|ডাটা|কিনতে|কিনব', re.I)
+
 
 def match(normalized, tokens, text):
     """The guide entry a how-to question is about, or None."""
@@ -138,5 +141,9 @@ def match(normalized, tokens, text):
             best, score = key, hits
     # A how-to cue and one feature word, or two feature words on their own ("khata er page er chobi").
     if best == 'stock' and ADVICE.search(text):  # "eid er age ki stock barabo?" asks for advice, not for the page
+        return None
+    if best == 'limits' and NOT_LIMIT.search(text):  # "is my data safe?" and "is it safe to buy a machine?" are other questions
+        return None
+    if best == 'loans' and LOAN_PAPERS.search(text):  # the guide article lists the papers; the Loans page does not
         return None
     return best if score >= 2 or (score and HOWTO.search(text)) else None

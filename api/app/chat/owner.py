@@ -37,7 +37,7 @@ CALL = re.compile(r'\b(?:which|kon) customers?\b.{0,30}\b(?:risk\w*|jhuki\w*)\b|
                   r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)'
                   r'|\b(?:who|which customers?)\b.{0,20}\bpays? late\b|\b(?:ke|kon customer)\b.{0,20}\bderi(?:te)? (?:kore|dey|dei|de)\b|(?:^|\s)(?:কে|কারা|কোন কাস্টমার).{0,20}দেরি(?:তে)? (?:করে|দেয়|দেয়)', re.I)
 CAUSE = re.compile(r'\b(?:why|keno|reason)\b|কেন', re.I)
-MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|costs?)\b.{0,30}\b(?:down|less|lower|drop\w*|fall\w*|fell|up|more|high\w*|increase\w*|kom\w*|beshi|bar\w*)\b'
+MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|costs?)\b.{0,30}\b(?:down|low|less|lower|drop\w*|fall\w*|fell|up|more|high\w*|increase\w*|kom\w*|beshi|bar\w*)\b'
                    r'|\b(?:kom|beshi)\b.{0,20}\b(?:cash|taka|khoroch)\b|(?:নগদ|টাকা|খরচ).{0,20}(?:কম|বেশি|বেড়ে|বাড়)', re.I)
 
 
@@ -64,6 +64,32 @@ def asked_day(text, today):
     return next((d for d in (today + timedelta(days=i) for i in range(1, 31)) if d.day == number and month in (None, d.month)), None)
 
 
+# Decisions that name cash only in passing ("which loan fits my cash flow?"). They are asked before the topic words are weighed.
+LOANS = re.compile(r'\b(?:loans?|borrow\w*|rin)\b|ঋণ|লোন', re.I)
+FITS = re.compile(r'\b(?:which|fits?|suits?|right|best|should|can (?:i|we)|could (?:i|we)|afford|how much|need|uchit|konta|kon|parbo|pari|nibo|nebo|koto|bhalo|valo|dorkar)\b'
+                  r'|কোন|উচিত|পারি|পারব|নেব|নিব|কত|ভালো|দরকার', re.I)
+LOAN_FACT = re.compile(r'\b(?:schemes?|papers?|documents?|kagoj\w*|apply|interest|rates?|flat|reducing|sud|compare|kivabe|kibhabe|how (?:do|to)|where|kothay|why|keno|repay|difference|mean\w*)\b'
+                       r'|কাগজ|সুদ|কীভাবে|কিভাবে|কোথায়|কোথায়|কেন|পার্থক্য|%', re.I)
+PLAN = re.compile(r'\b(?:increase|improve|raise|grow|boost|fix)\b.{0,20}\b(?:cash|money in hand|balance)\b|\b(?:cash|nogod)\b.{0,20}\b(?:barabo|barate|barano|baray)\b'
+                  r'|\bwhat (?:should|do|must) i do (?:today|first|now|this week)\b|\b(?:aj|ajke) (?:ki|ki ki) (?:kora|korbo|korte)\b'
+                  r'|(?:নগদ|ক্যাশ).{0,15}বা(?:\u09dc|\u09a1\u09bc)া|আজ(?:কে)? (?:কী|কি)(?: কী| কি)? কর', re.I)
+HEALTHY = re.compile(r'\bcash ?flow\b.{0,15}\b(?:healthy|good|ok|okay|fine|bad|bhalo|valo|kemon|kharap)\b|\bhow is my cash ?flow\b|নগদ প্রবাহ.{0,10}(?:কেমন|ভালো|ঠিক)', re.I)
+HIRE = re.compile(r'\b(?:can|could|should|may) (?:i|we) (?:hire|recruit|employ)\b|\bhire (?:another|one more|a new|more)\b|\b(?:notun |ar ekjon |aro ekjon )(?:lok|kormochari|karmochari) (?:rakh|nite|nib|neb)\w*'
+                  r'|(?:নতুন|আরেকজন|আর একজন) (?:লোক|কর্মচারী).{0,12}(?:রাখ|নিতে|নেব|নিব)', re.I)
+
+
+GONE = re.compile(r'\bwhere (?:does|did|do|has|is) .{0,20}\b(?:cash|money)\b.{0,10}\b(?:go|gone|going)\b|\b(?:cash|taka) kothay (?:gelo|geche|jay|jacche)\b|টাকা কোথা.{1,2} (?:গেল|যা)', re.I)
+
+
+def decision(text, p):
+    """A loan, a new worker, "how do I raise my cash?" or "is my cash flow healthy?", else None."""
+    if p.small_talk or p.record_like:
+        return None
+    if LOANS.search(text) and FITS.search(text) and not LOAN_FACT.search(text) and not PLAIN_RATE.search(normalize_percent(text)):
+        return 'borrow'
+    return 'hire' if HIRE.search(text) else 'plan' if PLAN.search(text) else 'health' if HEALTHY.search(text) else None
+
+
 def wants(text, p):
     """Which of these questions the message asks, or None."""
     flat = FLAT.search(normalize_percent(text))
@@ -75,6 +101,8 @@ def wants(text, p):
         return 'loan'
     if RUNWAY.search(text):
         return 'runway'
+    if GONE.search(text):
+        return 'spent'
     if WHO_PAYS.search(text) or COMING.search(text) and not p.record_like and not named_customer(text):
         return 'coming'
     if CALL.search(text):
@@ -182,6 +210,45 @@ def low_point(db, business, ds, lang):
             'bn': f'কিছু না বদলালে {day(first)} নগদ {under}। '}[lang] + line
 
 
+
+def room(db, ctx, ds, lang, m, kind):
+    """What an average month leaves, and so how large a new instalment or wage can be. The same figures as the lender's page."""
+    from api.app import read_cache
+    from api.app.chat.brain import count
+    credit = read_cache.books(db, ctx.business)[0]['credit']
+    left, most = credit['average_monthly_surplus_minor'], credit['suggested_max_instalment_minor']
+    ahead = low_point(db, ctx.business, ds, lang)
+    if most is None:
+        figures = {'en': 'Your books do not yet have enough full months to work out a safe monthly amount. Keep recording sales and costs.',
+                   'bl': 'Mashe koto taka nirapod, ta ber korar moto puro mash ekhono khatay nei. Bikri ar khoroch likhte thakun.',
+                   'bn': 'মাসে কত টাকা নিরাপদ, তা বের করার মতো পুরো মাস এখনো খাতায় নেই। বিক্রি আর খরচ লিখতে থাকুন।'}[lang]
+    elif left <= 0:
+        figures = {'en': f'An average month spends {m(-left)} more than it brings in, so there is no room for a new monthly cost yet.',
+                   'bl': f'Gor mashe ayer cheye {m(-left)} beshi khoroch hoy, tai notun mashik khoroch-er jayga ekhono nei.',
+                   'bn': f'গড় মাসে আয়ের চেয়ে {m(-left)} বেশি খরচ হয়, তাই নতুন মাসিক খরচের জায়গা এখনো নেই।'}[lang]
+    elif kind == 'borrow':
+        figures = {'en': f'An average month leaves {m(left)}. Keep all loan instalments together at {m(most)} a month or less ({count(40, lang)}% of that).',
+                   'bl': f'Gor mashe hate thake {m(left)}. Sob loan-er kisti mile mashe {m(most)} ba tar kom rakhun (er {count(40, lang)}%).',
+                   'bn': f'গড় মাসে হাতে থাকে {m(left)}। সব ঋণের কিস্তি মিলে মাসে {m(most)} বা তার কম রাখুন (এর {count(40, lang)}%)।'}[lang]
+    else:
+        figures = {'en': f'An average month leaves {m(left)}.', 'bl': f'Gor mashe hate thake {m(left)}.', 'bn': f'গড় মাসে হাতে থাকে {m(left)}।'}[lang]
+        if kind == 'hire':
+            figures += {'en': ' The new wage has to fit inside that every month.', 'bl': ' Notun beton proti mashe er bhetore thakte hobe.', 'bn': ' নতুন বেতন প্রতি মাসে এর ভেতরে থাকতে হবে।'}[lang]
+    if kind != 'borrow':
+        return figures + '\n' + ahead
+    offers = {'en': 'I can name the right loan only after I see the offers. Open Loans and enter each one: Capzoryx checks the instalments against your cash and shows the true yearly cost with fees.',
+              'bl': 'Offer na dekhe kon loan thik ta bola jay na. Loans page-e protita offer likhun: Capzoryx kisti apnar cash-er shathe miliye dekhbe ar fee shoho ashol bochhorik khoroch dekhabe.',
+              'bn': 'অফার না দেখে কোন ঋণ ঠিক তা বলা যায় না। Loans পেজে প্রতিটা অফার লিখুন: Capzoryx কিস্তি আপনার নগদের সাথে মিলিয়ে দেখবে আর ফি সহ আসল বার্ষিক খরচ দেখাবে।'}[lang]
+    return '\n'.join([figures, ahead, offers])
+
+
+def plan(db, ctx, ds, lang, m, day):
+    """What to do next for cash, in the order that costs least: collect, then pay by date, then hold back, and borrow last."""
+    last = {'en': 'Put off spending that can wait. Borrow last, because only a loan has a cost that stays.', 'bl': 'Je khoroch pore korleo chole, ta pichiye din. Loan sobar sheshe, karon shudhu loan-er khoroch theke jay.',
+            'bn': 'যে খরচ পরে করলেও চলে, তা পিছিয়ে দিন। ঋণ সবার শেষে, কারণ শুধু ঋণের খরচ থেকে যায়।'}[lang]
+    return '\n\n'.join(x for x in (low_point(db, ctx.business, ds, lang), call(db, ctx, ds, lang, m, day), bills(ds, 'first', lang, m, day), last) if x)
+
+
 def on_day(db, business, ds, when, lang, m, day):
     """The expected cash on one coming day, at each customer's usual pace."""
     if when is None:
@@ -223,6 +290,10 @@ def answer(db, ctx, text, p, lang, ds, kind):
     m, day = formatters(ds, lang)
     if kind == 'low':
         return low_point(db, ctx.business, ds, lang)
+    if kind in ('borrow', 'hire', 'health'):
+        return room(db, ctx, ds, lang, m, kind)
+    if kind == 'plan':
+        return plan(db, ctx, ds, lang, m, day)
     if kind == 'on_day':
         return on_day(db, ctx.business, ds, asked_day(text, ds.as_of), lang, m, day)
     if kind == 'afford':
@@ -358,6 +429,9 @@ def cause(db, ctx, ds, text, p, lang, m):
     from api.app.copilot.books import window_days
     start, end = window_days(p.window, ds.opening_on)
     came, went = (sum(e.amount_minor for e in ds.events if e.direction == d and e.status == 'cleared' and start <= e.effective_on <= end) for d in ('inflow', 'outflow'))
+    if not came and not went and p.window == 'this_month':  # early in the month the answer is in the month before
+        p.window = 'last_month'
+        return cause(db, ctx, ds, text, p, lang, m)
     when, gap = window_text(lang, p.window), came - went
     head = {'en': f'Money in {when} was {m(came)} and money out was {m(went)}, so cash went {"up" if gap >= 0 else "down"} by {m(abs(gap))}.',
             'bl': f'{when.capitalize()} esheche {m(came)} ar khoroch {m(went)}, tai cash {m(abs(gap))} {"bereche" if gap >= 0 else "komeche"}.',

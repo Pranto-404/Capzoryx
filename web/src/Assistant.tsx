@@ -8,7 +8,7 @@ import {Markdown} from './Markdown';
 import {speak,stopSpeaking} from './speech';
 import {localAnswer,type AssistantAction} from './localAssistant';
 import {looksLikeTransaction,parseRecordForDraft} from './recordParser';
-import {hisabDraftMessage,hisabPrivacyNote,type HisabDraftResult} from './hisabDraft';
+import {draftFromNote} from './hisabDraft';
 import type {AgentResult,CashEvent,Draft,Forecast,Invoice,Profile,Session,Snapshot} from './types';
 import {t,T} from './i18n';
 
@@ -17,8 +17,8 @@ type BrainButton={label:string;payload:string};
 type BrainReply={understood:boolean;text:string;buttons:BrainButton[]};
 type Source={kind:'books'|'guide'|'web';title:string;url:string};
 type Research={text:string;sources:Source[];web:'used'|'off'|'unavailable'|'empty'};
-type Message={id:number;asked?:string;sources?:Source[];web?:Research['web'];role:'user'|'assistant';text:string;quick?:BrainButton[];kind?:'device'|'smart'|'hisab';actions?:AssistantAction[];draft?:Draft;agent?:AgentResult;offTopic?:string;retry?:string};
-type AskMode='default'|'off-topic'|'hisab'|'voice'|'research';
+type Message={id:number;asked?:string;sources?:Source[];web?:Research['web'];role:'user'|'assistant';text:string;quick?:BrainButton[];kind?:'device'|'smart';actions?:AssistantAction[];draft?:Draft;agent?:AgentResult;offTopic?:string;retry?:string};
+type AskMode='default'|'off-topic'|'voice'|'research';
 const RATES=[0.85,1,1.2];
 const saved=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
 const save=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{/* private window: the choice lasts until the page closes */}};
@@ -39,8 +39,6 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
   const lastIntent=useRef('');const nextId=useRef(0);const mounted=useRef(true);const pending=useRef(false);
   const log=useRef<HTMLDivElement>(null);const input=useRef<HTMLTextAreaElement>(null);
   const owner=session.role==='owner';const canAddRecords=owner||session.role==='bookkeeper';const smart=!!profile?.smart_assist&&cloudAvailable;
-  const canUseHisab=owner&&hisabAvailable&&currency==='BDT';
-  const allowHisabBackup=!!profile?.smart_assist&&!!profile.record_api_fallback;
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;stopSpeaking();};},[]);
   useEffect(()=>{if(visible)input.current?.focus();else{stopSpeaking();setReading(null);}},[visible]);
   useEffect(()=>{
@@ -91,21 +89,15 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
   }
   async function ask(question:string,mode:AskMode='default'){
     const q=question.trim();
-    const useHisab=mode==='hisab';
-    if(!q||pending.current||(useHisab&&(!canUseHisab||q.length<3||q.length>400)))return;
+    if(!q||pending.current)return;
     pending.current=true;setBusy(true);setSearching(mode==='research');setTask('');stopReading();const mine=++run.current;const current=()=>mounted.current&&mine===run.current;
-    add({role:'user',text:q,kind:useHisab?'hisab':undefined});
+    add({role:'user',text:q});
     function reply(message:Omit<Message,'id'|'role'>){
       if(!current())return;
       add({role:'assistant',asked:q,...message});
       if(mode==='voice'&&speakReplies)void readAnswer(message.text,nextId.current-1);
     }
     try{
-      if(useHisab){
-        const result=await request<HisabDraftResult>('/assist/hisab',{text:q,consent:true,...(allowHisabBackup?{allow_api_fallback:true}:{})});
-        if(current())add({role:'assistant',kind:'hisab',text:hisabDraftMessage(result.source),draft:result.draft});
-        return;
-      }
       if(mode==='research'){
         const found=await request<Research>('/chat/research',{text:q});
         reply({kind:'smart',text:found.text,sources:found.sources,web:found.web});
@@ -121,6 +113,12 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
       const brain=await request<BrainReply>('/chat/message',{text:q}).catch(()=>null);
       if(!current())return;
       if(brain?.understood&&brain.text){reply({kind:'device',text:brain.text,quick:brain.buttons});return;}
+      // A payment this device could not read: with smart assist on, our own model reads it, then the online service.
+      if(smart&&owner&&mode!=='voice'&&looksLikeTransaction(q)){
+        const draft=await draftFromNote(request,q,{own:hisabAvailable&&currency==='BDT',backup:!!profile?.record_api_fallback});
+        if(!current())return;
+        if(draft){add({role:'assistant',kind:'smart',text:t('I read this from your message. Check it, then add it to your records.'),draft});return;}
+      }
       // 3. Offline or not understood: the on-device assistant.
       const local=localAnswer(q,{snapshot,forecast,week,events,invoices},lastIntent.current);
       if(local.handled){lastIntent.current=local.intent;reply({kind:'device',text:local.text,actions:local.actions});return;}
@@ -130,27 +128,16 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
       const offTopic=local.intent==='out_of_domain';
       if(offTopic&&mode!=='off-topic'){add({role:'assistant',kind:'device',text:local.text,offTopic:q});return;}
       if(!smart){add({role:'assistant',kind:'device',text:profile&&!profile.smart_assist?t('I can answer questions about your business right away, for example “আমার ব্যবসা সম্পর্কে বলো”, “বাজার কেমন?” or “কোন পণ্যে লাভ বেশি?”. For other questions, turn on smart assist in Settings.'):t('Smart assist is not available right now. I can still help with your balance, invoices, cash flow, loans and adding records.')});return;}
-      if(owner&&mode!=='voice'&&looksLikeTransaction(q)){
-        const r=await request<{draft:Draft}>('/assist/extract',{text:q});
-        if(!current())return;
-        if(r.draft.ok){add({role:'assistant',kind:'smart',text:t('I read this from your message. Check it, then add it to your records.'),draft:r.draft});return;}
-      }
-      const history=messages.filter(m=>m.kind!=='hisab'&&!m.draft&&!m.agent).slice(-4).map(m=>({role:m.role,text:m.text.slice(0,500)}));
+      const history=messages.filter(m=>!m.draft&&!m.agent).slice(-4).map(m=>({role:m.role,text:m.text.slice(0,500)}));
       const r=await request<{answer:string}>('/assist/ask',{question:q,history});
       reply({kind:'smart',text:r.answer});
     }catch(e){
       if(!current())return;
       let text=e instanceof Error?e.message:t('Something went wrong. Please try again.');
-      const editableHisabError=useHisab&&e instanceof ApiError&&e.status===422;
-      if(useHisab&&e instanceof ApiError&&e.status===503){
-        text=t('Hisab-LM is temporarily unavailable. You can send your message normally.');
-      }else if(editableHisabError&&e.code==='HISAB_REVIEW_NEEDED'){
-        text=t('Hisab-LM could not verify this payment. Check the amount and who paid, then try again or send it normally.');
-      }else if(!useHisab&&e instanceof ApiError&&(e.code==='AI_QUOTA_EXHAUSTED'||e.status===503)){
+      if(e instanceof ApiError&&(e.code==='AI_QUOTA_EXHAUSTED'||e.status===503)){
         text=t('Smart assist is busy right now. Please try again in a minute. Your balance, invoices and cash-flow questions still work.');
       }
-      if(editableHisabError)setTask(q);
-      add({role:'assistant',kind:useHisab?'hisab':'device',text,retry:editableHisabError?undefined:q,web:mode==='research'?'unavailable':undefined});
+      add({role:'assistant',kind:'device',text,retry:q,web:mode==='research'?'unavailable':undefined});
     }finally{
       if(current()){
         pending.current=false;setBusy(false);setSearching(false);
@@ -183,7 +170,7 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
         {!!m.quick?.length&&<div className="chat-actions">{m.quick.map(b=><button className="secondary" key={b.payload} disabled={busy} onClick={()=>void quick(b)}>{b.label}</button>)}</div>}
         {!!m.actions?.length&&<div className="chat-actions">{m.actions.map(a=><button className="secondary" key={a} onClick={()=>onNavigate(a)}>{({Financing:t('Open Loans'),Data:t('Open Add records'),Audit:t('Open Activity')} as Record<string,string>)[a]||`Open ${a}`}</button>)}</div>}
         {m.offTopic&&smart&&<div className="chat-actions"><button className="secondary" disabled={busy} onClick={()=>void ask(m.offTopic!,'off-topic')}>{t('It is about my business: try anyway')}</button></div>}
-        {m.retry&&(m.kind!=='hisab'||canUseHisab)&&<div className="chat-actions"><button className="secondary" disabled={busy} aria-describedby={m.kind==='hisab'?'assistant-hisab-privacy':undefined} onClick={()=>void ask(m.retry!,m.kind==='hisab'?'hisab':m.web?'research':'default')}>{m.kind==='hisab'?t('Retry with Hisab-LM'):t('Try again')}</button></div>}
+        {m.retry&&<div className="chat-actions"><button className="secondary" disabled={busy} onClick={()=>void ask(m.retry!,m.web?'research':'default')}>{t('Try again')}</button></div>}
         {m.agent?.proposal&&<button onClick={()=>void onProposal()}>{t('Open payment approval')}</button>}
         {m.agent&&!!m.agent.limitations.length&&<details><summary>{t('Good to know')}</summary>{m.agent.limitations.map((v,i)=><p key={i}>{v}</p>)}</details>}
         {m.kind==='smart'&&!m.draft&&!m.agent&&<small className="muted">{t('Please double-check important decisions.')}</small>}
@@ -212,11 +199,9 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
         {canAddRecords&&<button type="button" className="chat-chip" aria-expanded={voiceOpen} aria-label={voiceOpen?t('Close voice assistant'):t('Talk to Capzoryx')} onClick={()=>setVoiceOpen(open=>!open)}><Icon name="mic"/>{voiceOpen?t('Close'):t('Talk')}</button>}
         <button type="button" className="chat-chip" aria-pressed={deep} title={t('A longer answer with its sources')} onClick={()=>{setDeep(v=>!v);input.current?.focus();}}><Icon name="search"/>{t('Research')}</button>
         {owner&&!!openBills.length&&smart&&!picking&&<button type="button" className="chat-chip" disabled={busy} onClick={()=>setPicking(true)}>{t('Prepare a payment…')}</button>}
-        {canUseHisab&&<button className="chat-chip" type="button" disabled={busy||task.trim().length<3||task.trim().length>400} aria-describedby="assistant-hisab-privacy" onClick={()=>void ask(task,'hisab')}>{t('Use Hisab-LM')}</button>}
         {busy?<button type="button" className="chat-send" aria-label={t('Stop')} onClick={stopWaiting}><Icon name="stop"/></button>:<button className="chat-send" disabled={!task.trim()} aria-label={t('Send message')}><Icon name="send"/></button>}
       </div>
     </form>
-    {canUseHisab&&(task.trim().length>2||messages.some(m=>m.kind==='hisab'))&&<p id="assistant-hisab-privacy" className="chat-footnote">{t('Use Hisab-LM')}: {task.trim().length>400?t('Use 400 characters or fewer with Hisab-LM.'):hisabPrivacyNote(allowHisabBackup)}</p>}
     <p className="chat-footnote">{smart?t('Smart assist is on · simple questions are answered on your device'):t('Figures come from your own records · turn on smart assist in Settings for more')}</p>
   </section>;
 }

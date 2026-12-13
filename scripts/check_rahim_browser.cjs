@@ -135,24 +135,18 @@ const fs=require('node:fs/promises');
       const response=await route.fetch();
       await route.fulfill({response,json:{...(await response.json()),smart_assist:true}});
     });
-    const hisabText='I paid BDT 1250.50 to Synthetic Supplier.';
-    const rejectedHisabText='I paid BDT 100 to someone.';
-    const hisabRequests=[],otherRequests=[];
+    // With smart assist on there is no model to choose: our own model reads first, the online service second.
+    const hardText='paid 1250-1251 to Synthetic Supplier',secondText='paid 700-710 to Rahman';
+    const ownRequests=[],extractRequests=[],otherRequests=[];
+    const drafted=minor=>({draft:{ok:true,kind:'cash',direction:'outflow',amount_minor:minor,
+      currency:'BDT',workspace_currency:'BDT',effective_on:day(0),status:'cleared',
+      memo:'',vendor_name:'Synthetic Supplier',confidence:null,warnings:[],can_save:true,currency_mismatch:false},simulation_only:true});
     await owner.route('**/api/assist/hisab',async route=>{
-      hisabRequests.push(route.request().postDataJSON());
-      if(hisabRequests.at(-1).text===rejectedHisabText){
-        await route.fulfill({status:422,json:{error:{code:'HISAB_REVIEW_NEEDED'}}});
-        return;
-      }
-      if(hisabRequests.length===1){
-        await route.fulfill({status:503,json:{error:{code:'HISAB_NOT_AVAILABLE'}}});
-        return;
-      }
-      await route.fulfill({json:{draft:{ok:true,kind:'cash',direction:'outflow',amount_minor:125050,
-        currency:'BDT',workspace_currency:'BDT',effective_on:day(0),status:'cleared',
-        memo:'',vendor_name:'Synthetic Supplier',confidence:null,warnings:[],can_save:true,currency_mismatch:false},
-        model:'Hisab-LM',simulation_only:true}});
+      ownRequests.push(route.request().postDataJSON());
+      if(ownRequests.length===1)await route.fulfill({json:{...drafted(125050),source:'hisab_lm'}});
+      else await route.fulfill({status:422,json:{error:{code:'HISAB_REVIEW_NEEDED'}}});
     });
+    await owner.route('**/api/assist/extract',async route=>{extractRequests.push(route.request().postDataJSON());await route.fulfill({json:drafted(70000)});});
     await owner.route('**/api/assist/ask',async route=>{
       otherRequests.push(route.request().postDataJSON());
       await route.fulfill({json:{answer:'Synthetic assistant answer.',simulation_only:true}});
@@ -164,31 +158,29 @@ const fs=require('node:fs/promises');
     const chat=owner.getByRole('region',{name:'Assistant',exact:true});
     await chat.getByRole('button',{name:'What is my balance?',exact:true}).click();
     await chat.getByRole('log').getByText(/150,000\.00|1,50,000/).waitFor();
-    assert.equal(hisabRequests.length,0);
-    const input=chat.getByRole('textbox',{name:'Message the assistant'});
-    await input.fill(hisabText);
-    await chat.getByRole('button',{name:'Use Hisab-LM',exact:true}).click();
-    await chat.getByRole('button',{name:'Retry with Hisab-LM',exact:true}).click();
-    await chat.getByText('Draft prepared by Hisab-LM.',{exact:true}).waitFor();
-    assert.deepEqual(hisabRequests,[{text:hisabText,consent:true},{text:hisabText,consent:true}]);
+    assert.equal(ownRequests.length,0);
+    const input=chat.getByRole('textbox',{name:'Message the assistant'});const send=chat.getByRole('button',{name:'Send message',exact:true});
+    await input.fill(hardText);await send.click();
+    await chat.getByText(/^I read this from your message/).waitFor();
+    assert.equal(await chat.getByText(/Hisab-LM/).count(),0,'The owner never has to pick or read a model name');
+    assert.deepEqual(ownRequests,[{text:hardText,consent:true}]);assert.equal(extractRequests.length,0);
     assert.equal(await chat.getByLabel('Amount (BDT)',{exact:true}).inputValue(),'1250.50');
     assert.equal(await revision(),beforeDraft);
     await chat.getByRole('button',{name:'Discard',exact:true}).click();
-    await input.fill(rejectedHisabText);
-    await chat.getByRole('button',{name:'Use Hisab-LM',exact:true}).click();
-    await chat.getByText(/Hisab-LM could not verify this payment/).waitFor();
-    assert.equal(await input.inputValue(),rejectedHisabText,'A rejected sentence is available to edit');
+    await input.fill(secondText);await send.click();
+    await chat.getByLabel('Amount (BDT)',{exact:true}).waitFor();
+    assert.equal(await chat.getByLabel('Amount (BDT)',{exact:true}).inputValue(),'700.00');
+    assert.deepEqual(extractRequests,[{text:secondText}]);assert.equal(ownRequests.length,2);
+    await chat.getByRole('button',{name:'Discard',exact:true}).click();
     await input.fill('What is the weather in Dhaka right now?');
     await chat.getByRole('button',{name:'Send message',exact:true}).click();
     await chat.getByRole('button',{name:'It is about my business: try anyway'}).click();
     await chat.getByText('Synthetic assistant answer.',{exact:true}).waitFor();
     assert.equal(otherRequests.length,1);
-    assert.ok(!JSON.stringify(otherRequests[0].history).includes(hisabText),'Hisab-LM submissions stay out of other model requests');
-    assert.ok(!JSON.stringify(otherRequests[0].history).includes(rejectedHisabText),'Rejected Hisab-LM submissions also stay private');
     assert.equal(await revision(),beforeDraft);
-    console.log('PASS Assistant uses explicit Hisab-LM opt-in, keeps its text out of other providers, and returns an unsaved editable draft.');
+    console.log('PASS Assistant reads a hard payment note with our own model first, then the online service, and returns an unsaved editable draft.');
 
-    await owner.unroute('**/api/assist/hisab');
+    await owner.unroute('**/api/assist/hisab');await owner.unroute('**/api/assist/extract');
     await openPage(owner,'Data');
     const photo=owner.getByRole('button',{name:'Photo or message'});if(await photo.getAttribute('aria-pressed'))await photo.click(); // a phone shows one way at a time
     const quick=owner.getByRole('region',{name:'Add by photo or by typing'});

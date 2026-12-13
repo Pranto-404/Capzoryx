@@ -58,7 +58,7 @@ and [bdnews24](https://bdnews24.com/business/htbuhps4ue).
 | Fair loans | Each offer turned into its true yearly cost and tested against the shop's cash. | `api/app/services/financing.py` |
 | Passport | A summary signed with Ed25519 that a lender checks by QR code. It expires, and the owner can withdraw it. | `api/app/passport.py` |
 | Market research | Cited market prices and competitor research, with ways to act on each finding. | `api/app/advisor.py`, `api/app/market.py` |
-| Our own models | Hisab-Chat (Qwen3 4B or 1.7B, QLoRA) is tried first for chat. Hisab-LM reads cash entries when the owner picks it. A small intent model runs on the phone. | `ml/hisab_chat/`, `api/app/hisab_hosted.py`, `web/src/localModel.ts` |
+| Our own models | Hisab-Chat (Qwen3 4B or 1.7B, QLoRA) is tried first for chat. Hisab-LM reads a cash entry the phone cannot, once the owner turns on Smart assist. A small intent model runs on the phone. | `ml/hisab_chat/`, `api/app/hisab_hosted.py`, `web/src/localModel.ts` |
 
 There were 953 tests on 24 Nov 2026 (888 backend, 65 frontend), plus real-browser journeys. Details are in [TEST_RESULTS.md](TEST_RESULTS.md).
 
@@ -113,7 +113,7 @@ Capzoryx never collects or holds money.
 
 **Stage 1, server (live).**
 - Hisab-Chat: Qwen3-4B or 1.7B with QLoRA, trained on 4,100–6,900 synthetic conversations. It runs on a ZeroGPU Space (Hugging Face PRO) with a free CPU copy.
-- Hisab-LM: a Qwen3-1.7B adapter that reads cash entries, on a private Space. It is used when the owner picks it; the next version is in training.
+- Hisab-LM: a Qwen3-1.7B adapter that reads cash entries, on a private Space. It is used once the owner turns on Smart assist; the next version is in training.
 
 **Stage 2, next 8 weeks.**
 1. Write a frozen test set of more than 300 sentences by people outside the team, split by task and by script.

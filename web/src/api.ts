@@ -4,11 +4,11 @@ import {t,T} from './i18n';
 import {apiFetch,installedApp} from './apiBase';
 import {currencies} from './currencies';
 const messages:Record<string,string> = {
-  HISAB_NOT_AVAILABLE:T('Hisab-LM is temporarily unavailable. Use Read it or enter the record manually.'),
-  HISAB_BUSY:T('Hisab-LM is busy. Try again shortly or use Read it.'),
-  HISAB_BDT_ONLY:T('Hisab-LM currently prepares cash records in BDT workspaces.'),
+  HISAB_NOT_AVAILABLE:T('The online reader is not available right now. Enter the record in the form.'),
+  HISAB_BUSY:T('The online reader is busy. Try again shortly or enter the record in the form.'),
+  HISAB_BDT_ONLY:T('The online reader prepares records only in BDT workspaces.'),
   HISAB_ONE_CASH_RECORD:T('Describe one completed payment or receipt with an exact amount. For example, I paid Rahman 500.'),
-  HISAB_REVIEW_NEEDED:T('Hisab-LM could not verify the amount or direction. Use Read it or enter the record manually.'),
+  HISAB_REVIEW_NEEDED:T('The amount or the direction was not clear. Change the sentence or enter the record in the form.'),
   WORKSPACE_CURRENCY_LOCKED:T('This workspace already has records. Create another workspace for a different currency.'),
   IMPORT_CURRENCY_MISMATCH:T('The import currency must match your workspace. Change the empty workspace currency first.'),
   AI_PROVIDER_REJECTED:T('The AI provider rejected the request. Check its model and credentials, or use the private helper.'),
