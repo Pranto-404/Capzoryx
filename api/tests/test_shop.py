@@ -121,6 +121,16 @@ def test_the_month_names_the_best_seller(world):  # noqa: F811
     story = c.get(BASE + '/story').json()
     assert story['month'] == str(today_bd())[:7] and not story['finished'] and len(story['bars']) == 6
     assert story['best'] == {'name': 'Silk', 'unit': 'm', 'quantity_milli': 2_000, 'amount_minor': 800_000}
+    # Undo the silk sale in the books: its stock is back on the shelf and cotton leads the month.
+    sale = next(e for e in c.get(BASE).json()['counter']['entries'] if e['note'] == 'Silk')
+    me = c.get('/api/session').json()
+    undo = dict(request_id=str(uuid.uuid4()), expected_business_id=me['business_id'], expected_user_id=me['user_id'], original_id=sale['id'],
+                previous_source_id=sale['source_id'], confirmed=True, replacement=None)
+    before = c.get(BASE + '/story').json()
+    c.post('/api/workspace/cash-corrections', json=undo).raise_for_status()
+    assert c.get(BASE + '/story').json()['best']['name'] == 'Cotton'
+    assert next(x for x in c.get(BASE).json()['items'] if x['name'] == 'Silk')['left_milli'] == 50_000
+    story = before
     assert story['bars'][-1]['came_in_minor'] == story['came_in_minor'] == 1_100_000
     assert c.get(BASE + '/story?month=2026-13').status_code == 422
 

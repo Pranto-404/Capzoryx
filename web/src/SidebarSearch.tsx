@@ -1,34 +1,41 @@
 import {useEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
 import {Icon} from './Icon';
 import {t,T} from './i18n';
+import type {Tab} from './nav';
 
-export type SearchPage='Overview'|'Business'|'Data'|'Invoices'|'Cash flow'|'Financing'|'Assistant'|'Approvals'|'Payroll'|'Audit'|'Settings';
-type Entry={id:string;label:string;where:string;page?:SearchPage;settings?:string;target?:string;action?:string;icon:string;words:string};
+type Entry={id:string;label:string;where:string;page?:Tab;settings?:string;target?:string;action?:string;icon:string;words:string};
 
 // Every page and the features inside them, like a phone's settings search. `words` adds Banglish and Bangla terms.
 const ENTRIES:Entry[]=[
-  {id:'overview',label:T('Overview'),where:'',page:'Overview',icon:'Overview',words:'home dashboard balance hisab হিসাব'},
+  {id:'overview',label:T('Today'),where:'',page:'Overview',icon:'Overview',words:'home dashboard balance hisab হিসাব'},
   {id:'records',label:T('Add records'),where:'',page:'Data',icon:'Data',words:'entry add jog likhbo এন্ট্রি যোগ'},
-  {id:'invoices',label:T('Invoices'),where:'',page:'Invoices',icon:'Invoices',words:'bill bills due supplier বিল'},
-  {id:'cash',label:T('Cash flow'),where:'',page:'Cash flow',icon:'Cash flow',words:'forecast outlook purbabhash পূর্বাভাস'},
+  {id:'invoices',label:T('Bills to pay'),where:'',page:'Invoices',icon:'Invoices',words:'bill bills due supplier বিল'},
+  {id:'cash',label:T('Look ahead'),where:'',page:'Cash flow',icon:'Cash flow',words:'forecast outlook purbabhash পূর্বাভাস'},
   {id:'loans',label:T('Loans'),where:'',page:'Financing',icon:'Financing',words:'loan rin murabaha interest ঋণ লোন'},
-  {id:'assistant',label:T('Assistant'),where:'',page:'Assistant',icon:'Assistant',words:'ai chat ask proshno প্রশ্ন'},
+  {id:'assistant',label:T('Ask your books'),where:'',page:'Assistant',icon:'Assistant',words:'ai chat ask proshno প্রশ্ন'},
   {id:'approvals',label:T('Approvals'),where:'',page:'Approvals',icon:'Approvals',words:'approve payment onumodon অনুমোদন'},
-  {id:'payroll',label:T('Payroll'),where:'',page:'Payroll',icon:'Payroll',words:'salary salaries bonus employee staff payslip beton bonas karmochari বেতন বোনাস কর্মচারী স্টাফ'},
-  {id:'market',label:T('Your market'),where:T('Overview'),page:'Overview',target:'market',icon:'Cash flow',words:'market bajar bazar price dam dor stock gold sona competitor research বাজার দাম দর প্রতিযোগী'},
+  {id:'payroll',label:T('Salaries'),where:'',page:'Payroll',icon:'Payroll',words:'salary salaries bonus employee staff payslip beton bonas karmochari বেতন বোনাস কর্মচারী স্টাফ'},
+  {id:'market',label:T('Your market'),where:T('Research'),page:'Research',icon:'Research',words:'market bajar bazar price dam dor stock gold sona competitor research বাজার দাম দর প্রতিযোগী'},
+  {id:'customers',label:T('Customers'),where:'',page:'Customers',icon:'Customers',words:'customer due baki pawna owe receivable reminder grahok বাকি পাওনা গ্রাহক'},
+  {id:'insights',label:T('Insights'),where:'',page:'Insights',icon:'Insights',words:'margin profit lav labh price numbers লাভ মার্জিন'},
+  {id:'counter',label:T('Shop counter'),where:'',page:'Counter',icon:'Counter',words:'counter sale sales becha bikri home money ghor bari taka speak কাউন্টার বিক্রি ঘরের টাকা'},
+  {id:'goals',label:T('Goal boxes'),where:'',page:'Goals',icon:'Goals',words:'goal save saving joma jomano box lokkho জমা লক্ষ্য বাক্স'},
+  {id:'stock',label:T('Stock'),where:'',page:'Stock',icon:'Stock',words:'stock mal shelf refill inventory item মাল তাক স্টক'},
+  {id:'story',label:T('Your month'),where:'',page:'Story',icon:'Story',words:'month story mash golpo summary মাস গল্প'},
+  {id:'alerts',label:T('Alerts'),where:'',page:'Alerts',icon:'Alerts',words:'alert notification inbox bell sotorko সতর্কতা নোটিফিকেশন'},
   {id:'activity',label:T('Activity'),where:'',page:'Audit',icon:'Audit',words:'history audit log itihash ইতিহাস'},
   {id:'settings',label:T('Settings'),where:'',page:'Settings',icon:'Settings',words:'setting options সেটিংস'},
   {id:'scan',label:T('Scan a bill'),where:T('Add records'),page:'Data',icon:'camera',words:'photo chobi receipt camera ছবি'},
   {id:'khata',label:T('Khata page photo'),where:T('Add records'),page:'Data',icon:'camera',words:'khata notebook page খাতা'},
   {id:'voice',label:T('Voice entry'),where:T('Add records'),page:'Data',icon:'pen',words:'voice mic speak bole ভয়েস'},
   {id:'offline',label:T('Offline capture'),where:T('Add records'),page:'Data',icon:'down',words:'offline internet net অফলাইন'},
-  {id:'collection',label:T('Collection plan'),where:T('Cash flow'),page:'Cash flow',icon:'Cash flow',words:'collect gap shortfall aday ghatti আদায় ঘাটতি'},
-  {id:'passport',label:T('Cash-flow passport'),where:T('Activity'),page:'Audit',icon:'check',words:'passport qr lender verify পাসপোর্ট'},
+  {id:'collection',label:T('Collection plan'),where:T('Look ahead'),page:'Cash flow',icon:'Cash flow',words:'collect gap shortfall aday ghatti আদায় ঘাটতি'},
+  {id:'passport',label:T('Cash-flow passport'),where:'',page:'Passport',icon:'Passport',words:'passport qr lender verify পাসপোর্ট'},
   {id:'telegram',label:'Telegram',where:T('Settings'),page:'Settings',settings:'Connections',target:'telegram',icon:'send',words:'telegram bot chat টেলিগ্রাম'},
   {id:'sms',label:T('Payment SMS'),where:T('Settings'),page:'Settings',settings:'Connections',target:'payment-sms',icon:'send',words:'sms bkash nagad rocket bank forward বিকাশ নগদ এসএমএস'},
   {id:'mcp',label:T('Read-only MCP access'),where:T('Settings'),page:'Settings',settings:'Connections',target:'mcp-access',icon:'Settings',words:'mcp token api ai tool'},
   {id:'lender',label:T('Share with a lender'),where:T('Settings'),page:'Settings',settings:'Connections',target:'lender-access',icon:'Settings',words:'lender bank loan credit sme foundation screening share'},
-  {id:'business',label:T('My business'),where:T('My business'),page:'Business',icon:'Business',words:'business data submit upload file notes profile setup products industry niche competitors goals byabsa bebsa ব্যবসা পণ্য প্রতিযোগী'},
+  {id:'business',label:T('Business setup'),where:T('Business setup'),page:'Business',icon:'Business',words:'business data submit upload file notes profile setup products industry niche competitors goals byabsa bebsa ব্যবসা পণ্য প্রতিযোগী'},
   {id:'profile',label:T('Profile and photo'),where:T('Settings'),page:'Settings',settings:'Profile',icon:'Settings',words:'profile name photo picture nam নাম ছবি'},
   {id:'language',label:T('Language'),where:T('Settings'),page:'Settings',settings:'Profile',icon:'globe',words:'language bhasha bangla english ভাষা বাংলা'},
   {id:'email',label:T('Email'),where:T('Settings'),page:'Settings',settings:'Profile',icon:'send',words:'email mail ইমেইল'},
@@ -56,7 +63,7 @@ function score(entry:Entry,query:string){
 }
 
 /** Sidebar search: suggestions appear as you type, and choosing one opens the exact page or setting. */
-export function SidebarSearch({go,actions,hidden=[]}:{go:(page:SearchPage)=>void;actions:Record<string,()=>void>;hidden?:string[]}){
+export function SidebarSearch({go,actions,hidden=[]}:{go:(page:Tab)=>void;actions:Record<string,()=>void>;hidden?:string[]}){
   const [query,setQuery]=useState('');
   const [active,setActive]=useState(0);
   const input=useRef<HTMLInputElement>(null);

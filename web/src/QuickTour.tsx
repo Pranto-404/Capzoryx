@@ -1,26 +1,35 @@
-import {useEffect,useRef,useState,type KeyboardEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
 import {Icon} from './Icon';
 import {t,T} from './i18n';
 
 type Step={page:string;target:string;title:string;body:string};
-const steps:Step[]=[
- {page:'Overview',target:'#workspace h1',title:T('Welcome to Capzoryx Copilot'),body:T('Your business money in one place: balance, bills, cash outlook, loans and safe payments. This one-minute tour shows where everything is. Reopen it any time with Quick tutorial.')},
- {page:'Data',target:'.quick-add',title:T('Add records in seconds'),body:T('Photograph a bill, or type what happened like a message. Check what we read, then press Add. Nothing is saved until you confirm it.')},
- {page:'Data',target:'.quick-grid .quick-box:first-child',title:T('Photo to record'),body:T('Take or choose a photo of an invoice or receipt. We read the supplier, number, date and amount for you. If something is wrong, fix it before adding.')},
- {page:'Data',target:'.quick-grid .quick-box:nth-child(2)',title:T('Or just say it'),body:T('Type something like: I paid Rahman 5000 for freight yesterday. We turn it into a record for you to confirm.')},
- {page:'Overview',target:'.balance-cards',title:T('Your numbers at a glance'),body:T('Balance, money received and money spent come from the records you added. Cleared means it really happened; planned items appear in your outlook.')},
- {page:'Overview',target:'#view-currency',title:T('See amounts in any currency'),body:T('Choose a currency and your figures convert at today’s live exchange rate. Your records stay in the workspace currency.')},
- {page:'Invoices',target:'[data-tour="Invoices"]',title:T('Bills you still have to pay'),body:T('Invoices lists every unpaid bill with its due date. Press Prepare payment on a bill to start a safe payment.')},
+const allSteps:Step[]=[
+ {page:'Overview',target:'#workspace h1, #workspace-title',title:T('Welcome to Capzoryx Copilot'),body:T('Your shop’s money in one place. This one-minute tour shows the six pages you will use every day, and what is under More.')},
+ {page:'Overview',target:'.today-cash',title:T('Start here every morning'),body:T('See the cash in your hand, the day it may run short, and the decisions waiting for you. Press Listen to hear it.')},
+ {page:'Overview',target:'.board',title:T('The next 30 days'),body:T('Every bar is a day. Slide across them to see your cash and what comes in or goes out. The dashed line is your safe limit.')},
+ {page:'Data',target:'.quick-add',title:T('Add records in seconds'),body:T('Photograph a bill, speak, or type what happened like a message. You can say the whole day at once. Nothing is saved until you confirm it.')},
+ {page:'Assistant',target:'[data-tour="Assistant"]',title:T('Ask your books'),body:T('Ask about your balance or bills in Bangla, Banglish or English. Answers come from your own records.')},
  {page:'Cash flow',target:'[data-tour="Cash flow"]',title:T('See what is coming'),body:T('Check the next 7 and 30 days and test what-if cases, such as a customer paying late. Scenarios never change your records.')},
- {page:'Approvals',target:'[data-tour="Approvals"]',title:T('A second person approves'),body:T('Payments are approved before they are recorded: by you if you work alone, or by the approver you invite. Approving records the payment in your books. It never sends a bank transfer.')},
- {page:'Financing',target:'[data-tour="Financing"]',title:T('Compare loan offers'),body:T('Enter the offers you received. We work out the true yearly cost and show which one your cash flow can handle.')},
- {page:'Overview',target:'.chat-launcher',title:T('Ask the assistant'),body:T('Ask about your balance or bills, or say what you paid and it adds a record for you. Simple questions are answered right on your device.')},
- {page:'Settings',target:'[data-tour="Settings"]',title:T('Make it yours'),body:T('Add your photo, change your password, turn on two-step sign-in, pick a language, invite teammates and manage your data.')},
- {page:'Overview',target:'.header-actions',title:T('You are ready'),body:T('Download a PDF report any time. Open this tour again with Quick tutorial in the header.')},
+ {page:'Customers',target:'[data-tour="Customers"]',title:T('Who owes you'),body:T('See when each customer usually pays, prepare a polite reminder, and record the money when it comes.')},
+ {page:'Research',target:'[data-tour="Research"]',title:T('Your market'),body:T('Prices and shops like yours, with the source of every fact, and what to try next.')},
+ {page:'Counter',target:'[data-tour="Counter"]',title:T('The shop counter'),body:T('Tap the notes when someone pays and the phone says it aloud. Money you take home is kept apart.')},
+ {page:'Stock',target:'[data-tour="Stock"]',title:T('Stock and goal boxes'),body:T('See what runs out first and whether you can afford a refill, and save for something a few notes at a time.')},
+ {page:'Invoices',target:'[data-tour="Invoices"]',title:T('Bills, salaries and loans'),body:T('Every unpaid bill with its due date, staff pay, and loan offers at their true yearly cost. A payment is approved before it is recorded; the app never sends money.')},
+ {page:'Settings',target:'[data-tour="Settings"]',title:T('Make it yours'),body:T('Pick your language, invite teammates, turn on two-step sign-in and manage your data and connections.')},
+ {page:'Overview',target:'.header-actions',title:T('You are ready'),body:T('Open this tour again any time from the menu or the question mark.')},
 ];
 
+/** On phones most pages sit under More, and the assistant has no floating button; point at what is there instead. */
+function spot(selector:string):Element|null{
+ const found=document.querySelector(selector);
+ if(found?.getBoundingClientRect().width)return found;
+ return selector.startsWith('[data-tour')||selector==='.chat-launcher'?document.querySelector('nav .more-toggle')||found:found;
+}
+
 type Box={x:number;y:number;width:number;height:number;above:boolean};
-export function QuickTour({ready,userId,currentPage,navigate}:{ready:boolean;userId:string;currentPage:string;navigate:(page:string)=>void}){
+export function QuickTour({ready,userId,currentPage,pages,navigate}:{ready:boolean;userId:string;currentPage:string;pages:string;navigate:(page:string)=>void}){
+ // Someone on the team sees only the pages they can open.
+ const steps=useMemo(()=>allSteps.filter(s=>pages.split('|').includes(s.page)),[pages]);
  const key=`safeledger-tour-v2:${userId}`;
  const [step,setStep]=useState<number|null>(null);
  const [box,setBox]=useState<Box|null>(null);
@@ -37,9 +46,7 @@ export function QuickTour({ready,userId,currentPage,navigate}:{ready:boolean;use
   heading.current?.focus({preventScroll:true});
   let tries=0;const timer={id:0};
   function measure(){
-   let target=document.querySelector(steps[step!].target);
-   // On phones most pages sit under More; point at that button instead.
-   if(target&&!target.getBoundingClientRect().width)target=document.querySelector('nav .more-toggle')||target;
+   const target=spot(steps[step!].target);
    if(!target){setBox(null);return false;}
    const r=target.getBoundingClientRect();
    if(!r.width||!r.height){setBox(null);return false;}
@@ -47,14 +54,14 @@ export function QuickTour({ready,userId,currentPage,navigate}:{ready:boolean;use
   }
   // The page for a step may still be loading, so look for the target for a short while.
   function find(){
-   const target=document.querySelector(steps[step!].target);
+   const target=spot(steps[step!].target);
    if(target){target.scrollIntoView({block:'center',behavior:'instant'});measure();return;}
    if(++tries<12)timer.id=window.setTimeout(find,120);else setBox(null);
   }
   timer.id=window.setTimeout(find,30);
   window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);
   return()=>{window.clearTimeout(timer.id);window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
- },[step,navigate]);
+ },[step,navigate,steps]);
  function finish(completed:boolean){try{localStorage.setItem(key,completed?'done':'skipped');}catch{/* Dismissal always works. */}dialog.current?.close();setStep(null);setBox(null);navigate(returnPage.current);requestAnimationFrame(()=>{window.scrollTo({top:scrollPosition.current,behavior:'instant'});launcher.current?.focus({preventScroll:true});});}
  const last=steps.length-1;
  const go=(n:number)=>setStep(Math.min(last,Math.max(0,n)));

@@ -9,7 +9,13 @@ import {QuickTour} from './QuickTour';
 import {LazyBoundary} from './LazyBoundary';
 import {ThemeButton} from './Theme';
 import {Icon} from './Icon';
-import {SidebarSearch,type SearchPage} from './SidebarSearch';
+import {SidebarSearch} from './SidebarSearch';
+import './frame.css';
+import {CustomerRhythm} from './CustomerRhythm';
+import {calm} from './kit';
+import type {ShopData,ShopProps} from './Shop';
+import type {Decision} from './Today';
+import {dockFor,isFirst,page as pageOf,pagesFor,type Tab} from './nav';
 import {CashBriefing} from './CashBriefing';
 import {AgentReview} from './AgentReview';
 import {Dashboard} from './Dashboard';
@@ -17,6 +23,7 @@ import {GapFixPanel} from './GapFixPanel';
 import {CashChart} from './Charts';
 import {CurrencyProvider,CurrencyControls,useCurrency,usePreferredCurrency} from './Currency';
 import {lazy,Suspense,useEffect,useRef,useState,useCallback,type ReactNode,type KeyboardEvent} from 'react';
+import {flushSync} from 'react-dom';
 import {ApiError,client,accountRequest,currencyDigits,fxRate} from './api';
 import type {Audit,Forecast,Invoice,Profile,Proposal,Session,Snapshot,CashEvent,WorkspaceItem,NextCollection} from './types';
 import {ImportEvidence} from './ImportEvidence';
@@ -43,16 +50,14 @@ const Payroll=lazy(()=>import('./Payroll'));
 const AdvisorPanel=lazy(()=>import('./AdvisorPanel').then(m=>({default:m.AdvisorPanel})));
 const InsightsPanel=lazy(()=>import('./InsightsPanel').then(m=>({default:m.InsightsPanel})));
 const MarketPanel=lazy(()=>import('./MarketPanel').then(m=>({default:m.MarketPanel})));
+const Counter=lazy(()=>import('./Shop').then(m=>({default:m.Counter})));
+const Goals=lazy(()=>import('./Shop').then(m=>({default:m.Goals})));
+const Stock=lazy(()=>import('./Shop').then(m=>({default:m.Stock})));
+const Story=lazy(()=>import('./Shop').then(m=>({default:m.Story})));
 const BusinessSetup=lazy(()=>import('./BusinessSetup').then(m=>({default:m.BusinessSetup})));
 const CashRadar=lazy(()=>import('./CashRadar').then(m=>({default:m.CashRadar})));
 const VoiceNote=lazy(()=>import('./VoiceNote').then(m=>({default:m.VoiceNote})));
 const BusinessData=lazy(()=>import('./BusinessData').then(m=>({default:m.BusinessData})));
-const tabs=['Overview','Business','Data','Invoices','Cash flow','Financing','Assistant','Approvals','Payroll','Audit','Settings'] as const;
-type Tab=typeof tabs[number];
-const primaryTabs:readonly Tab[]=['Overview','Business','Data','Assistant'];
-const tabLabel:Record<Tab,string>={Overview:T('Overview'),Business:T('My business'),Data:T('Add records'),Invoices:T('Invoices'),'Cash flow':T('Cash flow'),Financing:T('Loans'),Assistant:T('Assistant'),Approvals:T('Approvals'),Payroll:T('Payroll'),Audit:T('Activity'),Settings:T('Settings')};
-const pageTitle:Record<Tab,string>={Overview:T('Financial overview'),Business:T('My business'),Data:T('Add your records'),Invoices:T('Invoices'),'Cash flow':T('Cash flow'),Financing:T('Loan offers'),Assistant:T('Assistant'),Approvals:T('Payment approvals'),Payroll:T('Payroll'),Audit:T('Activity'),Settings:T('Settings')};
-
 function CorrectionSummary({payload}:{payload:Record<string,unknown>}){
   const {nativeMoney}=useCurrency();
   function describe(value:unknown){
@@ -65,6 +70,23 @@ function CorrectionSummary({payload}:{payload:Record<string,unknown>}){
 function Basis({count}:{count:number}){return <p className="small muted">{t('Based on {count} of your records.',{count})}</p>;}
 function Notes({values}:{values:string[]}){return <details className="how-it-works"><summary>{t('How this forecast works')}</summary><ul className="notes">{values.map((v,i)=><li key={i}>{t(v)}</li>)}</ul></details>;}
 function Metric({label,value,hint}:{label:string;value:number;hint?:string}){const {money}=useCurrency();return <article className="metric"><p>{label}</p><strong className={value<0?'negative':''}>{money(value)}</strong>{hint&&<small>{hint}</small>}</article>;}
+/** A page change moves only the page: the menu and the dock hold still. Browsers without view transitions keep the short entrance. */
+const canGlide=()=>'startViewTransition' in document&&!calm()&&document.visibilityState==='visible';
+let gliding=0;
+function glide(change:()=>void){
+  if(!canGlide()){change();return;}
+  const root=document.documentElement;gliding++;root.classList.add('vt-route');
+  const move=document.startViewTransition(()=>{flushSync(change);});
+  move.ready.catch(()=>{});
+  void move.finished.catch(()=>{}).finally(()=>{if(--gliding===0)root.classList.remove('vt-route');});
+}
+/** Phones get the dock and the More sheet, in the browser as in the installed app. */
+function useNarrow(){
+  const query='(max-width:760px)';
+  const [narrow,setNarrow]=useState(()=>window.matchMedia(query).matches);
+  useEffect(()=>{const m=window.matchMedia(query);const on=()=>setNarrow(m.matches);m.addEventListener('change',on);return()=>m.removeEventListener('change',on);},[]);
+  return narrow;
+}
 function Panel({title,children}:{title:string;children:ReactNode}){return <section className="panel"><h2>{title}</h2>{children}</section>;}
 
 type WorkspaceProps={holdSetup?:boolean;token:string;session:Session;logout:()=>void;expired:()=>void;changeSession:(session:Session)=>void};
@@ -73,8 +95,9 @@ export default function Workspace(props:WorkspaceProps){
   return <CurrencyProvider currency={currency} fetchRate={(from,to)=>fxRate(from,to)} storageKey={`safeledger-currency-view-v2:${props.session.user_id}:${props.session.business_id}`}><WorkspaceContent {...props} setCurrency={setCurrency}/></CurrencyProvider>;
 }
 
-const AUDIT_TEXT:Record<string,string>={CASH_CORRECTED:T('Cash correction recorded.'),CUSTOMER_ADDED:T('Customer saved.'),CUSTOMER_PHONE_REMOVED:T('Phone number erased.'),RECEIVABLE_ADDED:T('Receivable saved.'),RECEIVABLE_SETTLED:T('Receipt recorded.'),IMPORTED:T('Records imported'),RECORD_ADDED:T('Record added'),PROPOSED:T('Payment prepared for approval'),APPROVED:T('Payment approved'),REJECTED:T('Payment rejected'),EXECUTED:T('Payment recorded'),EXPIRED:T('A payment proposal expired'),DENIED:T('An action was blocked'),IDEMPOTENT_REPLAY:T('A repeated approval was ignored'),FINANCING_ANALYZED:T('Loan offers compared'),INVITATION_CREATED:T('Invitation created'),WORKSPACE_JOINED:T('Someone joined this workspace'),WORKSPACE_CREATED:T('Workspace created'),CURRENCY_CHANGED:T('Currency changed'),PAYEE_PERMISSION_CHANGED:T('Supplier permission changed'),ACCOUNT_RECOVERED:T('Account recovered'),MEMBER_REMOVED:T('Someone was removed'),MEMBER_ROLE_CHANGED:T('A role was changed'),MEMBER_LEFT:T('Someone left this workspace')};
+const AUDIT_TEXT:Record<string,string>={GOAL_ADDED:T('Goal box made.'),GOAL_MOVED:T('Money moved in or out of a goal box.'),GOAL_CLOSED:T('Goal box closed.'),STOCK_ADDED:T('Item put on the shelf.'),STOCK_MOVED:T('Stock changed.'),STOCK_REMOVED:T('Item removed from the shelf.'),REFILL_PLANNED:T('Refill planned.'),HOME_LIMIT_SET:T('Home money limit changed.'),CASH_CORRECTED:T('Cash correction recorded.'),CUSTOMER_ADDED:T('Customer saved.'),CUSTOMER_PHONE_REMOVED:T('Phone number erased.'),RECEIVABLE_ADDED:T('Receivable saved.'),RECEIVABLE_SETTLED:T('Receipt recorded.'),IMPORTED:T('Records imported'),RECORD_ADDED:T('Record added'),PROPOSED:T('Payment prepared for approval'),APPROVED:T('Payment approved'),REJECTED:T('Payment rejected'),EXECUTED:T('Payment recorded'),EXPIRED:T('A payment proposal expired'),DENIED:T('An action was blocked'),IDEMPOTENT_REPLAY:T('A repeated approval was ignored'),FINANCING_ANALYZED:T('Loan offers compared'),INVITATION_CREATED:T('Invitation created'),WORKSPACE_JOINED:T('Someone joined this workspace'),WORKSPACE_CREATED:T('Workspace created'),CURRENCY_CHANGED:T('Currency changed'),PAYEE_PERMISSION_CHANGED:T('Supplier permission changed'),ACCOUNT_RECOVERED:T('Account recovered'),MEMBER_REMOVED:T('Someone was removed'),MEMBER_ROLE_CHANGED:T('A role was changed'),MEMBER_LEFT:T('Someone left this workspace')};
 
+const ownerSearch=['payroll','business','customers','market','insights','counter','goals','stock','story','passport'];
 function WorkspaceContent({token,session,logout,expired,changeSession,setCurrency,holdSetup}:WorkspaceProps&{setCurrency:(currency:string)=>void}){
   const notificationScope=session.business_id+'/'+session.user_id;
   useEffect(()=>{
@@ -84,15 +107,33 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const [chatOpen,setChatOpen]=useState(false);const [chatLoaded,setChatLoaded]=useState(new URLSearchParams(location.search).get('open')==='ask');
   const chatButton=useRef<HTMLButtonElement>(null);
   function closeChat(){setChatOpen(false);chatButton.current?.focus();}
-  const [tab,setTab]=useState<Tab>(()=>{
+  const [tab,showTab]=useState<Tab>(()=>{
     const params=new URLSearchParams(location.search);
     const open=params.get('open');
     return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Audit':'Overview';
   });
-  const tourNavigate=useCallback((page:string)=>{setTab(page as Tab);setSelected(null);setChatOpen(false);},[]);
+  const tabNow=useRef(tab);
+  // Each page is a step in the browser's history, so Back returns to the page before instead of leaving the workspace.
+  const setTab=useCallback((next:Tab)=>{
+    if(next===tabNow.current)return;
+    tabNow.current=next;
+    if(!nativeBuild)history.pushState({...history.state,capzoryxPage:next},'');
+    glide(()=>showTab(next));
+  },[]);
+  useEffect(()=>{
+    if(nativeBuild)return;
+    history.replaceState({...history.state,capzoryxPage:tabNow.current},'');
+    const back=(e:PopStateEvent)=>{const next=(e.state as {capzoryxPage?:Tab}|null)?.capzoryxPage;if(next&&next!==tabNow.current){tabNow.current=next;glide(()=>showTab(next));}};
+    window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
+  },[]);
+  const tourNavigate=useCallback((page:string)=>{setTab(page as Tab);setSelected(null);setChatOpen(false);},[setTab]);
   const [nextCollection,setNextCollection]=useState<NextCollection|null>(null);
   const focusTarget=useRef<string|null>(null);
   const [moreOpen,setMoreOpen]=useState(false);
+  const narrow=useNarrow();
+  const [simple,setSimpleView]=useState(()=>{try{return localStorage.getItem('capzoryx-simple')==='1';}catch{return false;}});
+  const setSimple=(on:boolean)=>{setSimpleView(on);try{localStorage.setItem('capzoryx-simple',on?'1':'0');}catch{/* lasts for this visit */}window.scrollTo({top:0});};
+  const [low,setLow]=useState<ShopData['items']>([]);
   const [sheet,setSheet]=useState(false);  // the app's "More" sheet
   const [secondPerson,setSecondPerson]=useState(true);  // an approver exists, so the owner cannot approve alone
   useEffect(()=>{
@@ -132,7 +173,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     setMoreOpen(false);
     if(!focusTarget.current)window.scrollTo({top:0});
     const main=document.getElementById('workspace');
-    if(main){main.classList.remove('page-enter');void main.offsetWidth;main.classList.add('page-enter');}
+    if(main&&!canGlide()){main.classList.remove('page-enter');void main.offsetWidth;main.classList.add('page-enter');}
   },[tab]);
   const [openStatement,setOpenStatement]=useState(false);
   function showDashboardDestination(page:Tab,target='workspace-title'){
@@ -197,6 +238,11 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
       const noData=e instanceof ApiError&&e.code==='DATASET_NOT_FOUND';setMissing(noData);if(!noData)report(e);
     }
   }
+  useEffect(()=>{
+    if(session.role!=='owner'||tab!=='Overview'||!revision)return;
+    let live=true;void request<ShopData>('/shop').then(d=>{if(live)setLow(d.items.filter(x=>x.days_left!==null&&x.days_left<7&&!x.order));}).catch(()=>{/* the page works without it */});
+    return()=>{live=false;};
+  },[request,session.role,tab,revision]);
   async function run(action:()=>Promise<void>){
     if(actionLock.current)return;actionLock.current=true;setBusy(true);setError('');setMessage('');
     const mine=scope.current;
@@ -240,11 +286,12 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const canDecide=session.role==='approver'||soloOwner;
   // A new owner's own analysis (market, advice, numbers) comes first; once records exist, cash leads.
   const noRecords=!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0;
-  const businessPanels=setup&&setup.step>0?<>
-    <LazyBoundary><Suspense fallback={null}><MarketPanel key={'market-'+setup.step+'-'+String(setup.completed)} request={request} openSettings={()=>setTab('Business')}/></Suspense></LazyBoundary>
-    <LazyBoundary><Suspense fallback={null}><AdvisorPanel key={'advisor-'+revision+'-'+setup.step} request={request}/></Suspense></LazyBoundary>
-    <LazyBoundary><Suspense fallback={null}><InsightsPanel key={'insights-'+revision+'-'+setup.step} request={request} openProducts={()=>setTab('Business')}/></Suspense></LazyBoundary>
-  </>:null;
+  const loading=<section className="panel" role="status">{t('Loading…')}</section>;
+  const setupFirst=<Panel title={t('Tell us about your business first')}><p className="muted">{t('Answer a few questions about what you sell. Research, prices and advice are then made for your shop.')}</p><button onClick={()=>{if(setup)setSetup({...setup,open:true});}}>{t('Set up my business')}</button></Panel>;
+  const openPage=(p:Tab,target?:string)=>{if(target)showDashboardDestination(p,target);else setTab(p);if(p==='Assistant')setChatLoaded(true);};
+  // A shelf that lasts less than a week is a decision for today.
+  const running:Decision[]=low.map(x=>({id:'stock-'+x.id,icon:'Stock',title:x.days_left===0?t('{name} has run out',{name:x.name}):x.days_left===1?t('{name} runs out in 1 day',{name:x.name}):t('{name} runs out in {n} days',{name:x.name,n:x.days_left??0}),detail:t('See whether the month can carry a refill before you order.'),label:t('Can I refill?'),open:()=>setTab('Stock')}));
+  const shop:ShopProps={request,session,revision,onSaved:refresh,open:openPage};
   const canAddRecords=session.role==='owner'||session.role==='bookkeeper';
   const name=profile?.display_name||session.display_name||session.username||'You';
   const number=(id:string)=>invoices.find(i=>i.invoice_id===id)?.invoice_number||'';
@@ -273,21 +320,26 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   },[smsOwner,session.business_id,session.user_id]);// eslint-disable-line react-hooks/exhaustive-deps
   const body=<>
       {offlineAt>0&&<p className="notice offline-data" role="status">{t('No connection. Showing your data saved on this phone at {time}. Records you add are kept on the phone and sent when you are back online.',{time:new Date(offlineAt).toLocaleString()})}</p>}
-      <div className={['Data','Assistant','Settings','Business','Audit'].includes(tab)?'wide-only':undefined}><CurrencyControls key={currency} ready={!!snapshot}/></div>
+      <div className={['Data','Assistant','Settings','Business','Audit','Alerts','Passport','Research','Story'].includes(tab)?'wide-only':undefined}><CurrencyControls key={currency} ready={!!snapshot}/></div>
       <div aria-live="polite" role="status">{busy&&<p className="notice">{t('Loading your latest data…')}</p>}{message&&<p className="success">{message}</p>}</div>
       {error&&<p className="error" role="alert">{error}</p>}
       {profile&&profile.email&&!profile.email_verified&&profile.email_service&&tab!=='Settings'&&<p className="notice">{t('Verify your email so you can reset your password with a code.')} <button className="link" onClick={()=>setTab('Settings')}>{t('Verify now')}</button></p>}
       {profile&&!profile.email&&tab==='Overview'&&!dismissed&&<p className="notice dismissible">{t('Add an email address to reset your password with a code if you ever forget it.')} <button className="link" onClick={()=>setTab('Settings')}>{t('Add email')}</button><button className="close-notice" aria-label={t('Dismiss')} onClick={()=>{setDismissed(true);try{localStorage.setItem('capzoryx-email-nudge','hidden');}catch{/* optional */}}}><Icon name="close"/></button></p>}
       {missing&&<p className="notice">{t('Nothing here yet.')} {canAddRecords?<button className="link" onClick={()=>setTab('Data')}>{t('Add your first record')}</button>:t('Ask the owner to add records.')}</p>}
       {tab==='Overview'&&setup&&!setup.completed&&!setup.open&&<p className="notice biz-resume">{setup.step?t('Your business setup is not finished. Finish it to get market research and risk alerts for your business.'):t('Tell Capzoryx about your business to get market research and risk alerts made for it.')} <button className="link" onClick={()=>setSetup({...setup,open:true})}>{setup.step?t('Continue setup'):t('Set up my business')}</button></p>}
-      {setup?.open&&!holdSetup&&<LazyBoundary><Suspense fallback={null}><BusinessSetup request={request} mode="setup" onLater={setupLater} onDone={v=>{setSetup({step:v.step,completed:true,open:false});setTab('Overview');setMessage((v as {research_started?:boolean}).research_started?t('Saved. Your assistant is now researching your market; results appear under Your market in about a minute.'):t('Your business profile is saved.'));}}/></Suspense></LazyBoundary>}
-      {tab==='Overview'&&noRecords&&<>{businessPanels}</>}
-      {tab==='Overview'&&<Dashboard role={session.role} nextCollection={nextCollection} snapshot={snapshot} week={week} month={baselineMonth} invoices={invoices} events={events} proposals={proposals} audit={audit} navigate={showDashboardDestination} openAssistant={()=>{setChatLoaded(true);setChatOpen(true);}} onSample={session.role==='owner'&&!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0?()=>void importRaw(sampleBusiness(snapshot.currency)).catch(e=>report(e)):undefined}/>}
-      {tab==='Overview'&&snapshot&&session.role==='owner'&&<AgentReview initiallyOpen={focusTarget.current==='agent-mode'} key={'agent-'+revision} request={request} invoices={invoices} forecast={baselineMonth} navigate={showDashboardDestination}/>}
-      {tab==='Overview'&&!noRecords&&<>{businessPanels}</>}
-      {tab==='Overview'&&snapshot&&<LazyBoundary><Suspense fallback={null}><CashRadar request={request} revision={revision}/></Suspense></LazyBoundary>}
-      {tab==='Overview'&&snapshot&&<CashBriefing key={revision} request={request} initiallyOpen={focusTarget.current==='cash-briefing'}/>}
-      {tab==='Invoices'&&session.role==='owner'&&<Receivables key={revision} request={request} onSaved={refresh}/>}
+      {setup?.open&&!holdSetup&&<LazyBoundary><Suspense fallback={null}><BusinessSetup request={request} mode="setup" onLater={setupLater} onDone={v=>{setSetup({step:v.step,completed:true,open:false});setTab('Research');setMessage((v as {research_started?:boolean}).research_started?t('Saved. Your assistant is now researching your market; results appear under Your market in about a minute.'):t('Your business profile is saved.'));}}/></Suspense></LazyBoundary>}
+      {tab==='Overview'&&<Dashboard scope={notificationScope} more={running} simple={simple} setSimple={setSimple} openPage={openPage} role={session.role} nextCollection={nextCollection} snapshot={snapshot} month={baselineMonth} invoices={invoices} events={events} proposals={proposals} audit={audit} navigate={showDashboardDestination} openAssistant={()=>{setChatLoaded(true);setChatOpen(true);}} onSample={session.role==='owner'&&!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0?()=>void importRaw(sampleBusiness(snapshot.currency)).catch(e=>report(e)):undefined}/>}
+      {tab==='Overview'&&!simple&&snapshot&&session.role==='owner'&&<AgentReview initiallyOpen={focusTarget.current==='agent-mode'} key={'agent-'+revision} request={request} invoices={invoices} forecast={baselineMonth} navigate={showDashboardDestination}/>}
+      {tab==='Research'&&session.role==='owner'&&setup&&(setup.step>0?<LazyBoundary><Suspense fallback={loading}>
+        <MarketPanel key={'market-'+setup.step+'-'+String(setup.completed)} request={request} openSettings={()=>setTab('Business')}/>
+        <AdvisorPanel key={'advisor-'+revision+'-'+setup.step} request={request}/></Suspense></LazyBoundary>:setupFirst)}
+      {tab==='Insights'&&session.role==='owner'&&setup&&(setup.step>0?<LazyBoundary><Suspense fallback={loading}>
+        <InsightsPanel key={'insights-'+revision+'-'+setup.step} request={request} openProducts={()=>setTab('Business')}/></Suspense></LazyBoundary>:setupFirst)}
+      {session.role==='owner'&&(['Counter','Goals','Stock','Story'] as Tab[]).includes(tab)&&<LazyBoundary><Suspense fallback={loading}>
+        {tab==='Counter'&&<Counter {...shop}/>}{tab==='Goals'&&<Goals {...shop}/>}{tab==='Stock'&&<Stock {...shop}/>}{tab==='Story'&&<Story {...shop}/>}</Suspense></LazyBoundary>}
+      {tab==='Overview'&&!simple&&snapshot&&<CashBriefing key={revision} request={request} initiallyOpen={focusTarget.current==='cash-briefing'}/>}
+      {tab==='Customers'&&session.role==='owner'&&<CustomerRhythm request={request} revision={revision} openBill={(id,remind)=>{const row=document.getElementById('debt-'+id);row?.scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'});row?.querySelector<HTMLButtonElement>(remind?'.reminder-prepare':'.record-receipt')?.click();}}/>}
+      {tab==='Customers'&&session.role==='owner'&&<Receivables key={revision} request={request} onSaved={refresh}/>}
       {tab==='Invoices'&&session.role==='owner'&&snapshot?.currency==='BDT'&&<div id="wallet-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><WalletPayments request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
       {tab==='Invoices'&&<Panel title={t('Invoices')}>
         <label htmlFor="invoice-search">{t('Search by supplier or invoice number')}</label><input id="invoice-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -326,13 +378,13 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         <BusinessSetup request={request} mode="edit" onDone={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})}/>
       </Suspense></LazyBoundary>}
       {tab==='Payroll'&&session.role==='owner'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Loading payroll…')}</section>}><Payroll request={request} onChanged={()=>void refresh()}/></Suspense></LazyBoundary>}
-      {tab==='Audit'&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
+      {(tab==='Audit'||tab==='Alerts')&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
         if(kind==='collections_review')showDashboardDestination('Overview','agent-mode');
         else if(kind==='cash_breach')showDashboardDestination('Cash flow','collection-planner');
         else if(kind==='morning_briefing')showDashboardDestination('Overview','cash-briefing');
         else tourNavigate(page);
       }}/>}
-      {tab==='Audit' && session.role==='owner' && <PassportManager request={request}/>}
+      {(tab==='Audit'||tab==='Passport') && session.role==='owner' && <PassportManager request={request}/>}
       {tab==='Audit'&&<Panel title={t('Everything that happened')}>
         {audit?<><p className={audit.chain_verified?'success':'error'}>{audit.chain_verified?t('History verified: nothing has been changed or removed.'):t('History could not be verified. Contact support.')}</p>
           {!audit.events.length&&<p>{t('No activity yet.')}</p>}
@@ -350,44 +402,49 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         {session.role==='owner'&&<ImportEvidence busy={busy} enabled={!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0} upload={importRaw}/>}</>}
       {tab==='Settings'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Opening settings…')}</section>}><Settings connections={session.role==='owner'?<><TelegramLink request={request}/>{snapshot?.currency==='BDT'&&(nativeBuild?<PhoneSms request={request} scope={session}/>:<GetAndroidApp/>)}<SmsInbox request={request}/><ReadOnlyTokens request={request}/><LenderAccess request={request}/></>:undefined} onBusinessSaved={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})} session={session} profile={profile} request={request} reloadProfile={reloadProfile} changeSession={changeSession} lists={lists} reloadLists={reloadLists} onExportPdf={exportPdf} onExportJson={exportJson} exporting={exporting} cloudAvailable={cloudAvailable} voiceNoteSpeech={voiceNoteSpeech}/></Suspense></LazyBoundary>}
       {chatLoaded&&<div id="workspace-assistant" hidden={tab!=='Assistant'&&!chatOpen} className={tab==='Assistant'?'assistant-page':'chat-float'} onKeyDown={(e:KeyboardEvent)=>{if(e.key==='Escape'&&tab!=='Assistant')closeChat();}}><LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Opening assistant…')}</section>}><Assistant visible={tab==='Assistant'||chatOpen} snapshot={snapshot} forecast={baselineMonth} week={week} events={events} invoices={invoices} session={session} profile={profile} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} revision={revision} request={request} onSaved={refresh} onNavigate={action=>{setTab(action);closeChat();}} onProposal={async()=>{await refresh();setTab('Approvals');closeChat();}} onClose={tab==='Assistant'?undefined:closeChat}/></Suspense></LazyBoundary></div>}
-      {tab!=='Assistant'&&!installedApp&&<button ref={chatButton} className="chat-launcher" aria-label={chatOpen?t('Close assistant'):t('Open assistant')} aria-expanded={chatOpen} aria-controls="workspace-assistant" onClick={()=>{setChatLoaded(true);setChatOpen(!chatOpen);}}><Icon name="spark"/> <span>{chatOpen?t('Close'):t('Assistant')}</span></button>}
+      {tab!=='Assistant'&&<button ref={chatButton} className="chat-launcher" aria-label={chatOpen?t('Close assistant'):t('Open assistant')} aria-expanded={chatOpen} aria-controls="workspace-assistant" onClick={()=>{setChatLoaded(true);setChatOpen(!chatOpen);}}><Icon name="spark"/> <span>{chatOpen?t('Close'):t('Assistant')}</span></button>}
       {tab==='Audit'&&nativeBuild&&<LazyBoundary><Suspense fallback={null}><AndroidReminders scope={notificationScope}/></Suspense></LazyBoundary>}
       {snapshot&&<CaptureSync session={session} currency={snapshot.currency} request={request} onSaved={refresh} onInvoices={()=>setTab('Invoices')}/>}
 </>;
   back.current={tab,sheet,chat:chatOpen};
-  const go=(tb:Tab)=>{setTab(tb);setSelected(null);setMoreOpen(false);setSheet(false);if(tb==='Assistant'){setChatLoaded(true);setChatOpen(false);}};
-  const appTabs:Tab[]=(['Overview','Business','Data','Assistant'] as Tab[]).filter(tb=>(tb!=='Business'||session.role==='owner')&&(tb!=='Data'||canAddRecords));
-  const sheetTabs=tabs.filter(tb=>!appTabs.includes(tb)&&((tb!=='Payroll'&&tb!=='Business')||session.role==='owner'));
+  const go=(tb:Tab)=>{setTab(tb);setSelected(null);setError('');setMoreOpen(false);setSheet(false);if(tb==='Assistant'){setChatLoaded(true);setChatOpen(false);}};
+  const pages=pagesFor(session.role),dock=dockFor(session.role),here=pageOf(tab);
   const switcher=lists.workspaces.length>1&&<><label htmlFor="workspace-switch" className="sr-only">{t('Switch workspace')}</label><select id="workspace-switch" value={session.business_id} disabled={busy} onChange={e=>void switchTo(e.target.value)}>{lists.workspaces.map(w=><option key={w.business_id} value={w.business_id}>{workspaceLabel(w.name)}{w.currency?` · ${w.currency}`:''}{w.role!=='owner'?' · '+t('shared'):''}</option>)}</select></>;
-  if(installedApp)return <div className="app-shell">
+  const menuItem=(p:typeof pages[number])=><button key={p.id} data-tour={p.id} title={t(p.label)} aria-current={tab===p.id?'page':undefined} onClick={()=>go(p.id)}><Icon name={p.id}/><span>{t(p.label)}</span></button>;
+  const tour=<QuickTour ready={!!snapshot&&!busy} userId={session.user_id} currentPage={tab} pages={pages.map(p=>p.id).join('|')} navigate={tourNavigate}/>;
+  if(installedApp||narrow)return <div className="app-shell">
     <header className="app-bar"><button className="app-avatar" onClick={()=>setSheet(true)} aria-label={t('Open your profile and settings')}><Avatar profile={profile} name={name}/></button>
-      <div className="app-bar-title"><h1 tabIndex={-1} id="workspace-title">{t(tabLabel[tab])}</h1><small>{workspaceLabel(session.workspace_name||'My workspace')}{snapshot?' · '+currency:''}</small></div>
-      <button className="app-icon" aria-label={t('Refresh')} disabled={busy} onClick={()=>void run(refresh)}><span className={busy?'spin':undefined}><Icon name="refresh"/></span></button></header>
-    <main id="workspace" className="app-content">{body}</main>
-    <nav className="app-tabs" aria-label={t('Workspace')}>{appTabs.map(tb=><button key={tb} data-tour={tb} className={tb==='Data'?'app-tab-add':undefined} aria-current={tab===tb&&!sheet?'page':undefined} onClick={()=>go(tb)}><Icon name={tb}/><span>{t(tb==='Overview'?T('Home'):tb==='Data'?T('Add'):tabLabel[tb])}</span></button>)}
-      <button aria-expanded={sheet} aria-current={sheet||sheetTabs.includes(tab)?'page':undefined} onClick={()=>setSheet(!sheet)}><Icon name="more"/><span>{t('More')}</span></button></nav>
+      <div className="app-bar-title"><h1 tabIndex={-1} id="workspace-title">{t(here.label)}</h1><small>{workspaceLabel(session.workspace_name||'My workspace')}{snapshot?' · '+currency:''}</small></div>
+      <div className="header-actions">{tour}<ThemeButton/><button className="app-icon" aria-label={t('Refresh')} disabled={busy} onClick={()=>void run(refresh)}><span className={busy?'spin':undefined}><Icon name="refresh"/></span></button></div></header>
+    <main id="workspace" className="app-content">{body}{!installedApp&&<footer><InstallControl/></footer>}</main>
+    <nav className="app-tabs" aria-label={t('Workspace')}>{dock.map(id=><button key={id} data-tour={id} className={id==='Data'?'app-tab-add':undefined} aria-current={tab===id&&!sheet?'page':undefined} onClick={()=>go(id)}><Icon name={id==='Data'?'plus':id}/><span>{t(id==='Data'?T('Add'):pageOf(id).label)}</span></button>)}
+      <button className="more-toggle" aria-haspopup="dialog" aria-expanded={sheet} aria-current={sheet||!dock.includes(tab)?'page':undefined} onClick={()=>setSheet(!sheet)}><Icon name="grid"/><span>{t('More')}</span></button></nav>
     {sheet&&<div className="app-sheet-backdrop" onClick={e=>{if(e.target===e.currentTarget)setSheet(false);}}><section className="app-sheet" role="dialog" aria-modal="true" aria-label={t('More')}>
       <span className="app-sheet-handle" aria-hidden="true"/>
       <button className="app-sheet-user" onClick={()=>go('Settings')}><Avatar profile={profile} name={name}/><span><strong>{name}</strong><small>{roleLabel(session.role)} · {workspaceLabel(session.workspace_name||'My workspace')}</small></span><Icon name="arrow"/></button>
-      <div className="app-sheet-grid">{sheetTabs.map(tb=><button key={tb} className="secondary" aria-current={tab===tb?'page':undefined} onClick={()=>go(tb)}><Icon name={tb}/><span>{t(tabLabel[tb])}</span></button>)}
-        <button className="secondary" disabled={!snapshot||exporting} onClick={()=>{setSheet(false);void exportPdf();}}><Icon name="download"/><span>{exporting?t('Preparing PDF…'):t('Download PDF')}</span></button>
-        {!nativeBuild&&androidPhone&&ANDROID_APP_URL&&<a className="button secondary" href={ANDROID_APP_URL} rel="noopener"><Icon name="download"/><span>{t('Android app')}</span></a>}</div>
-      <div className="app-sheet-row">{switcher}<LanguagePicker compact id="language-sheet" onPicked={code=>{void request('/account/profile',{language:code}).catch(()=>{});}}/><ThemeButton/></div>
+      <SidebarSearch go={go} actions={searchActions} hidden={session.role==='owner'?undefined:ownerSearch}/>
+      <nav className="app-sheet-grid" aria-label={t('More')}>{pages.filter(p=>!dock.includes(p.id)).map(menuItem)}
+        <button disabled={!snapshot||exporting} onClick={()=>{setSheet(false);void exportPdf();}}><Icon name="download"/><span>{exporting?t('Preparing PDF…'):t('Download PDF')}</span></button>
+        {!nativeBuild&&androidPhone&&ANDROID_APP_URL&&<a href={ANDROID_APP_URL} rel="noopener"><Icon name="download"/><span>{t('Android app')}</span></a>}</nav>
+      <div className="app-sheet-row">{switcher}<LanguagePicker compact id="language-sheet" onPicked={code=>{void request('/account/profile',{language:code}).catch(()=>{});}}/></div>
       <button className="secondary app-sheet-signout" onClick={logout}>{t('Sign out')}</button>
     </section></div>}
   </div>;
+  const more=moreOpen||!isFirst(tab);
   return <div className="shell"><aside>
     <Brand/>
-    <SidebarSearch go={(page:SearchPage)=>{setTab(page);setSelected(null);if(page==='Assistant'){setChatLoaded(true);setChatOpen(false);}}} actions={searchActions} hidden={session.role==='owner'?undefined:['payroll','business']}/>
-    <nav aria-label={t('Workspace')} className={moreOpen?'open':undefined}>{tabs.filter(tb=>(tb!=='Payroll'&&tb!=='Business')||session.role==='owner').map(tb=><button key={tb} data-tour={tb} className={primaryTabs.includes(tb)?undefined:'more-item'} aria-current={tab===tb?'page':undefined} onClick={()=>{setTab(tb);setSelected(null);setError('');setMoreOpen(false);if(tb==='Assistant'){setChatLoaded(true);setChatOpen(false);}}}><Icon name={tb}/>{t(tabLabel[tb])}</button>)}
-      <button className="more-toggle" aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}><Icon name={moreOpen?'close':'more'}/>{t('More')}</button></nav>
+    <SidebarSearch go={go} actions={searchActions} hidden={session.role==='owner'?undefined:ownerSearch}/>
+    <nav aria-label={t('Workspace')}>{pages.filter(p=>isFirst(p.id)).map(menuItem)}
+      <button className="more-toggle" title={t('More')} aria-expanded={more} aria-controls="more-pages" onClick={()=>setMoreOpen(!more)} disabled={!isFirst(tab)}><Icon name="grid"/><span>{t('More')}</span><Icon name="chevron"/></button>
+      <div id="more-pages" className="more-pages" hidden={!more}>{pages.filter(p=>!isFirst(p.id)).map(menuItem)}</div></nav>
     <div className="identity">
-      <button className="identity-user" onClick={()=>setTab('Settings')} title={t('Open your profile and settings')}><Avatar profile={profile} name={name}/><span><strong>{name}</strong><small>{roleLabel(session.role)}</small></span></button>
+      <button className="rail-tour" title={t('One-minute tour')} onClick={()=>searchActions.tour()}><Icon name="spark"/><span>{t('One-minute tour')}</span></button>
+      <button className="identity-user" onClick={()=>go('Settings')} title={t('Open your profile and settings')}><Avatar profile={profile} name={name}/><span><strong>{name}</strong><small>{roleLabel(session.role)}</small></span></button>
       {switcher}
       <LanguagePicker compact id="language-side" onPicked={code=>{void request('/account/profile',{language:code}).catch(()=>{});}}/>
       <button className="secondary" onClick={logout}>{t('Sign out')}</button></div></aside>
-    <main id="workspace"><header><div><p className="eyebrow">{workspaceLabel(session.workspace_name||'My workspace')}</p><h1 tabIndex={-1} id="workspace-title">{t(pageTitle[tab])}</h1><p className="muted">{snapshot?t('Up to date as of {date} · {currency}',{date:formatDate(snapshot.as_of),currency}):t('Your business finances in one place')}</p></div>
-      <div className="header-actions"><QuickTour ready={!!snapshot&&!busy} userId={session.user_id} currentPage={tab} navigate={tourNavigate}/><ThemeButton/><button className="secondary icon-button wide-only" title={t('Download PDF')} aria-label={exporting?t('Preparing PDF…'):t('Download PDF')} disabled={busy||!snapshot||exporting} onClick={()=>void exportPdf()}><Icon name="download"/></button><button className="secondary icon-button wide-only" title={t('Refresh')} aria-label={t('Refresh')} disabled={busy} onClick={()=>void run(refresh)}><span className={busy?'spin':undefined}><Icon name="refresh"/></span></button></div></header>
+    <main id="workspace"><header><div><p className="eyebrow">{workspaceLabel(session.workspace_name||'My workspace')}{snapshot?' · '+t('Up to date as of {date} · {currency}',{date:formatDate(snapshot.as_of),currency}):''}</p><div className="page-name"><h1 tabIndex={-1} id="workspace-title">{t(here.label)}</h1><p className="muted">{t(here.sub)}</p></div></div>
+      <div className="header-actions">{tour}<ThemeButton/><button className="secondary icon-button wide-only" title={t('Download PDF')} aria-label={exporting?t('Preparing PDF…'):t('Download PDF')} disabled={busy||!snapshot||exporting} onClick={()=>void exportPdf()}><Icon name="download"/></button><button className="secondary icon-button wide-only" title={t('Refresh')} aria-label={t('Refresh')} disabled={busy} onClick={()=>void run(refresh)}><span className={busy?'spin':undefined}><Icon name="refresh"/></span></button></div></header>
       {body}
       <footer>{!nativeBuild&&<InstallControl/>}</footer></main></div>;
 }

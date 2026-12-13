@@ -15,7 +15,7 @@ from pathlib import Path
 
 import torch
 from huggingface_hub import hf_hub_download
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForImageTextToText, AutoProcessor, Trainer, TrainingArguments
 
 SEED, LIMIT = 20261213, 1792
@@ -58,6 +58,7 @@ def main():
     p.add_argument('--rate', type=float, default=1e-4)
     p.add_argument('--steps', type=int, default=-1, help='stop early; for a quick check')
     p.add_argument('--resume', action='store_true')
+    p.add_argument('--adapter', type=Path, help='the adapter folder of an earlier run to continue from')
     a = p.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', a.revision):
         p.error('use the full commit SHA of the base model')
@@ -67,9 +68,11 @@ def main():
     model = AutoModelForImageTextToText.from_pretrained(a.base, revision=a.revision, dtype=torch.bfloat16, attn_implementation='sdpa', device_map={'': 0}, use_kernels=False)
     model.config.use_cache = False
     model.enable_input_require_grads()
-    # the language layers only: the picture part of Gemma is not trained
-    model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias='none',
-                                             target_modules=r'.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)'))
+    if a.adapter:  # go on from an earlier run instead of from the plain base model
+        model = PeftModel.from_pretrained(model, a.adapter, is_trainable=True)
+    else:  # the language layers only: the picture part of Gemma is not trained
+        model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, bias='none',
+                                                 target_modules=r'.*language_model.*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)'))
     model.print_trainable_parameters()
     end = tokenizer.convert_tokens_to_ids('<end_of_turn>')
 
@@ -93,7 +96,7 @@ def main():
         return dict(input_ids=ids, labels=pad('labels', -100), token_type_ids=torch.zeros_like(ids),
                     attention_mask=torch.tensor([[1] * len(r['input_ids']) + [0] * (size - len(r['input_ids'])) for r in batch]))
 
-    every = max(1, len(sets['train']) // 16 // 2)
+    every = max(1, len(sets['train']) // 16 // (4 if a.adapter else 2))
     started = time.time()
     trainer = AnswerTrainer(model=model, train_dataset=sets['train'], eval_dataset=sets['validation'], data_collator=collate, args=TrainingArguments(
         output_dir=str(a.out / 'checkpoints'), num_train_epochs=a.epochs, max_steps=a.steps, per_device_train_batch_size=1, gradient_accumulation_steps=16,
@@ -103,7 +106,7 @@ def main():
         prediction_loss_only=True, remove_unused_columns=False, dataloader_num_workers=0))
     trainer.train(resume_from_checkpoint=a.resume or None)
     print('peak GPU memory GB', round(torch.cuda.max_memory_reserved() / 1e9, 1), flush=True)
-    evidence = dict(base=a.base, base_revision=a.revision, data=manifest, epochs=a.epochs, learning_rate=a.rate, lora_rank=16, seed=SEED,
+    evidence = dict(base=a.base, base_revision=a.revision, data=manifest, epochs=a.epochs, learning_rate=a.rate, continued_from=a.adapter and a.adapter.parent.name, lora_rank=16, seed=SEED,
                     best_validation_loss=trainer.state.best_metric, steps=trainer.state.global_step, minutes=round((time.time() - started) / 60),
                     gpu=torch.cuda.get_device_name(0))
     model.save_pretrained(a.out / 'adapter')

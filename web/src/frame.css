@@ -1,0 +1,56 @@
+/* The frame around every page: the rail on a computer, the dock on a phone, and a page change that moves only the page. */
+.shell > aside { view-transition-name: rail; }
+.app-shell > .app-tabs { view-transition-name: dock; }
+.app-shell > .app-bar { view-transition-name: bar; }
+html.vt-route::view-transition-old(root) { animation: page-out .12s ease both; }
+html.vt-route::view-transition-new(root) { animation: page-in .3s var(--ease) both; }
+html.vt-route::view-transition-group(rail), html.vt-route::view-transition-group(dock), html.vt-route::view-transition-group(bar) { animation: none; }
+html.vt-route::view-transition-old(rail), html.vt-route::view-transition-old(dock), html.vt-route::view-transition-old(bar) { display: none; }
+html.vt-route::view-transition-new(rail), html.vt-route::view-transition-new(dock), html.vt-route::view-transition-new(bar) { animation: none; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; translate: 0 10px; } }
+
+@media (min-width: 761px) {
+  .shell { grid-template-columns: 248px minmax(0, 1fr); }
+  :root[data-theme] .shell > aside { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px 14px !important; overflow: hidden; }
+  .shell > aside .brand { margin: 0; padding: 0 10px; min-height: 44px; }
+  .shell > aside .side-search { margin: 0; flex: none; }
+  .shell > aside nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; margin: 0; padding-bottom: 18px; overflow-y: auto; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+  :root[data-theme] .shell > aside nav button { display: flex; align-items: center; justify-content: flex-start; gap: 13px; flex: none; width: 100%; min-height: 43px; margin: 0; padding: 6px 12px; border-radius: 13px; font-size: 15.5px; line-height: 1.25; text-align: start; }
+  .shell > aside nav button .ui-icon { width: 21px; height: 21px; flex: none; margin: 0; }
+  .shell > aside nav button > span { min-width: 0; }
+  :root[data-theme] .shell > aside nav .more-toggle, :root[data-theme] .shell > aside nav .more-toggle:disabled { display: flex; background: none; color: var(--ink-2); cursor: pointer; } .shell > aside nav .more-toggle:disabled { cursor: default; }
+  .shell > aside nav .more-toggle > .ui-icon:last-child { width: 16px; height: 16px; margin-inline-start: auto; transition: rotate .28s var(--ease); } .shell > aside nav .more-toggle[aria-expanded=true] > .ui-icon:last-child { rotate: 90deg; }
+  .more-pages { display: flex; flex-direction: column; gap: 1px; } .more-pages[hidden] { display: none; }
+  :root[data-theme] .shell > aside nav .more-pages button { min-height: 38px; font-size: 14.5px; } .shell > aside nav .more-pages .ui-icon { width: 19px; height: 19px; }
+  .more-pages:not([hidden]) > * { animation: more-in .26s var(--ease) both; } @keyframes more-in { from { opacity: 0; translate: 0 -6px; } }
+  .shell > aside .identity { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; padding-top: 10px; }
+  .identity > .rail-tour { grid-column: 1 / -1; } .identity > select { grid-column: 1 / -1; margin: 0; }
+  .shell > aside .identity .language-picker { margin: 0; } .shell > aside .identity > .identity-user { grid-column: 1 / -1; } .shell > aside .identity > button.secondary { margin: 0; padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+}
+:root[data-theme] .rail-tour { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 42px; margin: 0; padding: 0 12px; border-radius: 13px; background: none; box-shadow: none; color: var(--ink-2); font-size: 15px; font-weight: 600; } :root[data-theme] .rail-tour:hover { background: var(--ctl); color: var(--ink); } .rail-tour .ui-icon { width: 20px; height: 20px; margin: 0; color: var(--neon-ink); }
+/* a narrower window keeps the pictures and drops the words */
+@media (max-width: 1079px) and (min-width: 761px) {
+  .shell { grid-template-columns: 76px minmax(0, 1fr); }
+  .shell > aside .brand { padding: 0; justify-content: center; } .shell > aside .brand-name, .shell > aside .side-search, .identity > select, .identity > .language-picker, .shell > aside .identity > button.secondary, .shell > aside nav .more-toggle > .ui-icon:last-child { display: none; }
+  .shell > aside nav button > span, .rail-tour > span, .shell > aside .identity-user > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-theme] .shell > aside nav button, :root[data-theme] .rail-tour { justify-content: center; padding: 6px; } .shell > aside .identity { grid-template-columns: minmax(0, 1fr); } .shell > aside .identity-user { justify-content: center; }
+}
+.page-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; } .page-name h1, .page-name p { margin: 0; } .page-name p { font-size: 15.5px; }
+
+/* the dock: four pages and More, with the thing people do most raised in the middle */
+:root[data-theme] .app-shell nav.app-tabs { height: calc(72px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom); align-items: center; }
+.app-shell nav.app-tabs button { min-height: 62px; } .app-shell nav.app-tabs button span { font-size: 12px; }
+.app-tabs button .ui-icon { margin: 0; }
+:root[data-theme] .app-tabs .app-tab-add .ui-icon, :root[data-theme] .app-tabs .app-tab-add[aria-current] .ui-icon { width: 26px; height: 26px; padding: 12px; margin-top: -26px; border-radius: 50%; color: #04170c; background: linear-gradient(170deg, #86f6b8, #2ccb77); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), 0 0 0 5px var(--plate), 0 10px 16px -6px rgba(0, 0, 0, .5); transition: scale .18s var(--ease); }
+.app-tabs .app-tab-add:active .ui-icon { scale: .93; }
+.app-tabs .more-toggle { order: 9; } .app-shell nav.app-tabs .more-toggle { display: flex; }
+.app-shell .app-sheet { animation: sheet-up .34s var(--ease); } @keyframes sheet-up { from { translate: 0 100%; } }
+.app-shell .app-sheet .side-search { margin: 0 0 16px; } .app-sheet .side-search kbd { display: none; } .app-sheet .side-search-results { position: static; box-shadow: none; }
+:root[data-theme] nav.app-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; margin: 0 0 18px; }
+:root[data-theme] .app-sheet-grid > :is(button, a) { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-height: 0; padding: 2px; background: none; box-shadow: none; color: var(--ink); font-size: 14px; font-weight: 580; line-height: 1.25; text-align: center; text-decoration: none; }
+:root[data-theme] .app-sheet-grid > * .ui-icon { width: 26px; height: 26px; padding: 18px; box-sizing: content-box; margin: 0; border-radius: 20px; background: var(--ctl); color: var(--neon-ink); } :root[data-theme] .app-sheet-grid > [aria-current] .ui-icon { background: rgba(var(--neon-rgb), .2); }
+.app-bar .header-actions { display: flex; align-items: center; gap: 2px; } :root[data-theme] .app-bar .header-actions button { width: 42px; height: 42px; min-height: 42px; padding: 0; margin: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--ink); }
+.app-shell footer { margin-top: 18px; }
+@media (max-width: 380px) { .app-bar .header-actions > :first-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { .app-shell .app-sheet, .more-pages > * { animation: none !important; } }

@@ -161,11 +161,23 @@ def goals(db, business):
     return rows
 
 
+def _moves(db, business, live_cash, item=None):
+    """Stock moves that still count. A sale whose money entry the owner removed is undone, so its stock is back on the shelf."""
+    rows = db.execute('SELECT item_id,kind,quantity_milli,amount_minor,moved_on,cash_id FROM shop_stock_moves WHERE business_id=? AND (? IS NULL OR item_id=?)',
+                      (business, item, item)).fetchall()
+    return [r for r in rows if r['kind'] != 'sold' or r['cash_id'] is None or r['cash_id'] in live_cash]
+
+
+def _live(db, business):
+    return {e.event_id for e in sec.runtime_dataset(db, business).events}
+
+
 def items(db, business, live_cash):
     today = today_bd()
     since = str(today - timedelta(days=30))
     left, sold = {}, {}
-    for item, kind, quantity, day in db.execute('SELECT item_id,kind,quantity_milli,moved_on FROM shop_stock_moves WHERE business_id=?', (business,)).fetchall():
+    for move in _moves(db, business, live_cash):
+        item, kind, quantity, day = move['item_id'], move['kind'], move['quantity_milli'], move['moved_on']
         left[item] = left.get(item, 0) + quantity
         if kind == 'sold' and day > since:
             total, first = sold.get(item, (0, day))
@@ -299,7 +311,7 @@ def close_goal(goal_id: RecordId, body: Nothing, actor=Depends(principal), db=De
 def _left(db, business, identity):
     if not db.execute('SELECT 1 FROM shop_items WHERE business_id=? AND id=? AND removed_at IS NULL', (business, identity)).fetchone():
         sec.fail(404, 'ITEM_NOT_FOUND')
-    return db.execute('SELECT COALESCE(SUM(quantity_milli),0) FROM shop_stock_moves WHERE business_id=? AND item_id=?', (business, identity)).fetchone()[0]
+    return sum(r['quantity_milli'] for r in _moves(db, business, _live(db, business), identity))
 
 
 def _move_stock(db, current, item, kind, quantity, amount=0, cash=None):
@@ -417,8 +429,7 @@ def plan_refill(item_id: RecordId, body: Refill, actor=Depends(principal), db=De
 
         def write():
             if db.execute('SELECT 1 FROM shop_orders WHERE business_id=? AND item_id=? AND closed_at IS NULL', (business, item_id)).fetchone():
-                live = {e.event_id for e in sec.runtime_dataset(db, business).events}
-                if any(x['id'] == item_id and x['order'] for x in items(db, business, live)):
+                if any(x['id'] == item_id and x['order'] for x in items(db, business, _live(db, business))):
                     sec.fail(409, 'REFILL_ALREADY_PLANNED')
                 db.execute('UPDATE shop_orders SET closed_at=? WHERE business_id=? AND item_id=? AND closed_at IS NULL', (sec.now(), business, item_id))
             bill = refill(db, business, item_id, body.quantity_milli, body.due_on)['bill_minor']
@@ -499,10 +510,11 @@ def story(db, business, month=None):
                    if str(e.effective_on)[:7] == m and e.direction == direction and (direction == 'inflow' or (e.event_id in home) == taken_home))
     came, spent = total(month, 'inflow'), total(month, 'outflow')
     sold = {}
-    for item, quantity, amount in db.execute("SELECT item_id,quantity_milli,amount_minor FROM shop_stock_moves WHERE business_id=? AND kind='sold' "
-                                             "AND substr(moved_on,1,7)=?", (business, month)).fetchall():
-        q, a = sold.get(item, (0, 0))
-        sold[item] = (q - quantity, a + amount)
+    live = {e.event_id: e for e in ds.events}
+    for move in _moves(db, business, live):
+        if move['kind'] == 'sold' and move['moved_on'][:7] == month:
+            q, a = sold.get(move['item_id'], (0, 0))
+            sold[move['item_id']] = (q - move['quantity_milli'], a + (live[move['cash_id']].amount_minor if move['cash_id'] else 0))
     best = None
     if sold:
         top = max(sold, key=lambda k: (sold[k][1], sold[k][0]))

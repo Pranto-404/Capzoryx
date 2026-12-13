@@ -47,7 +47,7 @@ export function ReminderDraft({request,id,initial}:{request:Request;id:string;in
     <label>{t('Reminder language')}<select value={language} disabled={busy} onChange={e=>{setLanguage(e.target.value);setDraft('');setApprovedUntil(0);attempt.current='';setNotice('');}}>
       <option value="bn">বাংলা</option><option value="en">English</option>
     </select></label>
-    <button type="button" className="secondary" disabled={busy} onClick={()=>void prepare()}>{t('Prepare reminder')}</button>
+    <button type="button" className="secondary reminder-prepare" disabled={busy} onClick={()=>void prepare()}>{t('Prepare reminder')}</button>
     {draft&&<><label>{t('Review your reminder')}<textarea readOnly value={draft}/></label>
       {!approvedUntil?<button type="button" disabled={busy} onClick={()=>void approve()}>{t('Approve this reminder for sharing')}</button>:<button type="button" onClick={()=>void share()}>{typeof navigator.share==='function'?t('Share reminder…'):t('Copy reminder')}</button>}</>}
     {notice&&<p role="status">{notice}</p>}
