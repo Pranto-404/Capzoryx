@@ -65,6 +65,10 @@ built from the committed reports in [`evals/results/`](../evals/results/).
   balance, and "shop counter kothay?" opened the page for speaking. These, and questions about who will pay and how much is coming in, are now
   answered by code. Tests: `api/tests/test_coming_days.py` and `api/tests/test_safe_limits.py`.
 
+- **Own model, version 3:** it passed 1,164 of 1,500 made-up exam cases, where version 2 passed 930, plus 58 of 60 and 41 of 44 in the two
+  fixed sets (version 2: 56 and 40). The exam was made and sat by version 2 before version 3 was trained. Banglish is still the weak spot: 411 of 684. A first run gave
+  48 of 1,500 and was thrown away, because the disk was full and the model had never been created. Results: `evals/results/hisab_exam.json`.
+
 The rest of this page is the full audit of 24 November 2026.
 
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same

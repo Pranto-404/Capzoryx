@@ -1,5 +1,21 @@
 # Hisab-LM model card
 
+## Version 3 (13 December 2026), in use
+
+| | |
+| --- | --- |
+| Base | Version 2's adapter on `unsloth/gemma-3-4b-it`, licensed under the Gemma Terms of Use |
+| Method | One more epoch of the same rank 16 LoRA, learning rate 8e-5, 478 steps, 91 minutes on an RTX 5060 Ti 16 GB |
+| Data | 7,648 training and 200 validation examples, all synthetic (`corpus_v3.py`) |
+| Best validation loss | 0.056 on its own validation rows, so it cannot be compared with version 2's figure |
+| Exam, 1,500 cases | 1,164 passed; version 2 passed 930 |
+| Benchmark, 60 cases | 58 passed; version 2 passed 56 |
+| Second set, 44 cases | 41 passed; version 2 passed 40 |
+
+The exam comes from the same generator as the training data, with other names, goods and phrasing. Banglish is the weakest language:
+411 of 684. The rule for replacing version 2 was set before the test: better on all three. Create the Ollama model with at least
+25 GB free, and check `ollama list` before testing; on a full disk the create step fails and every reply comes back empty.
+
 ## Version 2 (13 December 2026)
 
 | | |

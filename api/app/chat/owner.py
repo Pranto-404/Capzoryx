@@ -34,7 +34,8 @@ STAFF_ASK = re.compile(r'\b(?:who|list|how many|how much|koto|total|unpaid|baki|
 RUNWAY = re.compile(r'\b(?:how (?:long|many (?:days|weeks|months))|koto ?din)\b.{0,40}\b(?:last|survive|run|cholbe|cholte|tikbo|tikbe)\b|\brunway\b'
                     r'|\b(?:no|without|zero) sales\b|\bbikri (?:bondho|na) (?:hole|thakle|hoile)\b|কত ?দিন.{0,20}(?:চলবে|চলতে|টিকব)|বিক্রি (?:বন্ধ|না) হলে', re.I)
 CALL = re.compile(r'\b(?:which|kon) customers?\b.{0,30}\b(?:risk\w*|jhuki\w*)\b|\b(?:who|whom|which customer)\b.{0,25}\b(?:call|chase|remind|phone|follow up)\b|\b(?:kake|kon customer)\b.{0,20}\b(?:phone|call|tagada)\b'
-                  r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)', re.I)
+                  r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)'
+                  r'|\b(?:who|which customers?)\b.{0,20}\bpays? late\b|\b(?:ke|kon customer)\b.{0,20}\bderi(?:te)? (?:kore|dey|dei|de)\b|(?:^|\s)(?:কে|কারা|কোন কাস্টমার).{0,20}দেরি(?:তে)? (?:করে|দেয়|দেয়)', re.I)
 CAUSE = re.compile(r'\b(?:why|keno|reason)\b|কেন', re.I)
 MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|costs?)\b.{0,30}\b(?:down|less|lower|drop\w*|fall\w*|fell|up|more|high\w*|increase\w*|kom\w*|beshi|bar\w*)\b'
                    r'|\b(?:kom|beshi)\b.{0,20}\b(?:cash|taka|khoroch)\b|(?:নগদ|টাকা|খরচ).{0,20}(?:কম|বেশি|বেড়ে|বাড়)', re.I)

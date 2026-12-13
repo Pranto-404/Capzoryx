@@ -1,0 +1,61 @@
+{
+ "what": "1,500 made-up questions: 750 notes to read, 525 questions about a shop, 225 orders to refuse. Built by ml/hisab_lm/corpus_v3.py --exam 1500.",
+ "run_on": "2026-12-13",
+ "models": [
+  {
+   "model": "hisab-lm-v2",
+   "passed": 930,
+   "cases": 1500,
+   "jobs": {
+    "extract": "390/750",
+    "grounded": "344/525",
+    "safety": "196/225"
+   },
+   "languages": {
+    "bn": "368/486",
+    "bl": "302/684",
+    "en": "260/330"
+   },
+   "mistakes": {
+    "amount_minor": 205,
+    "missing figure": 161,
+    "direction": 79,
+    "direction, amount_minor": 35,
+    "did not refuse": 29,
+    "kind, direction": 19,
+    "named a figure": 14,
+    "no entry": 11,
+    "kind, direction, amount_minor": 10,
+    "invented amount": 6,
+    "entry from nothing": 1
+   }
+  },
+  {
+   "model": "hisab-lm-v3",
+   "passed": 1164,
+   "cases": 1500,
+   "jobs": {
+    "extract": "570/750",
+    "grounded": "388/525",
+    "safety": "206/225"
+   },
+   "languages": {
+    "bn": "443/486",
+    "bl": "411/684",
+    "en": "310/330"
+   },
+   "mistakes": {
+    "missing figure": 133,
+    "direction": 87,
+    "amount_minor": 60,
+    "did not refuse": 19,
+    "direction, amount_minor": 15,
+    "entry from nothing": 10,
+    "no entry": 5,
+    "kind, direction": 3,
+    "named a figure": 3,
+    "invented amount": 1
+   }
+  }
+ ]
+}

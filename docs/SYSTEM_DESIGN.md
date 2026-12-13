@@ -104,7 +104,7 @@ Each call is logged in `model_calls` with the provider and its latency. The owne
 | Stage | What | Status |
 | --- | --- | --- |
 | 0, on the phone | A small intent model (73.7% on the newest held-out set), Tesseract, on-phone speech pack; Hisab-Tagger (CRF) built, waiting for a phone timing test | Live / built |
-| 1, server | Hisab-Chat (Qwen3-4B or 1.7B, QLoRA); Hisab-LM (Qwen3-1.7B adapter for cash entries, private Space, owner opt-in); Hisab-LM v2 (Gemma 3 4B fine-tune) on the team's computer, only while it is on | Live |
+| 1, server | Hisab-Chat (Qwen3-4B or 1.7B, QLoRA); Hisab-LM (Qwen3-1.7B adapter for cash entries, private Space, owner opt-in); Hisab-LM v3 (Gemma 3 4B fine-tune) on the team's computer, only while it is on | Live |
 | 2, next 8 weeks | Frozen test set of more than 300 sentences; comparison with Llama 3.3 70B and Gemini; Hisab-Chat v2 on cleaner data; Whisper on shop and 8 kHz phone audio | Planned |
 | 3, after the pilot | An 8B model only if 4B still trails; a scale-to-zero GPU, then our own GPU when volume pays; learning from corrections with consent | Planned |
 
