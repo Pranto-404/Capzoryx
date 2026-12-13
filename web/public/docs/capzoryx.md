@@ -296,7 +296,7 @@ Hisab-Chat is Qwen3 (1.7B or 4B) fine-tuned with QLoRA on synthetic conversation
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend tests | `python -m pytest api/tests -q` | 927 passed |
+| Backend tests | `python -m pytest api/tests -q` | 964 passed |
 | Web tests | `npm test --prefix web` | 65 passed |
 | Type check and production build | `npm run build --prefix web` | passed |
 | Interface text in 37 languages | `node scripts/check_i18n.cjs` | passed |

@@ -19,6 +19,19 @@ from transformers import AutoModelForImageTextToText, AutoProcessor, Trainer, Tr
 SEED, LIMIT = 20261213, 1792
 
 
+class AnswerTrainer(Trainer):
+    """Word scores are worked out for the answer only. Scoring the whole prompt needs 27 GB, because Gemma has 262,000 tokens."""
+
+    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+        labels = inputs.pop('labels')
+        whole = self.accelerator.unwrap_model(model).get_base_model()
+        hidden = whole.model(**inputs).last_hidden_state[:, :-1]
+        wanted = labels[:, 1:] != -100
+        loss = torch.nn.functional.cross_entropy(whole.lm_head(hidden[wanted]).float(), labels[:, 1:][wanted], reduction='sum')
+        loss = loss / (num_items_in_batch if num_items_in_batch is not None else wanted.sum())
+        return (loss, {}) if return_outputs else loss
+
+
 def read(folder):
     """The two splits, if they still match the manifest and hold only synthetic rows."""
     manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf8'))
@@ -80,13 +93,14 @@ def main():
 
     every = max(1, len(sets['train']) // 16 // 2)
     started = time.time()
-    trainer = Trainer(model=model, train_dataset=sets['train'], eval_dataset=sets['validation'], data_collator=collate, args=TrainingArguments(
-        output_dir=str(a.out / 'checkpoints'), num_train_epochs=a.epochs, max_steps=a.steps, per_device_train_batch_size=2, gradient_accumulation_steps=8,
-        per_device_eval_batch_size=2, learning_rate=a.rate, lr_scheduler_type='cosine', warmup_steps=20, bf16=True, seed=SEED, report_to='none', logging_steps=10,
+    trainer = AnswerTrainer(model=model, train_dataset=sets['train'], eval_dataset=sets['validation'], data_collator=collate, args=TrainingArguments(
+        output_dir=str(a.out / 'checkpoints'), num_train_epochs=a.epochs, max_steps=a.steps, per_device_train_batch_size=1, gradient_accumulation_steps=16,
+        per_device_eval_batch_size=1, learning_rate=a.rate, lr_scheduler_type='cosine', warmup_steps=20, bf16=True, seed=SEED, report_to='none', logging_steps=10,
         gradient_checkpointing=True, gradient_checkpointing_kwargs={'use_reentrant': False}, eval_strategy='steps', save_strategy='steps', eval_steps=every,
         save_steps=every, save_total_limit=2, load_best_model_at_end=True, metric_for_best_model='eval_loss', greater_is_better=False,
         prediction_loss_only=True, remove_unused_columns=False, dataloader_num_workers=0))
     trainer.train(resume_from_checkpoint=a.resume or None)
+    print('peak GPU memory GB', round(torch.cuda.max_memory_reserved() / 1e9, 1), flush=True)
     evidence = dict(base=a.base, base_revision=a.revision, data=manifest, epochs=a.epochs, learning_rate=a.rate, lora_rank=16, seed=SEED,
                     best_validation_loss=trainer.state.best_metric, steps=trainer.state.global_step, minutes=round((time.time() - started) / 60),
                     gpu=torch.cuda.get_device_name(0))

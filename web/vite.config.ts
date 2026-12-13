@@ -5,7 +5,8 @@ export default defineConfig(({mode})=>{
   return {
     define:{__CAPZORYX_NATIVE__:JSON.stringify(mode==='native')},
     server:{proxy:{'/api':env.SAFELEDGER_DEV_API_URL||'http://127.0.0.1:8000'}},
-    build:{outDir:mode==='native'?'dist-native':'dist'},
+    // The security policy allows files from our own address only, so a font written into the CSS would be blocked.
+    build:{outDir:mode==='native'?'dist-native':'dist',assetsInlineLimit:file=>file.endsWith('.woff2')?false:undefined},
     plugins:mode==='native'?[{
       name:'native-content-security-policy',
       generateBundle(){

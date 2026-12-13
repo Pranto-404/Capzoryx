@@ -5,8 +5,8 @@ const main = $('content');
 const ROUTES = {books: 'Answered from the books', links: 'Answered by following records', guide: 'Page help', knowledge: 'Guide passage alone', model: 'Answered by a model', none: 'Not understood'};
 fetch('/api/public/status', {credentials: 'omit'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(s => {
   const show = n => n === null ? 'under 5' : Number(n).toLocaleString('en');
-  const rows = [['Database', s.database === 'ok' ? `OK, ${s.database_ms} ms` : 'Down'], ['Running version', s.commit], ['Guide passages', s.guide_passages],
-    ['Model calls that worked', `${show(s.model_calls_ok)} of ${show(s.model_calls)}`]];
+  const rows = [['Database', s.database === 'ok' ? `OK, ${s.database_ms} ms` : 'Down'], ['Running version', s.commit], ['Guide passages', s.guide_passages]];
+  if (s.model_calls !== 0) rows.push(['Model calls that worked', `${show(s.model_calls_ok)} of ${show(s.model_calls)}`]);
   if (s.model_median_ms !== null) rows.push(['Median model time', `${(s.model_median_ms / 1000).toFixed(1)} s`]);
   for (const [key, label] of Object.entries(ROUTES)) if (key in s.answers_by_route) rows.push([label, show(s.answers_by_route[key])]);
   $('live-text').textContent = `Totals for the last ${s.period_days} days across the whole service. Updated every five minutes.`;
