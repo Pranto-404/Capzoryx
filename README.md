@@ -26,7 +26,7 @@ next bill is due, answers in Bangla, Banglish or English like a person would, an
   <img src="https://img.shields.io/badge/own%20AI-Hisab--Chat-7c5cff" alt="Own AI: Hisab-Chat">
 </p>
 
-<p align="center"><img src="docs/screenshots/social-preview.png" alt="Capzoryx Copilot: cash overview with Bangla chat" width="820"></p>
+<p align="center"><img src="docs/screenshots/social-preview.png" alt="Capzoryx Copilot: see your cash weeks ahead, decide before it runs short" width="820"></p>
 
 Built by **Team Capzoryx** · project start **21 November 2026**.
 
@@ -58,12 +58,12 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 - **Free to run.** Vercel, Render, Turso, Hugging Face and free AI tiers, with daily budgets that keep quotas safe.
 
 <p align="center">
-  <img src="docs/screenshots/assistant.png" width="49%" alt="Assistant answering a Banglish question with a business summary">
+  <img src="docs/screenshots/assistant.png" width="49%" alt="Assistant answering a Banglish question about a late payment">
   <img src="docs/screenshots/cash-flow.png" width="49%" alt="Seven and thirty day cash-flow outlook">
 </p>
 <p align="center">
   <img src="docs/screenshots/sign-in.png" width="49%" alt="Sign-in page with the typing assistant demo">
-  <img src="docs/screenshots/quick-jump.png" width="49%" alt="Ctrl+K quick-jump palette">
+  <img src="docs/screenshots/passport.png" width="49%" alt="Signed cash-flow passport as a card with a QR code">
 </p>
 
 ## What it does
