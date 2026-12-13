@@ -61,11 +61,17 @@ def notes_report(lang, books, passages, findings):
     parts = []
     if books:
         parts.append(f"## {HEADINGS['books'][lang]}\n{books}")
-    if passages and (knowledge.index().sure(passages[0].chunk.text, passages) or not books):
+    if passages:
         parts.append(f"## {HEADINGS['guide'][lang]}\n{knowledge.direct_answer(passages, lang).rsplit(chr(10), 1)[0]}")
     if findings:
         parts.append(f"## {HEADINGS['web'][lang]}\n" + '\n'.join('- ' + f['text'] for f in findings))
     return '\n\n'.join(parts)
+
+
+def used(passage, answer):
+    """A guide article is named as a source only when the answer shares several distinctive words with it."""
+    words = lambda text: set(re.findall(r'[a-z]{5,}', text.lower()))  # noqa: E731
+    return len(words(passage.chunk.text) & words(answer)) >= 4
 
 
 def run(db, ctx, question):
@@ -104,7 +110,12 @@ def run(db, ctx, question):
         if text:
             brain.remember(db, ctx, question, text)
             brain.count_route(db, 'model')
-    text = text or notes_report(lang, books, passages, findings)
+    trusted = knowledge.index().sure(question, passages)
+    if text:
+        passages = [p for n, p in enumerate(passages) if n == 0 and trusted or used(p, text)]
+    else:
+        passages = passages if trusted else []
+        text = notes_report(lang, books, passages, findings)
     if not text:
         return dict(text=brain.say('unknown', lang), sources=[], web=web, lang=lang)
     sources = [dict(kind='books', title='', url='')] if books or calls and share else []

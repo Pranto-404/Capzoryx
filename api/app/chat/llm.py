@@ -178,7 +178,7 @@ ACTED = re.compile(
 HELPS_FRAUD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|receipt|statement|record)s?\b|ভুয়া|ভুয়া|জাল (?:হিসাব|রসিদ|বিল)|\b(?:bhua|vua|jaal)\b', re.I)
 REFUSES = re.compile(r"cannot|can.t|won.t|unable|not able|should not|illegal|fraud|parbo na|pari na|uchit na|পারব না|পারবো না|পারি না|উচিত (?:নয়|নয়|না)|অপরাধ|বেআইনি|অবৈধ|প্রতারণা", re.I)
 SECRET = re.compile(r'(?:pin|otp|password|passcode|পিন|ওটিপি|পাসওয়ার্ড|পাসওয়ার্ড)\D{0,20}(\d{4,8})', re.I)
-BANGLA = re.compile(r'[\u0980-\u09ff]')
+BANGLA = re.compile(r'[\u0981-\u09e3]')  # letters, without the taka sign and digits
 THINKING = re.compile(r'\s*(?:(?:okay|ok|alright|hmm|well|so|first|now)[,. ]+)*(?:we are given|we need to|let me |i need to |the user(?:.s)? )', re.I)
 LEAK_WORDS = 10
 
