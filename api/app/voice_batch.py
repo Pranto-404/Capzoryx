@@ -187,8 +187,8 @@ def _weekday(text):
 
 
 MONTHS = [tuple(_norm(form) for form in forms.split()) for forms in (
-    'january জানুয়ারি', 'february ফেব্রুয়ারি', 'march মার্চ', 'april এপ্রিল', 'may মে', 'june জুন', 'july জুলাই', 'august আগস্ট',
-    'september সেপ্টেম্বর', 'october অক্টোবর', 'november নভেম্বর', 'december ডিসেম্বর')]
+    'january jan জানুয়ারি', 'february feb ফেব্রুয়ারি', 'march mar মার্চ', 'april apr এপ্রিল', 'may মে', 'june jun জুন', 'july jul জুলাই', 'august aug আগস্ট',
+    'september sept sep সেপ্টেম্বর', 'october oct অক্টোবর', 'november nov নভেম্বর', 'december dec ডিসেম্বর')]
 MONTH_DAY = re.compile(r'(?<![\d.,])(\d{1,2})(?:st|nd|rd|th|e|i|ই|শে)?\s*(' + '|'.join(form for forms in MONTHS for form in forms) + r')(?![\w\u0980-\u09ff])')
 
 

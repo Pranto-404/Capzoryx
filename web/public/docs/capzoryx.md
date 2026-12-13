@@ -320,7 +320,7 @@ The training code is in `ml/`. The models have only been scored on synthetic dat
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend tests | `python -m pytest api/tests -q` | 1061 passed |
+| Backend tests | `python -m pytest api/tests -q` | 1062 passed |
 | Web tests | `npm test --prefix web` | 69 passed |
 | Type check and production build | `npm run build --prefix web` | passed |
 | Interface text in 37 languages | `node scripts/check_i18n.cjs` | passed |

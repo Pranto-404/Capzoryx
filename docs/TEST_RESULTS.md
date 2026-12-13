@@ -61,6 +61,10 @@ built from the committed reports in [`evals/results/`](../evals/results/).
   100,000 in the shop's currency could never be approved. Owners can now set both limits. Each change is in the signed history, and a payment that is
   already waiting is checked again against the new limit. Tests: `api/tests/test_safe_limits.py`.
 
+- **More owner questions:** about 60 asked of a made-up shop. "19 tarikhe amar cash koto thakbe?" and "why did my cash go down?" got today's
+  balance, and "shop counter kothay?" opened the page for speaking. These, and questions about who will pay and how much is coming in, are now
+  answered by code. Tests: `api/tests/test_coming_days.py` and `api/tests/test_safe_limits.py`.
+
 The rest of this page is the full audit of 24 November 2026.
 
 Every check below was run on 24 November 2026 against `main` plus the fixes in this change. CI runs the same

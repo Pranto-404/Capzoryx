@@ -739,7 +739,7 @@ def _decide(db, ctx, text):
 REASON = re.compile(r"\b(?:ki ki|why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
                     r"explain|accurate|trust|reliable|kotota (?:thik|shothik|sothik)|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
 HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|valo|kharap|cholche)\b|ভালো|খারাপ|চলছে', re.I)
-PROFITABLE = re.compile(r'\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
+PROFITABLE = re.compile(r'\b(?:lav|labh|profit) (?:kor\w+|hocch?e|hoise|hoyeche)\b|লাভ (?:কর|হচ্ছে|হয়েছে|হয়েছে)|\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
 INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
 ORDER = re.compile(r"^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
