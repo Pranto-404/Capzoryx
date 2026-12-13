@@ -32,6 +32,14 @@ ANSWER_SHAPE = ("Shape every answer for a busy owner reading on a phone: first a
                 "the owner's language (Bangla, Banglish or English). If the facts do not cover something, say so plainly "
                 "instead of guessing.\n")
 CHAT_SYSTEM = PERSONA + ANSWER_SHAPE
+DETAIL_SHAPE = ("The owner asked for a detailed answer, so ignore the length and markdown limits above. Write 200 to 450 words. "
+                "Start with the direct answer in two sentences, without a heading. Then use short sections, each heading on its "
+                "own line starting with '## ' in the reply language: what the owner's records show (only if facts are given), the "
+                "reasons, what to do (a numbered list of 3 to 5 steps that say who, what and when), and what could change this "
+                "answer. Use **bold** for key figures only. Use amounts exactly as they appear in the facts or passages; do not "
+                "calculate new ones. Passages marked [web] come from a web search: say the year or source in words and prefer "
+                "official ones. Do not write a source list; the app adds it.\n")
+DETAIL_SYSTEM = PERSONA + DETAIL_SHAPE
 FACTS_HEADER = "Facts about the owner's business (use only these for their numbers):\n"
 PASSAGES_HEADER = ("Reference passages from the Capzoryx guide. Use them when they answer the question and end with the title "
                    "you used, for example: Source: What a loan really costs. If they do not cover it, say you are not sure "

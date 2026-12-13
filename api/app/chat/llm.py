@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from api.app import pc_worker
-from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
+from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
 MAX_TOKENS = int(os.getenv('CAPZORYX_CHAT_MAX_TOKENS', '500'))
@@ -27,6 +27,7 @@ TOTAL_SECONDS = 40  # GPU own model, then the free CPU copy, then free APIs
 CPU_CALL_SECONDS = 30
 CPU_FACTS_CHARS = 1800  # a 2-core CPU reads a long prompt slowly; it gets the most important part of the facts
 CPU_MAX_TOKENS = 260
+DETAIL_TOKENS, DETAIL_CALL_SECONDS, DETAIL_TOTAL_SECONDS = 1500, 40, 52  # research mode writes a page, not a message
 _cooldown = {}
 usage = ContextVar('chat_call_usage', default=None)  # token counts of the latest call, when the provider reports them
 _lock = threading.Lock()
@@ -149,6 +150,18 @@ def numbers(text):
     return found
 
 
+def grounded_lines(answer, facts, question):
+    """A long answer without the lines that hold an unknown amount, or '' when more than a third would go."""
+    known = numbers(facts) | numbers(question) | {float(year) for year in range(2015, 2036)}
+    lines = answer.split('\n')
+    kept = [line for line in lines if numbers(line) <= known]
+    written = [line for line in lines if line.strip()]
+    if len([line for line in kept if line.strip()]) * 3 < len(written) * 2:
+        return ''
+    # A heading whose lines all went would stand alone.
+    return re.sub(r'(?m)^#+ [^\n]*\n+(?=#+ |\Z)', '', '\n'.join(kept) + '\n').strip()
+
+
 def grounded(answer, facts, question):
     """Every amount of 100 or more in the answer must appear in the facts or in the owner's own message."""
     known = numbers(facts) | numbers(question)
@@ -175,7 +188,7 @@ def _runs(text):
     return {' '.join(words[i:i + LEAK_WORDS]) for i in range(len(words) - LEAK_WORDS + 1)}
 
 
-PROMPT_RUNS = _runs(SYSTEM + NO_FACTS + PASSAGES_HEADER)
+PROMPT_RUNS = _runs(SYSTEM + DETAIL_SYSTEM + NO_FACTS + PASSAGES_HEADER)
 
 
 def blocked(answer, question):
@@ -198,14 +211,15 @@ def blocked(answer, question):
     return None
 
 
-def clean(text):
+def clean(text, detail=False):
     text = re.sub(r'<think>.*?</think>', '', text, flags=re.S | re.I)
-    text = re.sub(r'[*_`#]{1,3}', '', text)
+    if not detail:  # headings and bold are shown in the app's research answers only
+        text = re.sub(r'[*_`#]{1,3}', '', text)
     # Keep line breaks so bullet points and steps stay readable in Telegram and the web chat.
     text = re.sub(r'\s*\[\d\](?!\()', '', text)  # passage numbers mean nothing to the owner
     text = re.sub(r'\n+\W*Capzoryx\W*$', '', text)  # a sign-off some models add
     lines = [' '.join(line.split()) for line in text.splitlines()]
-    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()[:2000]
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()[:7000 if detail else 2000]
 
 
 def call_space(provider, messages, timeout):
@@ -230,8 +244,11 @@ def call_space(provider, messages, timeout):
     raise RuntimeError('space')
 
 
-def call(provider, messages, deadline):
+def call(provider, messages, deadline, detail=False):
     limit = CPU_CALL_SECONDS if provider.name == 'hisab_cpu' else OWN_CALL_SECONDS if provider.own else PER_CALL_SECONDS
+    if detail and provider.name != 'hisab_cpu':
+        limit = DETAIL_CALL_SECONDS
+    size = CPU_MAX_TOKENS if provider.name == 'hisab_cpu' else DETAIL_TOKENS if detail else MAX_TOKENS
     timeout = min(limit, deadline - time.monotonic())
     if timeout <= 1:
         raise TimeoutError
@@ -239,14 +256,13 @@ def call(provider, messages, deadline):
         return call_space(provider, messages, timeout)
     if provider.name == 'pc':
         try:
-            text, spent = pc_worker.ask(messages, MAX_TOKENS, timeout)
+            text, spent = pc_worker.ask(messages, size, timeout)
         except (RuntimeError, TimeoutError):
             rest(provider, 30)
             raise
         usage.set(spent)
-        return clean(text)
-    payload = {'model': provider.model_name, 'messages': messages, 'temperature': 0.6,
-               'max_tokens': CPU_MAX_TOKENS if provider.name == 'hisab_cpu' else MAX_TOKENS}
+        return clean(text, detail)
+    payload = {'model': provider.model_name, 'messages': messages, 'temperature': 0.6, 'max_tokens': size}
     if provider.name == 'ollama':
         payload['reasoning_effort'] = 'none'  # no hidden thinking tokens for a short chat answer
     headers = {'Authorization': 'Bearer ' + provider.key} if provider.key else {}
@@ -336,43 +352,43 @@ def polish(question, draft, deadline):
     return draft
 
 
-def system_prompt(question, facts='', passages=''):
+def system_prompt(question, facts='', passages='', detail=False):
     """Fixed text first, then passages, then facts: providers that cache prompt prefixes can reuse the start."""
     from api.app.chat import understand
     lang = understand.language(question, understand.normalize(question).split())
-    return (SYSTEM + (PASSAGES_HEADER + passages + '\n\n' if passages else '') + (FACTS_HEADER + facts + '\n' if facts else NO_FACTS)
+    return ((DETAIL_SYSTEM if detail else SYSTEM) + (PASSAGES_HEADER + passages + '\n\n' if passages else '') + (FACTS_HEADER + facts + '\n' if facts else NO_FACTS)
             + REPLY_IN.get(lang, ''))
 
 
 SAVED, SAVED_SECONDS = {}, 86400  # replies that hold no owner data; memory only
 
 
-def reply(question, history=(), facts='', share_facts=False, passages='', calls=None):
+def reply(question, history=(), facts='', share_facts=False, passages='', calls=None, detail=False):
     """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time.
 
     `passages` is public guide text, so every provider may see it. `calls` collects one entry per model call for the log."""
-    deadline = time.monotonic() + TOTAL_SECONDS
+    deadline = time.monotonic() + (DETAIL_TOTAL_SECONDS if detail else TOTAL_SECONDS)
     # The last two exchanges are enough to follow "and last month?"; a long earlier reply is cut short.
     turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in list(history)[-4:]]
-    facts = relevant(facts, question)
+    facts = facts if detail else relevant(facts, question)
     # A general question ("what is a guarantor?") gets the same answer for everyone, so the model is asked once a day.
-    general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns else None
+    general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns and not detail else None
     if general and general in SAVED and time.time() - SAVED[general][0] < SAVED_SECONDS:
         return SAVED[general][1:]
     for depth, provider in enumerate(available()):
         sees_facts = bool(facts) and (provider.own or share_facts)
         shown = compact(facts, CPU_FACTS_CHARS) if provider.name == 'hisab_cpu' else facts
-        system = system_prompt(question, shown if sees_facts else '', passages)
-        messages = [{'role': 'system', 'content': system}, *turns, {'role': 'user', 'content': question[:400]}]
+        system = system_prompt(question, shown if sees_facts else '', passages, detail)
+        messages = [{'role': 'system', 'content': system}, *turns, {'role': 'user', 'content': question[:800]}]
         started, answer = time.monotonic(), None
         usage.set(None)
         try:
             try:
-                answer = call(provider, messages, deadline)
+                answer = call(provider, messages, deadline, detail)
             except RuntimeError as error:
                 if str(error) != 'model':
                     raise
-                answer = call(provider, messages, deadline)  # retry once with the newly discovered model
+                answer = call(provider, messages, deadline, detail)  # retry once with the newly discovered model
         except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
             if time.monotonic() >= deadline:
                 break
@@ -383,6 +399,11 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
                 calls.append(dict(provider=provider.name, model=provider.model_name, depth=depth, ok=bool(answer),
                                   latency_ms=round(1000 * (time.monotonic() - started)),
                                   prompt_tokens=spent.get('prompt_tokens'), completion_tokens=spent.get('completion_tokens')))
+        if answer and detail:
+            answer = grounded_lines(answer, (shown if sees_facts else '') + '\n' + passages, question)
+            if answer and not blocked(answer, question):
+                return answer, provider.name
+            continue
         if answer and grounded(answer, (shown if sees_facts else '') + '\n' + passages, question) and not blocked(answer, question):
             # The draft holds the owner's figures, so it goes to a cloud editor only when they allow cloud answers.
             if provider.own and POLISH and share_facts:
