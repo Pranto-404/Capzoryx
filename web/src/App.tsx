@@ -132,8 +132,8 @@ export default function App() {
   if(capture)return <OfflineCapture onClose={()=>setCapture(false)}/>;
   return <>
     {!online&&<p className="notice banner offline-banner" role="status">{t('You are offline or the server is waking up. Sign-in and live data return by themselves when the connection is back.')} <button className="link" onClick={()=>setCapture(true)}>{t('Record a payment offline')}</button></p>}
-    {auth&&error&&<p className="error banner" role="alert">{error} <button className="link" onClick={()=>setError('')}>Dismiss</button></p>}
-    {auth&&notice&&<p className="success banner" role="status">{notice} <button className="link" onClick={()=>setNotice('')}>Dismiss</button></p>}
+    {auth&&error&&<p className="error banner" role="alert">{error} <button className="link" onClick={()=>setError('')}>{t('Dismiss')}</button></p>}
+    {auth&&notice&&<p className="success banner" role="status">{notice} <button className="link" onClick={()=>setNotice('')}>{t('Dismiss')}</button></p>}
     {auth&&recoveryCode&&<RecoveryNotice code={recoveryCode} done={()=>setRecoveryCode('')}/>}
     {!auth&&inviteCode?<EmployeeJoin code={inviteCode} onSession={session=>{setInviteCode('');enter(session);}}/>
     :waiting||auth&&!portalReady?<BootWait/>
