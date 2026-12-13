@@ -1,5 +1,22 @@
 # Hisab-LM model card
 
+## Version 2 (13 December 2026)
+
+| | |
+| --- | --- |
+| Base | `unsloth/gemma-3-4b-it` (a copy of Google's Gemma 3 4B), licensed under the Gemma Terms of Use |
+| Method | LoRA rank 16 on the language layers, 520 steps, 74 minutes on an RTX 5060 Ti 16 GB |
+| Data | 4,152 training and 218 validation examples, all synthetic (`build_corpus_v2.py`) |
+| Jobs | Reading an entry, the owner's own figures, guide passages, refusals |
+| Best validation loss | 0.073 |
+| Benchmark, 60 cases | 56 passed, no invented amount |
+| 44 cases written after training | 40 passed, no invented amount |
+
+Use it for short answers about figures it is given. It knows little outside them, repeats itself in long answers and writes weak
+Banglish. Every reply still goes through the production checks. Run `train_local.py`, then `ollama create` from the merged folder.
+
+## Version 1
+
 Three base models ran the same 100 synthetic validation prompts on the owner's RTX 5060 Ti (16 GB). Qwen3-1.7B had the highest extraction field accuracy and was selected for tuning. Every baseline missed the project’s schema-validity and invented-number thresholds. Qualification still requires evaluation of a completed fine-tune, an approved reference, CPU latency and native-speaker review.
 
 | Ollama model | Schema valid | Extraction fields correct | Invented numbers | GPU p95 |

@@ -5,8 +5,8 @@
 3. The web, only if the owner allowed market research. The search gets the question with customer and supplier names
    and amounts taken out, and never the books. A web finding is used only when the search gave a page for it.
 
-A model then writes one report from those notes. Lines with an amount found in none of them are removed. Without a
-model the notes themselves are shown, so the mode always answers.
+The figures at the top are always written by code. A model adds the explanation and the steps, and a line with an amount found
+in none of the notes is removed. Without a model the notes themselves are shown, so the mode always answers.
 """
 import logging
 import re
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as Slow
 
 from api.app import knowledge, market, read_cache
 from api.app import security as sec
-from api.app.chat import brain, context, links, llm
+from api.app.chat import brain, links, llm
 
 log = logging.getLogger('uvicorn.error')
 WEB_DAILY = 30  # searches per shop per day; the rest of the answer still works after that
@@ -30,6 +30,10 @@ AMOUNT = re.compile(r'[\d০-৯][\d০-৯,.]{2,}')
 LOAN = re.compile(r'\b(?:loans?|borrow\w*|emi|kisti|instal+ments?|rin)\b|ঋণ|লোন|কিস্তি', re.I)
 ORDINARY = set('traders trader trading store stores enterprise enterprises shop company limited ltd and sons brothers logistics packaging textile textiles '
                'fabrics garments foods food bank electric power supply supplier export import dhaka bangladesh chattogram sylhet khulna rajshahi the new'.split())
+ADVICE = {'en': 'The answer', 'bl': 'Uttor', 'bn': 'উত্তর'}
+# Open models write long Banglish badly, so a long answer to a Banglish question comes in Bangla letters.
+MEANING = "\n('Customers owe you' is money still to come in. 'You owe suppliers' is money still to go out.)"
+IN_BANGLA = '\n(Write the whole answer in Bangla script, not in Latin letters. উত্তরটি বাংলা অক্ষরে লিখুন।)'
 HEADINGS = {'books': {'en': 'What your records show', 'bl': 'Apnar hisab ki bole', 'bn': 'আপনার হিসাব কী বলে'},
             'guide': {'en': 'What the guide says', 'bl': 'Guide ki bole', 'bn': 'গাইড কী বলে'},
             'web': {'en': 'What the web says', 'bl': 'Web e ja pawa gelo', 'bn': 'ওয়েবে যা পাওয়া গেল'}}
@@ -107,9 +111,8 @@ def run(db, ctx, question):
             return dict(text=first.text or brain.say('order', first.lang), sources=[], web='off', lang=first.lang)
         books = first.text if first.llm is None and first.understood and first.route in ('books', 'links') else ''
         loan = LOAN.search(question)
-        if not books and (loan or first.llm is not None or first.route == 'knowledge'):  # plain page help needs no figures
-            books = standing(db, ctx, first.lang, loan)
-        facts = context.text(db, ctx.business, ctx.role)
+        if loan or books or first.llm is not None or first.route == 'knowledge':  # plain page help needs no figures
+            books = '\n\n'.join(filter(None, [books, '' if '• ' in books else standing(db, ctx, first.lang, loan)]))
         history, share = brain.load_history(db, ctx), owner_allows_cloud(db, ctx.business)
         profile = load_profile(db, ctx.business)[0]
         allowed = bool((profile.get('consent') or {}).get('external_research'))
@@ -131,12 +134,13 @@ def run(db, ctx, question):
             calls.append(dict(provider='web', model='search', depth=0, ok=web == 'used', latency_ms=round(1000 * (time.monotonic() - started)),
                               prompt_tokens=None, completion_tokens=None))
     reference = '\n'.join(filter(None, [knowledge.prompt(passages), *(f"[web] {f['sources'][0]['title']}: {f['text']}" for f in findings)]))
-    worked_out = f'Worked out by code for this question:\n{books}\n' if books else ''
     text = None
     if llm.configured():
-        text, _ = llm.reply(question, history, worked_out + facts, share_facts=share, passages=reference, calls=calls, detail=True)
+        text, _ = llm.reply(question + IN_BANGLA if lang == 'bl' else question, history, books and books + MEANING, share_facts=share, passages=reference, calls=calls, detail=True)
     if text and CONTACT.search(text):  # a model must not pass on contact details either
         text = '\n'.join(line for line in text.split('\n') if not CONTACT.search(line)).strip()
+    if text and books:
+        text = f"## {HEADINGS['books'][lang]}\n{books}\n\n## {ADVICE[lang]}\n{text}"
     with sec.transaction(db):
         brain.log_calls(db, ctx.business, calls)
         if text:
@@ -150,7 +154,7 @@ def run(db, ctx, question):
         text = notes_report(lang, books, passages, findings)
     if not text:
         return dict(text=brain.say('unknown', lang), sources=[], web=web, lang=lang)
-    sources = [dict(kind='books', title='', url='')] if books or text and share else []
+    sources = [dict(kind='books', title='', url='')] if books else []
     sources += [dict(kind='guide', title=t, url='') for t in dict.fromkeys(p.chunk.title for p in passages[:3])]
     sources += [dict(kind='web', title=s['title'] or s['url'], url=s['url']) for s in {s['url']: s for f in findings for s in f['sources']}.values()][:8]
     return dict(text=text, sources=sources, web=web, lang=lang)

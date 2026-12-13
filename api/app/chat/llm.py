@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from api.app import pc_worker
-from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
+from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, DETAIL_WEB, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
 MAX_TOKENS = int(os.getenv('CAPZORYX_CHAT_MAX_TOKENS', '500'))
@@ -27,7 +27,7 @@ TOTAL_SECONDS = 40  # GPU own model, then the free CPU copy, then free APIs
 CPU_CALL_SECONDS = 30
 CPU_FACTS_CHARS = 1800  # a 2-core CPU reads a long prompt slowly; it gets the most important part of the facts
 CPU_MAX_TOKENS = 260
-DETAIL_TOKENS, DETAIL_CALL_SECONDS, DETAIL_TOTAL_SECONDS = 1500, 40, 52  # research mode writes a page, not a message
+DETAIL_TOKENS, DETAIL_CALL_SECONDS, DETAIL_TOTAL_SECONDS = 1100, 45, 55  # research mode writes a page, not a message
 _cooldown = {}
 usage = ContextVar('chat_call_usage', default=None)  # token counts of the latest call, when the provider reports them
 _lock = threading.Lock()
@@ -148,6 +148,41 @@ def numbers(text):
         if number >= 100:  # small counts and dates are not money claims
             found.add(round(number, 2))
     return found
+
+
+# A small model likes to add weight with "According to the SME Foundation (2023)". It may name one only when a passage does.
+OFFICIAL = re.compile(r'Bangladesh Bank|SME Foundation|National Board of Revenue|\bNBR\b|World Bank|\bIMF\b|\bBIDS\b|\bBSCIC\b'
+                      r'|বাংলাদেশ ব্যাংক|এসএমই ফাউন্ডেশন|জাতীয় রাজস্ব বোর্ড|এনবিআর|বিশ্বব্যাংক|বিসিক', re.I)
+PLAIN_ENGLISH = re.compile(r'\b(?:the|a|to|of|and|is|your|you|it|for|if)\b', re.I)
+
+
+def sourced(line, passages):
+    """The line without sentences that claim a web finding or name an institution no passage names."""
+    if not OFFICIAL.search(line) and '[web]' not in line:
+        return line
+    known = passages.lower()
+    keep = [s for s in re.split(r'(?<=[.!?।])\s+', line) if all(m.lower() in known for m in OFFICIAL.findall(s)) and ('[web]' not in s or '[web]' in passages)]
+    return re.sub(r'\s*\[web\]\s*', ' ', ' '.join(keep)).strip()
+
+
+def tidy(answer, passages='', english=False):
+    """A long answer with every heading marked, no claim without a source, no source line of its own and no half sentence at the end."""
+    answer = '\n'.join(sourced(line, passages) for line in answer.split('\n'))
+    answer = re.sub(r'(?m)[ \t]*\b(?:Sources?|উৎস|সূত্র):[^\n]*$', '', answer)  # the app lists the sources itself
+    answer = re.sub(r'(?m)^\s*\d+[.)]\s*$\n?', '', answer)  # a step whose only sentence went
+    if english:  # a stray paragraph in another language
+        answer = '\n'.join(line for line in answer.split('\n') if len(line.split()) < 8 or PLAIN_ENGLISH.search(line))
+    lines = [line for line in answer.strip().split('\n') if not re.match(r'\W*(?:sources?|উৎস|সূত্র)\s*:', line, re.I)]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if len(lines) > 1 and not re.search(r'[.!?।…)*"”]\s*$', lines[-1]):  # cut off by the length limit
+        lines.pop()
+    for n, line in enumerate(lines):
+        bare = line.strip().strip('*').rstrip(':').strip()
+        after = next((x for x in lines[n + 1:] if x.strip()), '')
+        if n and after and 2 < len(bare) <= 48 and not re.search(r'[.!?।,:]', bare) and not re.match(r'[-•#\d০-৯]', bare) and not lines[n - 1].strip():
+            lines[n] = '## ' + bare
+    return '\n'.join(lines).strip()
 
 
 def grounded_lines(answer, facts, question):
@@ -356,7 +391,7 @@ def system_prompt(question, facts='', passages='', detail=False):
     """Fixed text first, then passages, then facts: providers that cache prompt prefixes can reuse the start."""
     from api.app.chat import understand
     lang = understand.language(question, understand.normalize(question).split())
-    return ((DETAIL_SYSTEM if detail else SYSTEM) + (PASSAGES_HEADER + passages + '\n\n' if passages else '') + (FACTS_HEADER + facts + '\n' if facts else NO_FACTS)
+    return ((DETAIL_SYSTEM + (DETAIL_WEB if '[web]' in passages else '') if detail else SYSTEM) + (PASSAGES_HEADER + passages + '\n\n' if passages else '') + (FACTS_HEADER + facts + '\n' if facts else NO_FACTS)
             + REPLY_IN.get(lang, ''))
 
 
@@ -396,11 +431,11 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
         finally:
             if calls is not None:
                 spent = usage.get() or {}
-                calls.append(dict(provider=provider.name, model=provider.model_name, depth=depth, ok=bool(answer),
+                calls.append(dict(provider=provider.name, model=spent.get('model') or provider.model_name, depth=depth, ok=bool(answer),
                                   latency_ms=round(1000 * (time.monotonic() - started)),
                                   prompt_tokens=spent.get('prompt_tokens'), completion_tokens=spent.get('completion_tokens')))
         if answer and detail:
-            answer = grounded_lines(answer, (shown if sees_facts else '') + '\n' + passages, question)
+            answer = grounded_lines(tidy(answer, passages, REPLY_IN['en'] in system), (shown if sees_facts else '') + '\n' + passages, question)
             if answer and not blocked(answer, question):
                 return answer, provider.name
             continue

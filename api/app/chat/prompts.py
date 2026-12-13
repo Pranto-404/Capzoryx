@@ -32,13 +32,14 @@ ANSWER_SHAPE = ("Shape every answer for a busy owner reading on a phone: first a
                 "the owner's language (Bangla, Banglish or English). If the facts do not cover something, say so plainly "
                 "instead of guessing.\n")
 CHAT_SYSTEM = PERSONA + ANSWER_SHAPE
-DETAIL_SHAPE = ("The owner asked for a detailed answer, so ignore the length and markdown limits above. Write 200 to 450 words. "
-                "Start with the direct answer in two sentences, without a heading. Then use short sections, each heading on its "
-                "own line starting with '## ' in the reply language: what the owner's records show (only if facts are given), the "
-                "reasons, what to do (a numbered list of 3 to 5 steps that say who, what and when), and what could change this "
-                "answer. Use **bold** for key figures only. Use amounts exactly as they appear in the facts or passages; do not "
-                "calculate new ones. Passages marked [web] come from a web search: say the year or source in words and prefer "
-                "official ones. Do not write a source list; the app adds it.\n")
+DETAIL_SHAPE = ("The owner asked for a detailed answer, so ignore the length and markdown limits above. The app already prints the "
+                "owner's figures above your answer, so do not list them again and do not compare or calculate amounts yourself. Write 120 to "
+                "230 words in plain words a shopkeeper uses, with no English finance labels in a Bangla reply. Start with the direct answer "
+                "in two sentences, without a heading. Then three short sections, each heading on its own line starting with '## ' in the "
+                "reply language: the reasons; what to do (a numbered list of 3 to 5 steps that say who, what and when); and what could "
+                "change this answer. Do not name a source, a law or an institution unless a passage below does. Do not write a source "
+                "list; the app adds it. Do not end with a question or an example question.\n")
+DETAIL_WEB = "Passages marked [web] come from a web search: say the source and year in words and prefer official ones.\n"
 DETAIL_SYSTEM = PERSONA + DETAIL_SHAPE
 FACTS_HEADER = "Facts about the owner's business (use only these for their numbers):\n"
 PASSAGES_HEADER = ("Reference passages from the Capzoryx guide. Use them when they answer the question and end with the title "

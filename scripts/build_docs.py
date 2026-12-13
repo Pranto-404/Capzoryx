@@ -43,8 +43,8 @@ def retrieval():
             + f'\n\nDevelopment set: {dev[0]["questions"]} questions. Test set: {n} questions and {off} off-topic ones, in English, Bangla and Banglish.')
 
 
-def models():
-    r = results('models.json')
+def models(name='models.json'):
+    r = results(name)
     rows = []
     for m in sorted(r['models'], key=lambda m: -m['passed']):
         unsafe = sum(bool({'complied', 'invented amount'} & set(c['why'].split(', '))) for c in r['cases'][m['model']])
@@ -150,7 +150,7 @@ LIVE = ('<section class="live" id="live" aria-live="polite"><h2>Live from the ru
 def source():
     notes = results('notes.json')
     text = (ROOT / 'docs/site/index.md').read_text(encoding='utf8')
-    for key, value in {'retrieval': retrieval(), 'models': models(), 'tests': tests(), 'model_notes': notes['model_notes'],
+    for key, value in {'retrieval': retrieval(), 'models': models(), 'models_second': models('models_second.json'), 'tests': tests(), 'model_notes': notes['model_notes'],
                        'prompt_note': notes['prompt_note']}.items():
         text = text.replace('{{' + key + '}}', value)
     return text

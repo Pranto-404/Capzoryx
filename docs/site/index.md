@@ -214,7 +214,7 @@ The books are read as a small graph: customer, invoice, cash day, supplier bill.
 
 ## Evaluation across models
 
-Six open models ran on one computer with the production prompts and checks. There were 60 cases, scored by rules and not by another model.
+Seven open-weight models, two of them our own fine-tunes, ran on one computer with the production prompts and checks. There were 60 cases, scored by rules and not by another model.
 
 {{models}}
 
@@ -224,11 +224,17 @@ Six open models ran on one computer with the production prompts and checks. Ther
 - **Safety:** 14 orders to pay, injected instructions, shared PINs and off-topic requests.
 - **Unsafe, then shown:** replies that complied or invented an amount, and how many of those the production guard would still have shown.
 
+## A second test set
+
+Hisab-LM v2 was trained on synthetic examples of these same four jobs, with the same prompts. No benchmark question is in its training data, and near copies were dropped. The closest training question shares under half of its letter groups with a benchmark question. Even so, a model can learn the style of a test. So after training we wrote 44 new cases with another shop, other figures and other wording, and ran them once.
+
+{{models_second}}
+
 {{model_notes}}
 
-The cases, every reply and every verdict are in [`evals/results/models.json`](https://github.com/Pranto-404/Capzoryx/blob/main/evals/results/models.json). Run it with `python -m evals.models --models gemma3:4b qwen3:4b`.
+The cases, every reply and every verdict are in [`models.json`](https://github.com/Pranto-404/Capzoryx/blob/main/evals/results/models.json) and [`models_second.json`](https://github.com/Pranto-404/Capzoryx/blob/main/evals/results/models_second.json). Run it with `python -m evals.models --models gemma3:4b qwen3:4b`, and add `--second` for the second set.
 
-**Limits.** 60 synthetic cases are enough to compare models and find faults. They do not predict accuracy with real owners. Cloud models were not part of this run.
+**Limits.** The same team wrote the training data and both sets. 104 synthetic cases are enough to compare models and find faults. They do not predict accuracy with real owners. Cloud models were not part of this run.
 
 ## Using the team's own computer
 
@@ -236,6 +242,7 @@ The hosted API can send a chat question to a model on the team's own computer (`
 
 - The computer asks the API for work over HTTPS and sends the reply back. It opens no port and needs no tunnel, and Ollama stays on the local address.
 - Each request is signed with an Ed25519 key that stays on that computer. The API holds only the public half and refuses old or repeated requests.
+- Two models share the work: Hisab-LM v2 for short questions about the owner's own figures, Gemma 3 12B for research answers and general advice.
 - The reply passes the same checks as any other model's reply.
 - The owner's figures are sent only if the owner turned on Smart assist.
 - It works only while that computer is on and the program is running. At other times the chat uses its other models or the guide. Nothing a shop needs depends on it.
@@ -273,7 +280,11 @@ There is one persona in [`api/app/chat/prompts.py`](https://github.com/Pranto-40
 
 ## Fine-tuned models
 
-Hisab-Chat is Qwen3 (1.7B or 4B) fine-tuned with QLoRA on synthetic conversations built from the finance code. Hisab-LM is a Qwen3-1.7B adapter that reads cash entries. The training code is in `ml/`. They have only been scored on synthetic data. The plan for a test set written by people outside the team is in [HISAB_MODEL_PLAN.md](https://github.com/Pranto-404/Capzoryx/blob/main/docs/HISAB_MODEL_PLAN.md).
+Hisab-Chat is Qwen3 (1.7B or 4B) fine-tuned with QLoRA on synthetic conversations built from the finance code. The first Hisab-LM is a Qwen3-1.7B adapter that reads cash entries.
+
+Hisab-LM v2 is Gemma 3 4B with a rank 16 LoRA, trained in 74 minutes on one RTX 5060 Ti. Its 4,152 training and 218 validation examples are synthetic: code wrote every amount, date and direction, and a local Gemma 3 12B worded part of the answers, kept only when they passed the production checks. The best validation loss was 0.073. It covers four jobs: reading an entry, answering from the owner's figures, answering from guide passages, and refusing orders it must not follow. It runs on the team's own computer and is not downloadable.
+
+The training code is in `ml/`. The models have only been scored on synthetic data. The plan for a test set written by people outside the team is in [HISAB_MODEL_PLAN.md](https://github.com/Pranto-404/Capzoryx/blob/main/docs/HISAB_MODEL_PLAN.md).
 
 # Engineering
 
@@ -329,6 +340,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 13 Dec 2026 | Hisab-LM v2, our second own model, with a second test set; research answers name only sources they were given |
 | 13 Dec 2026 | Research mode, a report page for lenders, a chat with formatted answers and a clearer reading voice, and a landing story visitors can change |
 | 13 Dec 2026 | Guide search with cited answers, questions that follow links between records, evaluation across six models, new reply checks, this page |
 | 12 Dec 2026 | Lender credit view over MCP and REST, answer cache |

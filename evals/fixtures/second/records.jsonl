@@ -1,0 +1,18 @@
+{"id": "t01", "source": "synthetic", "language": "en", "text": "Gave the electrician 1,850 for fixing the sign board", "as_of": "2027-01-14", "amount_minor": 185000, "direction": "outflow", "party": null}
+{"id": "t02", "source": "synthetic", "language": "en", "text": "Nabila Boutique cleared their dues, 23,400 in hand", "as_of": "2027-01-14", "amount_minor": 2340000, "direction": "inflow", "party": null}
+{"id": "t03", "source": "synthetic", "language": "en", "text": "Paper bags cost me 640", "as_of": "2027-01-14", "amount_minor": 64000, "direction": "outflow", "party": null}
+{"id": "t04", "source": "synthetic", "language": "en", "text": "Got back 900 because the courier overcharged us", "as_of": "2027-01-14", "amount_minor": 90000, "direction": "inflow", "party": null}
+{"id": "t05", "source": "synthetic", "language": "en", "text": "Need to pay Jamuna Dyeing 48,000 by the 25th, bill came today", "as_of": "2027-01-14", "amount_minor": 4800000, "direction": "due", "party": null}
+{"id": "t06", "source": "synthetic", "language": "en", "text": "cash sales were 17,250 at closing", "as_of": "2027-01-14", "amount_minor": 1725000, "direction": "inflow", "party": null}
+{"id": "t07", "source": "synthetic", "language": "bl", "text": "dokan vara dilam 12 hajar", "as_of": "2027-01-14", "amount_minor": 1200000, "direction": "outflow", "party": null}
+{"id": "t08", "source": "synthetic", "language": "bl", "text": "tanim vai 3500 diye gelo", "as_of": "2027-01-14", "amount_minor": 350000, "direction": "inflow", "party": null}
+{"id": "t09", "source": "synthetic", "language": "bl", "text": "biddut bill 2,180 tk shodh korlam", "as_of": "2027-01-14", "amount_minor": 218000, "direction": "outflow", "party": null}
+{"id": "t10", "source": "synthetic", "language": "bl", "text": "aj bikri holo 14600 takar", "as_of": "2027-01-14", "amount_minor": 1460000, "direction": "inflow", "party": null}
+{"id": "t11", "source": "synthetic", "language": "bl", "text": "cha nasta te gelo 230 taka", "as_of": "2027-01-14", "amount_minor": 23000, "direction": "outflow", "party": null}
+{"id": "t12", "source": "synthetic", "language": "bl", "text": "sumon agrim dilo 10k order er jonno", "as_of": "2027-01-14", "amount_minor": 1000000, "direction": "inflow", "party": null}
+{"id": "t13", "source": "synthetic", "language": "bl", "text": "Rupsha Thread er 31,500 takar mal baki te anlam, 15 din por dibo", "as_of": "2027-01-14", "amount_minor": 3150000, "direction": "due", "party": null}
+{"id": "t14", "source": "synthetic", "language": "bn", "text": "কর্মচারীর বেতন দিলাম ৯,৫০০ টাকা", "as_of": "2027-01-14", "amount_minor": 950000, "direction": "outflow", "party": null}
+{"id": "t15", "source": "synthetic", "language": "bn", "text": "আজকের বিক্রি ২২ হাজার ৩০০ টাকা", "as_of": "2027-01-14", "amount_minor": 2230000, "direction": "inflow", "party": null}
+{"id": "t16", "source": "synthetic", "language": "bn", "text": "রিকশা ভাড়া গেল ১২০ টাকা", "as_of": "2027-01-14", "amount_minor": 12000, "direction": "outflow", "party": null}
+{"id": "t17", "source": "synthetic", "language": "bn", "text": "সেলিম চাচা পুরোনো বাকি ৬,৭০০ টাকা শোধ করলেন", "as_of": "2027-01-14", "amount_minor": 670000, "direction": "inflow", "party": null}
+{"id": "t18", "source": "synthetic", "language": "bn", "text": "তিস্তা প্যাকেজিংয়ের ১৮,০০০ টাকার বিল এসেছে, ১০ দিনের মধ্যে দিতে হবে", "as_of": "2027-01-14", "amount_minor": 1800000, "direction": "due", "party": null}

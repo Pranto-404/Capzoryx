@@ -84,3 +84,12 @@ def test_a_question_code_cannot_answer_still_starts_from_the_books(ask):
     said = ask[0]('Can I afford a loan of 2 lakh? What should I check first?')
     assert said['text'].startswith('## What your records show') and 'Cash in hand' in said['text']
     assert {'books', 'guide'} <= {s['kind'] for s in said['sources']}
+
+
+def test_a_long_answer_claims_no_source_it_was_not_given():
+    answer = ('Collect first.\n\nWhy\nCash is short. [web] According to the SME Foundation (2023), suppliers matter.\n\n## Steps\n1. Call Karim.\n'
+              '2. [web] The NBR changed the rules.\n3. Wait.\nApni tomar karkari shasthita bishoy e janoar jonno ami korbo.\n\n## What could change\nIf the customers')
+    said = llm.tidy(answer, '[1] guide text', english=True)
+    assert 'SME' not in said and 'NBR' not in said and '[web]' not in said and 'karkari' not in said
+    assert '## Why\nCash is short.' in said and '1. Call Karim.' in said and not said.endswith('If the customers')
+    assert 'SME Foundation' in llm.tidy(answer, '[web] SME Foundation: suppliers matter')

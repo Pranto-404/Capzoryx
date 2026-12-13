@@ -1,0 +1,9 @@
+BUSINESS: Nodi Tailors, tailoring shop (Clothing); sells as retail; in Cumilla, Bangladesh.
+
+CASH AND BOOKS:
+Currency: BDT. Snapshot date: 2027-01-14.
+Cash balance: 73,200.00 BDT.
+Cleared income: 405,000.00 BDT. Cleared expenses: 371,400.00 BDT.
+Open supplier invoices: 5 totalling 118,600.00 BDT; overdue: 2.
+Projected balance in 7 days: 29,500.00 BDT; in 30 days: 88,900.00 BDT; lowest in 30 days: 12,300.00 BDT.
+Safety reserve: 40,000.00 BDT. Reserve first breached on 2027-01-21.

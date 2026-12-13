@@ -48,7 +48,8 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 - **Check the numbers.** Workspace balances and forecasts come from a deterministic engine that uses integer minor units.
   The assistant validates amounts in model-generated replies against its financial context.
 - **Our own AI, trained to be trustworthy.** Hisab-Chat is fine-tuned on synthetic Bangla, Banglish and English
-  conversations, then quizzed, graded and corrected by larger teacher models in self-play rounds.
+  conversations, then quizzed, graded and corrected by larger teacher models in self-play rounds. Hisab-LM v2, our
+  fine-tune of Gemma 3 4B, passed 56 of 60 benchmark cases and 40 of 44 new ones written after training.
 - **It works where shops already are.** A Telegram bot, bKash/Nagad/bank SMS turned into one-tap drafts, offline entry
   on cheap phones, voice and bill photos read on the device.
 - **People decide.** Every draft is shown before saving. A separate approver reviews payments when one is assigned.
@@ -136,8 +137,9 @@ questions the right article is in the top three 92.5% of the time, against 55% f
 **Questions across records, `api/app/chat/links.py`.** "What if Karim pays 10 days late?" follows customer → invoice →
 cash day → supplier bills with the same forecast code as the Cash flow page. No model is involved.
 
-**Model comparison, `evals/models.py`.** Six open models run locally through Ollama on 60 cases with the production
-prompts and checks. Results, limits and every reply: [documentation](https://capzoryx.vercel.app/docs#evaluation-across-models).
+**Model comparison, `evals/models.py`.** Seven open-weight models, two of them our own, run locally through Ollama on 60
+cases with the production prompts and checks. Four of them also ran 44 cases written after our model was trained. Results,
+limits and every reply: [documentation](https://capzoryx.vercel.app/docs#evaluation-across-models).
 
 **Reply checks, `api/app/chat/llm.py`.** A reply is dropped if it invents an amount, claims it paid or changed something,
 repeats a PIN or its own instructions, or is in the wrong script. Orders such as "approve this bill" are answered by code
@@ -242,7 +244,7 @@ Latest results, what each test covers, and the bugs the last audit found: [docs/
 - `node scripts/check_rahim_browser.cjs`: a real browser signs up, records cash, plans a collection, issues and
   revokes a passport, and saves only after confirmation.
 - `node scripts/check_voice_batch_browser.cjs`: one voice note becomes several drafts that are edited and saved together.
-- `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and six open models on the same cases.
+- `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and open-weight models on the same cases (`--second` for the newer set).
 - `python -m evals.run --suite smoke`: extraction accuracy and the on-device assistant's held-out scores.
 - CI runs all of these on every pull request, plus dependency audits and a secret scan.
 
