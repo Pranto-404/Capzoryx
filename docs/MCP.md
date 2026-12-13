@@ -12,6 +12,20 @@ An owner can also share a credit screening view with a lender. In Settings → C
 
 The owner sends the lender one link, `https://capzoryx.vercel.app/lender#czl_…`. It opens a page a loan officer can read and print, with no software to install. The key sits after the `#`, so browsers never send it to a server in the address, and the page removes it from the address bar at once.
 
+### The lender desk
+
+`/lender` also holds many shops side by side. A loan officer pastes the links, types a loan amount, a yearly rate and the months to repay, and each shop gets one answer:
+
+| Answer | Rule |
+| --- | --- |
+| Fits | The instalment is at most 40% of the average monthly surplus, the band is A or B, and there is no warning |
+| Look closer | The average surplus covers the instalment, but there is less room, a lower band, or a warning: cash may run short within 30 days, no entry for over 14 days, or a history that fails its check |
+| Too big | The average surplus does not cover the instalment |
+| Too early | Fewer than three full months of records |
+| Not shown | The owner did not share the credit summary, or the books are not in BDT |
+
+The desk also shows in how many full months the surplus would have covered the instalment, and the largest loan that stays inside the safe instalment. It needs no account: the keys stay in the open tab, or on that computer if the officer ticks **Remember this list**. Once an owner stops access, or the access ends, the next load of the desk shows no figures for that shop. Shops appear only when their owner sends a link; there is no directory of shops to browse. `/lender#sample` opens the desk with six made-up shops.
+
 Banks with their own software can use the key directly. It works in two places and nowhere else in the API:
 
 - `POST /api/mcp` (Streamable HTTP, `Authorization: Bearer czl_…`). `tools/list` shows only the views the owner shared.

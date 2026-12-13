@@ -130,7 +130,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     const back=(e:PopStateEvent)=>{const next=(e.state as {capzoryxPage?:Tab}|null)?.capzoryxPage;if(next&&next!==tabNow.current){tabNow.current=next;glide(()=>showTab(next));}};
     window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
   },[]);
-  const tourNavigate=useCallback((page:string)=>{setTab(page as Tab);setSelected(null);setChatOpen(false);},[setTab]);
+  const tourNavigate=useCallback((page:string)=>{setTab(page as Tab);if(page==='Assistant')setChatLoaded(true);setSelected(null);setChatOpen(false);},[setTab]);
   const [nextCollection,setNextCollection]=useState<NextCollection|null>(null);
   const focusTarget=useRef<string|null>(null);
   const [moreOpen,setMoreOpen]=useState(false);

@@ -333,7 +333,7 @@ export default function Journey({onStart}:{onStart:()=>void}){
           <div className="faq-j"><h2>{t('Good to know')}</h2>{FAQ.map(x=><details key={x.q}><summary>{t(x.q)}</summary><p>{t(x.a)}</p></details>)}</div></div>
         </Scene>
 
-        <Scene id="start" side="centre" end={<footer className="end-foot"><span><Logo size={22}/> Capzoryx Copilot</span><span>{t('Sample business · fictional figures')}</span><span><a href="/demo">{t('Sample demo')}</a> · <a href="/docs">{t('Documentation')}</a> · <a href="/.well-known/capzoryx-passport-key.json">{t('Passport key')}</a></span></footer>}>
+        <Scene id="start" side="centre" end={<footer className="end-foot"><span><Logo size={22}/> Capzoryx Copilot</span><span>{t('Sample business · fictional figures')}</span><span><a href="/demo">{t('Sample demo')}</a> · <a href="/lender">{t('For lenders')}</a> · <a href="/docs">{t('Documentation')}</a> · <a href="/.well-known/capzoryx-passport-key.json">{t('Passport key')}</a></span></footer>}>
           <h2>{t('Rahim saw it coming.')} <span>{t('Now it’s your turn.')}</span></h2>
           <p>{t('Start with the cash you have today. Capzoryx draws the road to tomorrow.')}</p>
           <div className="lt-cta"><button type="button" className="btn primary" onClick={onStart}>{t('Start free')} <Icon name="arrow"/></button><a className="btn ghost" href="/demo">{t('Open the sample demo')}</a></div>

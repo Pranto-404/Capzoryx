@@ -106,7 +106,7 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | Invoice review agent: a model picks typed tools, code runs them and checks the result | Live | `api/app/agents/` |
 | Loan comparison on true yearly cost, Murabaha included | Live | `api/app/services/financing.py` |
 | Cash-flow passport with QR check | Live | `api/app/passport.py` |
-| Lender credit view: one link opens a report to read and print; also over MCP and REST | Live | `web/src/LenderView.tsx`, `api/app/lender_access.py`, `api/app/services/credit.py` |
+| Lender credit view: one link opens a report to read and print; also over MCP and REST. [Lender desk](/lender#sample): many shops side by side, with a check of which can carry a given loan | Live | `web/src/LenderView.tsx`, `web/src/lenderDesk.ts`, `api/app/lender_access.py`, `api/app/services/credit.py` |
 | Guide search with cited answers | Live | `api/app/knowledge/` |
 | Research mode: a detailed answer from the books, the guide and the web, with its sources | Live | `api/app/chat/research.py` |
 | "What if Karim pays 10 days late?" | Live | `api/app/chat/links.py` |
