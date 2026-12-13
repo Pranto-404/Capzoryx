@@ -81,6 +81,7 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 | **Stock, goal boxes, your month** | Which item runs out first and whether the month can carry a refill; saving a few notes at a time; the month in a few cards. |
 | **Loans** | Real offers compared on effective annual cost against the business's own cash flow. |
 | **Approvals and activity** | Review payments as a solo owner or assign a separate approver. See the signed activity history. |
+| **Lender desk** | A loan officer sees every shop that shared its summary side by side, and which of them can carry a given loan. |
 | **Cash-flow passport** | A signed, expiring summary a lender can verify by QR, revocable at any time. |
 | **Everywhere** | 37 interface languages (right-to-left included), 150+ currencies, installable web app, Android build, light and dark themes, Ctrl+K quick jump. |
 

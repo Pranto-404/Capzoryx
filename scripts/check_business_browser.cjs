@@ -174,6 +174,24 @@ async function openPage(page,name){
     await owner.locator('nav [data-tour="Overview"]').click();
     const first=await owner.locator('main .today-cash').boundingBox();
     assert.ok(first&&first.y<320,'cash in hand should open the page');
+    // The tour stays inside its card, and the chat it talks about is really on the page.
+    await owner.locator('[data-tour-launcher]:visible').click();
+    const tour=owner.locator('.quick-tour');
+    for(let step=1;step<=5;step++){
+      assert.equal(await tour.evaluate(card=>{const c=card.getBoundingClientRect();return [...card.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return r.left<c.left||r.right>c.right||r.bottom>c.bottom;}).length;}),0,'tour buttons stay inside the card');
+      if(step<5)await tour.getByRole('button',{name:'Next'}).click();
+    }
+    await owner.locator('#workspace-assistant').getByRole('textbox',{name:'Message the assistant'}).waitFor();
+    assert.match(await tour.evaluate(card=>getComputedStyle(card,'::backdrop').clipPath),/path/,'what the tour explains stays clear');
+    await tour.getByRole('button',{name:'Skip tour'}).click();
+    // The lender desk answers for every sample shop, and a changed loan changes the answers.
+    await owner.goto(new URL('/lender#sample',owner.url()).href);
+    const desk=owner.locator('.desk-table tbody tr');
+    await desk.first().waitFor();assert.equal(await desk.count(),6);
+    assert.equal(await owner.locator('.desk-tag[data-verdict=fits]').count(),2);
+    await owner.getByLabel('Loan amount (BDT)').fill('5000000');
+    assert.equal(await owner.locator('.desk-tag[data-verdict=fits]').count(),0);
+    assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth)<=392,'the desk fits a phone');
     console.log('PASS business setup and market: new owner sees setup, profile saved, market figures sourced or marked unavailable, returning owner goes straight in');
   }finally{
     await browser?.close();

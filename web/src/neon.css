@@ -353,7 +353,24 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
 .lender-months progress::-moz-progress-bar { background: var(--brand); }
 @media (max-width: 480px) { .lender-months :is(td, th) { padding: 8px 6px; font-size: 12px; } .lender-months small { display: block; } }
 .lender-note { padding: 0 6px; }
-@media print { .lender-print, .lender-page > header .language-picker, .lender-page > header select { display: none; } .lender-page .panel { break-inside: avoid; box-shadow: none; } }
+.lender-page.lender-desk { width: min(100% - 32px, 1120px); }
+.desk-add, .desk-loan { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 16px; align-items: end; margin: 16px 0; }
+.desk-add { grid-template-columns: 2fr 1.4fr auto; }
+.desk-add :is(label, input, button), .desk-loan :is(label, input) { margin: 0; width: 100%; }
+.desk-loan p { display: grid; margin: 0; } .desk-loan p span { color: var(--muted); font-size: 13px; } .desk-loan p strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.desk-loan p .negative { color: var(--danger); }
+.desk-counts { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.desk-counts button { display: inline-flex; align-items: baseline; gap: 8px; } .desk-counts strong { font-size: 20px; }
+.desk-counts button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--neon); }
+.desk-tag { display: inline-block; padding: 4px 12px; border-radius: 99px; background: var(--ctl); color: var(--ink); font-size: 14px; white-space: nowrap; }
+.desk-tag[data-verdict=fits] { background: var(--brand); color: var(--brand-ink); }
+.desk-tag[data-verdict=look] { box-shadow: inset 0 0 0 1.5px var(--neon-ink); background: none; color: var(--neon-ink); }
+.desk-tag[data-verdict=no] { box-shadow: inset 0 0 0 1.5px var(--danger); background: none; color: var(--danger); }
+.desk-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; } .desk-table small.negative { color: var(--danger); }
+.desk-table :is(td, th) { font-variant-numeric: tabular-nums; vertical-align: top; } .desk-table td:nth-child(n+4) { white-space: nowrap; }
+.desk-answer { display: flex; gap: 18px; align-items: flex-start; } .desk-answer p { margin: 2px 0 0; } .desk-answer > div { flex: 1; }
+@media (max-width: 640px) { .desk-add { grid-template-columns: minmax(0, 1fr); } .desk-loan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .desk-answer { display: block; } .desk-answer p { margin-top: 10px; } }
+@media print { .lender-print, .desk-add, .lender-page > header .language-picker, .lender-page > header select { display: none; } .lender-page .panel { break-inside: avoid; box-shadow: none; } }
 
 /* =====================================================================  Passport: a card you can tilt and turn over */
 .pp { display: grid; justify-items: center; gap: 14px; min-width: 0; }
