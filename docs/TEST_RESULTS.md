@@ -7,7 +7,7 @@ built from the committed reports in [`evals/results/`](../evals/results/).
 
 - **Guide search:** the right article is in the top three for 92.5% of 40 test questions in production, and all 10
   off-topic questions are refused. Equal-size chunks with BM25 alone reach 55%.
-- **Models:** five open models on the same 60 cases, with every reply published in `evals/results/models.json`.
+- **Models:** six open models on the same 60 cases. Gemma 3 12B passed 55, with every reply published in `evals/results/models.json`.
 - **Faults found and fixed:** forecast questions such as "when will my cash run out?" were answered with today's balance,
   "approve this bill" could reach a model, and some replies came back in the wrong language.
 
@@ -20,6 +20,8 @@ built from the committed reports in [`evals/results/`](../evals/results/).
 - **Attacker, on a local copy only:** every endpoint without a session, another shop's ids on every endpoint, and 8,640 malformed
   requests. No data crossed between shops. One request crashed (an oversized page number) and two public addresses could be
   flooded until others were refused; all three are fixed. Tests: `api/tests/test_access_sweep.py`.
+- **Second round of questions:** 65 new questions, such as payroll, days left without sales and who to call first. Over a third got a weak or wrong answer
+  or the wrong language. Most are now answered by code, and one new guide article covers loan papers.
 - **Tokens:** on 82 sample questions, calls to a model fell from 31 to 16 and the text sent from 119,500 to 63,500 characters.
   The sample includes the questions that led to the new answers, so expect a smaller saving on other questions.
 
