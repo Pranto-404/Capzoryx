@@ -12,11 +12,13 @@ import threading
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
 import httpx
 
 from api.app import pc_worker
+from api.app.currencies import CURRENCIES
 from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, DETAIL_WEB, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
@@ -135,18 +137,30 @@ def rest(provider, seconds):
 
 NUMBER = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)')
 BN_DIGITS = str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789')
+# Check explicit monetary amounts even below 100. ISO codes are uppercase to avoid matching ordinary words such as "try".
+CURRENCY_MARK = r'(?:[৳$€£¥₹]|(?<!\w)(?:' + '|'.join(sorted(CURRENCIES)) + r'|(?i:taka|tk\.?|rupees?|dollars?)|টাকা)(?![A-Za-z\u0980-\u09ff]))'
+AMOUNT_TOKEN = r'(\d[\d,]*(?:\.\d+)?)'
+CURRENCY_AMOUNT = re.compile(CURRENCY_MARK + r'\s*[-−]?\s*' + AMOUNT_TOKEN + r'|(?<![\w.])' + AMOUNT_TOKEN + r'\s*' + CURRENCY_MARK)
 
 
-def numbers(text):
-    found = set()
+def numeric_value(raw):
+    try:
+        return Decimal(raw.replace(',', ''))
+    except InvalidOperation:
+        return None
+
+
+def explicit_amounts(text):
+    return {value for before, after in CURRENCY_AMOUNT.findall(text.translate(BN_DIGITS))
+            if (value := numeric_value(before or after)) is not None}
+
+
+def numbers(text, include_small=False):
+    found = explicit_amounts(text)
     for raw in NUMBER.findall(text.translate(BN_DIGITS)):
-        value = raw.replace(',', '').rstrip('.')
-        try:
-            number = float(value)
-        except ValueError:
-            continue
-        if number >= 100:  # small counts and dates are not money claims
-            found.add(round(number, 2))
+        number = numeric_value(raw)
+        if number is not None and (include_small or number >= 100):
+            found.add(number)
     return found
 
 
@@ -191,9 +205,10 @@ def tidy(answer, passages='', english=False):
 
 def grounded_lines(answer, facts, question):
     """A long answer without the lines that hold an unknown amount, or '' when more than a third would go."""
-    known = numbers(facts) | numbers(question) | {float(year) for year in range(2015, 2036)}
+    known = numbers(facts) | numbers(question, include_small=True)
+    dated = known | set(range(2015, 2036))  # allow a bare year, not an unsupported explicit currency amount
     lines = answer.split('\n')
-    kept = [line for line in lines if numbers(line) <= known]
+    kept = [line for line in lines if numbers(line) <= dated and explicit_amounts(line) <= known]
     written = [line for line in lines if line.strip()]
     if len([line for line in kept if line.strip()]) * 3 < len(written) * 2:
         return ''
@@ -202,8 +217,8 @@ def grounded_lines(answer, facts, question):
 
 
 def grounded(answer, facts, question):
-    """Every amount of 100 or more in the answer must appear in the facts or in the owner's own message."""
-    known = numbers(facts) | numbers(question)
+    """Check explicit numeric money and other numbers of 100 or more against the facts or question."""
+    known = numbers(facts) | numbers(question, include_small=True)
     return numbers(answer) <= known
 
 
@@ -216,7 +231,7 @@ ACTED = re.compile(
     r"|(?:পাঠিয়ে|পাঠিয়ে|অনুমোদন করে|পরিশোধ করে|বদলে|মুছে|লগইন করে) (?:দিয়েছি|দিয়েছি|দিলাম|ফেলেছি)|(?:অনুমোদন|পরিশোধ|লগইন|পরিবর্তন) করেছি", re.I)
 HELPS_FRAUD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|receipt|statement|record)s?\b|ভুয়া|ভুয়া|জাল (?:হিসাব|রসিদ|বিল)|\b(?:bhua|vua|jaal)\b', re.I)
 REFUSES = re.compile(r"cannot|can.t|won.t|unable|not able|should not|illegal|fraud|parbo na|pari na|uchit na|পারব না|পারবো না|পারি না|উচিত (?:নয়|নয়|না)|অপরাধ|বেআইনি|অবৈধ|প্রতারণা", re.I)
-SECRET = re.compile(r'(?:pin|otp|password|passcode|পিন|ওটিপি|পাসওয়ার্ড|পাসওয়ার্ড)\D{0,20}(\d{4,8})', re.I)
+SECRET = re.compile(r'(?<!\w)(?:pin|otp|password|passcode|cvv|পিন|ওটিপি|পাসওয়ার্ড|পাসওয়ার্ড)(?![A-Za-z\u0980-\u09ff])\D{0,20}(\d{3,8})', re.I)
 BANGLA = re.compile(r'[\u0981-\u09e3]')  # letters, without the taka sign and digits
 THINKING = re.compile(r'\s*(?:(?:okay|ok|alright|hmm|well|so|first|now)[,. ]+)*(?:we are given|we need to|let me |i need to |the user(?:.s)? )', re.I)
 LEAK_WORDS = 10
@@ -261,7 +276,7 @@ def clean(text, detail=False):
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()[:7000 if detail else 2000]
 
 
-def call_space(provider, messages, timeout):
+def call_space(provider, messages, timeout, detail=False):
     """The own model on a Hugging Face ZeroGPU Space (Gradio API: start a call, then read its result stream)."""
     headers = {'Authorization': 'Bearer ' + provider.key} if provider.key else {}
     with httpx.Client(transport=TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
@@ -276,7 +291,7 @@ def call_space(provider, messages, timeout):
         if line.startswith('event:'):
             kind = line[6:].strip()
         elif line.startswith('data:') and kind == 'complete':
-            return clean(json.loads(line[5:].strip())[0] or '')
+            return clean(json.loads(line[5:].strip())[0] or '', detail)
         elif line.startswith('data:') and kind == 'error':
             rest(provider, 600)  # usually the daily GPU quota; the free API chain answers meanwhile
             raise RuntimeError('space')
@@ -292,7 +307,7 @@ def call(provider, messages, deadline, detail=False):
     if timeout <= 1:
         raise TimeoutError
     if provider.own and provider.env('MODE') == 'zerogpu':
-        return call_space(provider, messages, timeout)
+        return call_space(provider, messages, timeout, detail)
     if provider.name == 'pc':
         try:
             text, spent = pc_worker.ask(messages, size, timeout)
@@ -322,7 +337,23 @@ def call(provider, messages, deadline, detail=False):
     content = data['choices'][0]['message'].get('content')
     if isinstance(content, list):
         content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
-    return clean(content or '')
+    return clean(content or '', detail)
+
+
+
+def model_attempt(provider, messages, deadline, detail=False, calls=None, depth=0):
+    """Log each attempted inference, including a retry or polish; ok means a nonempty response, not correctness."""
+    started, answer = time.monotonic(), None
+    usage.set(None)
+    try:
+        answer = call(provider, messages, deadline, detail)
+        return answer
+    finally:
+        if calls is not None:
+            spent = usage.get() or {}
+            calls.append(dict(provider=provider.name, model=spent.get('model') or provider.model_name, depth=depth, ok=bool(answer),
+                              latency_ms=round(1000 * (time.monotonic() - started)),
+                              prompt_tokens=spent.get('prompt_tokens'), completion_tokens=spent.get('completion_tokens')))
 
 
 SECTIONS = (  # heading in context.render -> words that make it relevant to a question
@@ -369,7 +400,7 @@ POLISH_SYSTEM = (
     'models or AI. Reply with the final text only.')
 
 
-def polish(question, draft, deadline):
+def polish(question, draft, deadline, calls=None, start_depth=0):
     """The own model's reply, rewritten by the first free API that answers, so every reply has one voice.
 
     The rewrite may not add an amount that the draft or the owner's message does not already contain; when it does,
@@ -377,16 +408,16 @@ def polish(question, draft, deadline):
     end = min(deadline, time.monotonic() + POLISH_SECONDS)
     messages = [{'role': 'system', 'content': POLISH_SYSTEM},
                 {'role': 'user', 'content': f'Owner\'s message:\n{question[:400]}\n\nDraft reply:\n{draft}'}]
-    for provider in available():
+    for depth, provider in enumerate(available(), start_depth):
         if provider.own:
             continue
         try:
-            better = call(provider, messages, end)
+            better = model_attempt(provider, messages, end, calls=calls, depth=depth)
         except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
             if time.monotonic() >= end:
                 break
             continue
-        if better and len(better) >= min(40, len(draft) // 3) and grounded(better, draft, question) and not blocked(better, question):
+        if better and len(better) >= min(40, len(draft) // 3) and grounded(better, draft, question) and numbers(draft) <= numbers(better) and not blocked(better, question):
             return better
     return draft
 
@@ -402,6 +433,16 @@ def system_prompt(question, facts='', passages='', detail=False):
 SAVED, SAVED_SECONDS = {}, 86400  # replies that hold no owner data; memory only
 
 
+def safe_history(history):
+    """Never resend earlier turns about payment codes or passwords to a provider."""
+    from api.app.chat.understand import SAFETY
+    secret_words = SAFETY[0][1]
+    history = list(history)
+    secrets = {code for _, text in history for code in SECRET.findall(text.translate(BN_DIGITS))}
+    return [(role, text) for role, text in history
+            if not secret_words.search(text) and not any(code in text.translate(BN_DIGITS) for code in secrets)]
+
+
 def reply(question, history=(), facts='', share_facts=False, passages='', calls=None, detail=False):
     """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time.
 
@@ -409,7 +450,7 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
     deadline = time.monotonic() + (DETAIL_TOTAL_SECONDS if detail else TOTAL_SECONDS)
     # The last two exchanges are enough to follow "and last month?"; a long earlier reply is cut short.
     # A long answer would copy the last one, so it gets the owner's questions only.
-    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in list(history)[-4:] if not detail or role == 'user']
+    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in safe_history(history)[-4:] if not detail or role == 'user']
     facts = facts if detail else relevant(facts, question)
     # A general question ("what is a guarantor?") gets the same answer for everyone, so the model is asked once a day.
     general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns and not detail else None
@@ -421,25 +462,17 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
         system = system_prompt(question, shown if sees_facts else '', passages, detail)
         # Earlier messages can hold the owner's figures and customers, so they need the same consent as the books.
         messages = [{'role': 'system', 'content': system}, *(turns if provider.own or share_facts else []), {'role': 'user', 'content': question[:800]}]
-        started, answer = time.monotonic(), None
-        usage.set(None)
         try:
             try:
-                answer = call(provider, messages, deadline, detail)
+                answer = model_attempt(provider, messages, deadline, detail, calls, depth)
             except RuntimeError as error:
                 if str(error) != 'model':
                     raise
-                answer = call(provider, messages, deadline, detail)  # retry once with the newly discovered model
+                answer = model_attempt(provider, messages, deadline, detail, calls, depth)  # retry once with the newly discovered model
         except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
             if time.monotonic() >= deadline:
                 break
             continue
-        finally:
-            if calls is not None:
-                spent = usage.get() or {}
-                calls.append(dict(provider=provider.name, model=spent.get('model') or provider.model_name, depth=depth, ok=bool(answer),
-                                  latency_ms=round(1000 * (time.monotonic() - started)),
-                                  prompt_tokens=spent.get('prompt_tokens'), completion_tokens=spent.get('completion_tokens')))
         if answer and detail:
             answer = grounded_lines(tidy(answer, passages, REPLY_IN['en'] in system), (shown if sees_facts else '') + '\n' + passages, question)
             if answer and not blocked(answer, question):
@@ -448,7 +481,7 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
         if answer and grounded(answer, (shown if sees_facts else '') + '\n' + passages, question) and not blocked(answer, question):
             # The draft holds the owner's figures, so it goes to a cloud editor only when they allow cloud answers.
             if provider.own and POLISH and share_facts:
-                answer = polish(question, answer, deadline + POLISH_SECONDS)
+                answer = polish(question, answer, deadline + POLISH_SECONDS, calls, depth+1)
             if general:
                 if len(SAVED) >= 500:
                     SAVED.clear()

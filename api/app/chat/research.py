@@ -25,7 +25,7 @@ SPLIT, WORD = re.compile(r'[\s,.()&/_:-]+'), re.compile(r'[\w\u0980-\u09ff]+')
 EMAIL = re.compile(r'\S+@\S+')
 # A link or a phone number in a search result could send the owner to a fraudster. Sources are listed by the app instead.
 CONTACT = re.compile(r'https?://|www\.|\S+@\S+\.\w|(?<![\d,])\+?[\d০-৯](?:[ -]?[\d০-৯]){9,}')
-AMOUNT = re.compile(r'[\d০-৯][\d০-৯,.]{2,}')
+AMOUNT = re.compile(r'[0-9০-৯]+(?:[,.][0-9০-৯]+)*')
 # Words in shop names that say nothing about who it is.
 LOAN = re.compile(r'\b(?:loans?|borrow\w*|emi|kisti|instal+ments?|rin)\b|ঋণ|লোন|কিস্তি', re.I)
 ORDINARY = set('traders trader trading store stores enterprise enterprises shop company limited ltd and sons brothers logistics packaging textile textiles '
@@ -137,7 +137,7 @@ def run(db, ctx, question):
                               prompt_tokens=None, completion_tokens=None))
     reference = '\n'.join(filter(None, [knowledge.prompt(passages), *(f"[web] {f['sources'][0]['title']}: {f['text']}" for f in findings)]))
     text = None
-    if llm.configured():
+    if ctx.chat_enabled and ctx.allow_llm and brain.llm_available(db, ctx.business):
         text, _ = llm.reply(question + WRITE_IN[lang], history, books and books + MEANING, share_facts=share, passages=reference, calls=calls, detail=True)
     if text and CONTACT.search(text):  # a model must not pass on contact details either
         text = '\n'.join(line for line in text.split('\n') if not CONTACT.search(line)).strip()

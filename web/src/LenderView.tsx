@@ -15,9 +15,9 @@ const CHECKS:Record<string,string>={steady_receipts:T('Money coming in is steady
 const BANDS:Record<string,string>={A:T('Passes every check'),B:T('Passes four of five checks'),C:T('Passes two or three of five checks'),D:T('Passes one check or none'),N:T('Fewer than three full months of records, so no band yet')};
 
 function takeKey(){
-  const key=decodeURIComponent(location.hash.slice(1));
-  if(location.hash)history.replaceState(null,'',location.pathname);
-  return KEY.test(key)?key:'';
+  const hash=location.hash.slice(1);
+  if(hash)history.replaceState(null,'',location.pathname);
+  try{const key=decodeURIComponent(hash);return KEY.test(key)?key:'';}catch{return '';}
 }
 
 const VERDICTS:Record<Verdict,[string,string]>={
@@ -62,7 +62,7 @@ export default function LenderView(){
     if(!KEY.test(key)){setError(t('That is not a Capzoryx lender key. It starts with czl_.'));return;}
     const mine=sample?[]:shops;
     if(mine.length>=MOST){setError(t('This list holds {n} shops. Remove one first.',{n:MOST}));return;}
-    setError('');setTyped('');setName('');
+    setError('');setTyped('');setName('');setOnly('');
     if(!mine.some(s=>s.key===key))setShops([...mine,{id:key,key,name:name.trim().slice(0,60)||t('Shop {n}',{n:mine.length+1})}]);
     setSample(false);
   }
@@ -77,7 +77,10 @@ export default function LenderView(){
   const times=(n:number)=>new Intl.NumberFormat(code,{maximumFractionDigits:1}).format(n);
   const rows=shops.map(shop=>({shop,result:shop.report&&valid?judge(shop.report,each):null})).sort((a,b)=>(a.result?ORDER.indexOf(a.result.verdict):9)-(b.result?ORDER.indexOf(b.result.verdict):9)||(b.result?.cover??0)-(a.result?.cover??0));
   const count=(v:Verdict)=>rows.filter(r=>r.result?.verdict===v).length;
-  const shown=rows.filter(r=>!only||r.result?.verdict===only),current=shops.find(s=>s.id===open);
+  // A changed loan or removed shop can leave the active filter with no button to clear it.
+  const filter=only&&count(only)?only:'';
+  useEffect(()=>{if(only&&!filter)setOnly('');},[only,filter]);
+  const shown=rows.filter(r=>!filter||r.result?.verdict===filter),current=shops.find(s=>s.id===open);
   const tag=(v:Verdict)=><b className="desk-tag" data-verdict={v}>{t(VERDICTS[v][0])}</b>;
 
   const loanForm=<form className="desk-loan" onSubmit={e=>e.preventDefault()}>
@@ -111,7 +114,7 @@ export default function LenderView(){
           :!shops.length&&<p><button type="button" className="secondary" onClick={()=>{setSample(true);setOnly('');setShops(madeUp());}}>{t('Open a sample desk')}</button></p>}
         {!sample&&!!shops.length&&<label className="check"><input type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)}/><span>{t('Remember this list on this computer. Leave it off on a shared computer.')}</span></label>}</section>
       {!!shops.length&&<section className="panel"><h2>{t('Which shops can carry this loan?')}</h2>{loanForm}
-        <div className="desk-counts" role="group" aria-label={t('Show only')}>{ORDER.filter(v=>count(v)).map(v=><button type="button" key={v} className="secondary" data-verdict={v} aria-pressed={only===v} title={t(VERDICTS[v][1])} onClick={()=>setOnly(only===v?'':v)}><strong>{times(count(v))}</strong>{t(VERDICTS[v][0])}</button>)}</div>
+        <div className="desk-counts" role="group" aria-label={t('Show only')}>{ORDER.filter(v=>count(v)).map(v=><button type="button" key={v} className="secondary" data-verdict={v} aria-pressed={filter===v} title={t(VERDICTS[v][1])} onClick={()=>setOnly(filter===v?'':v)}><strong>{times(count(v))}</strong>{t(VERDICTS[v][0])}</button>)}</div>
         <div className="table-wrap"><table className="phone-cards desk-table"><caption className="sr-only">{t('Shops that shared their summary')}</caption>
           <thead><tr><th>{t('Shop')}</th><th>{t('Answer')}</th><th>{t('Band')}</th><th>{t('Left over a month')}</th><th>{t('Safe instalment')}</th><th>{t('Largest loan')}</th><th><span className="sr-only">{t('Report')}</span></th></tr></thead>
           <tbody>{shown.map(({shop:s,result:j})=>{const c=s.report?.credit_profile,cur=s.report?currencyOf(s.report):'BDT',age=s.report?lastRecordAge(s.report):null,safe=c?.suggested_max_instalment_minor??null;

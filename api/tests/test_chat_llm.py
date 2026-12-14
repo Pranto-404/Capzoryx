@@ -105,3 +105,30 @@ def test_earlier_messages_need_the_same_consent_as_the_books(monkeypatch):
         llm.SAVED.clear()
         assert llm.reply('and what should I do first?', history, 'Cash balance: 5.00 BDT.', share_facts=share)[0]
     assert 'Karim' not in seen[0] and 'Karim' in seen[1]
+
+
+def test_small_currency_amounts_and_three_decimal_places_are_grounded():
+    assert not llm.grounded('You have ৳50.00.', 'Cash balance: 12.00 BDT.', 'How much cash?')
+    assert not llm.grounded('Your bill is ৫০ টাকা.', 'Cash balance: 12.00 BDT.', 'বিল কত?')
+    assert not llm.grounded('You have KWD 100.004.', 'Cash balance: 100.003 KWD.', 'How much cash?')
+    assert llm.grounded('Your bill is 12 taka.', 'Open bill: 12.00 BDT.', 'What is my bill?')
+    assert llm.grounded('Check 3 invoices.', '', 'What should I do?')
+    assert not llm.grounded_lines('You have BDT 50.', 'Balance: 12.00 BDT.', 'How much cash?')
+
+
+def test_detail_reply_keeps_model_headings(monkeypatch):
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'g')
+    route(monkeypatch, {'api.groq.com': (200, 'Keep records current.\n\n## Why?\n1. Check your books.')})
+    answer, name = llm.reply('How should I keep accounts?', detail=True)
+    assert name == 'groq' and '## Why?' in answer
+
+
+def test_shared_guard_does_not_mistake_shipping_for_a_payment_code():
+    from api.app.chat.brain import guard_reply
+    assert guard_reply('shipping costs 500 taka') is None
+    assert guard_reply('OTP123456').route == 'guard'
+
+
+def test_history_filters_a_shared_payment_code_and_its_echo():
+    turns = [('user', 'My OTP is 123456'), ('assistant', '123456'), ('user', 'How much cash?')]
+    assert llm.safe_history(turns) == [('user', 'How much cash?')]

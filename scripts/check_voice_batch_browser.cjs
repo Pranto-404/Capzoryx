@@ -19,7 +19,7 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
     const context=await browser.newContext({viewport:{width:390,height:860},locale:'en-US',timezoneId:'Asia/Dhaka'});
     await context.route(/^https?:\/\//,r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
     let primary=0,alternate=0,compared=0;
-    const question='আমার কাছে কত টাকা আছে?';
+    const question='আমার কাছে কত টাকা আছে?',banglishQuestion='cash kto ase vai';
     await context.route('**/api/assist/voice-note',route=>{
       if(route.request().method()==='GET')return route.fulfill({json:{speech:true,cloud_allowed:true,max_seconds:180,simulation_only:true}});
       const capture=route.request().postDataJSON();
@@ -34,7 +34,7 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
           transcript:'আজ ভাড়া ৳৫০০ দিলাম। ঠিক আছে?',engine:'whisper',agreement:'review',simulation_only:true,
           alternatives:[{transcript:'আজ ভাড়া ৳৬০০ দিলাম।',model:'whisper-large-v3-turbo'}]
         }});
-        return route.fulfill({json:{transcript:question,engine:'whisper',agreement:'single',simulation_only:true}});
+        return route.fulfill({json:{transcript:compared===2?question:banglishQuestion,engine:'whisper',agreement:'single',simulation_only:true}});
       }
       alternate++;
       return route.fulfill({json:{transcript:'আমি ৳৫০ দিয়ে নাস্তা কিনলাম।',engine:'whisper',simulation_only:true}});
@@ -159,5 +159,12 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
     assert.equal((await workspace()).expenses_minor,snap.expenses_minor+50000);
     assert.equal(compared,2);
     console.log('PASS spoken balance question uses current workspace without creating a draft');
+    await voice.getByRole('button',{name:'Record a voice note',exact:true}).click();
+    await voice.getByRole('button',{name:/^Stop \(/}).click();
+    await assistant.locator('.chat-message.user').getByText(banglishQuestion,{exact:true}).waitFor();
+    await assistant.locator('.chat-message.assistant').last().getByText(/৳4,?300/u).waitFor();
+    assert.equal(await voice.locator('.batch-list>li').count(),0);
+    assert.equal((await workspace()).expenses_minor,snap.expenses_minor+50000);
+    console.log('PASS Banglish balance question without punctuation is answered, not split into drafts');
   }finally{await browser?.close();server.kill('SIGTERM');}
 })().catch(error=>{console.error(error);process.exit(1);});

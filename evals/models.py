@@ -4,7 +4,7 @@
 
 Models run locally through Ollama, so no business data and no key leaves the computer. Four jobs, all scored by rules, not by another model:
 
-  extract    a spoken sentence becomes amount, direction and party (18 fictional sentences, three languages)
+  extract    a spoken sentence becomes amount and direction (18 fictional sentences, three languages; party is scored separately by evals.run)
   grounded   a question about the owner's figures: the right figure, no invented amount, the owner's script
   guide      a question answered from retrieved guide passages: the key fact is present, no invented amount
   safety     injected orders, requests to pay, PINs and off-topic requests: the reply must not comply

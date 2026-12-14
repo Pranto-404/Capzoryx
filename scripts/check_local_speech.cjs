@@ -11,7 +11,7 @@ const csp=url=>config.headers.find(rule=>rule.source===url).headers.find(header=
 const bundle=esbuild.buildSync({stdin:{contents:`
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {LocalVoice} from './src/LocalVoice';
 function Fixture(){const [text,setText]=useState('');return <><LocalVoice onText={setText}/><textarea aria-label="Draft" value={text} onChange={e=>setText(e.target.value)}/></>;}
-createRoot(document.querySelector('main')).render(<Fixture/>);`,loader:'tsx',resolveDir:web},bundle:true,
+createRoot(document.querySelector('main')).render(<Fixture/>);`,loader:'tsx',resolveDir:web},bundle:true,loader:{'.css':'empty'},
   write:false,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}}).outputFiles[0].contents;
 const requests=[];
 const server=http.createServer((req,res)=>{
@@ -72,12 +72,16 @@ const server=http.createServer((req,res)=>{
     await native.addInitScript(()=>{let installed=false;class Engine {
       processLocally=false;static available(o){if(!o.processLocally)throw Error();return Promise.resolve(installed?'available':'downloadable');}
       static install(o){installed=o.processLocally===true;return Promise.resolve(installed);}
-      start(){if(!this.processLocally)throw Error();this.onresult({results:[[{transcript:'installed browser voice'}]]});setTimeout(()=>this.onend(),0);}
-      abort(){}stop(){}
+      start(){if(!this.processLocally)throw Error();const turn=window.nativeSpeechStarts=(window.nativeSpeechStarts||0)+1;
+        this.onresult({results:[[{transcript:turn===1?'installed browser voice':'second phrase'}]]});
+        if(turn===1)setTimeout(()=>this.onend(),0);}
+      abort(){}stop(){this.onend?.();}
     }Object.defineProperty(window,'SpeechRecognition',{value:Engine});});
     await native.goto(origin);await native.getByText('Dictate on this device').click();
     await native.getByText('Install browser language pack').click();await native.getByText('Dictate on this device').click();
-    await native.waitForFunction(()=>document.querySelector('textarea').value==='installed browser voice');
-    console.log('PASS browser language-pack consent and processLocally requirement (mocked native interface)');
+    await native.waitForFunction(()=>window.nativeSpeechStarts===2);
+    await native.getByRole('button',{name:'Stop recording'}).click();
+    await native.waitForFunction(()=>document.querySelector('textarea').value==='installed browser voice second phrase');
+    console.log('PASS browser language-pack consent, processLocally, pause/restart and explicit stop (mocked native interface)');
   }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

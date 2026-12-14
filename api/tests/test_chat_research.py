@@ -93,3 +93,32 @@ def test_a_long_answer_claims_no_source_it_was_not_given():
     assert 'SME' not in said and 'NBR' not in said and '[web]' not in said and 'karkari' not in said
     assert '## Why\nCash is short.' in said and '1. Call Karim.' in said and not said.endswith('If the customers')
     assert 'SME Foundation' in llm.tidy(answer, '[web] SME Foundation: suppliers matter')
+
+
+def test_small_numbers_are_redacted_from_web_research(ask):
+    ask[1]()
+    ask[0]('I paid ৫০ taka and 7 dollars; which SME loan scheme can help?')
+    prompt = ask[2][-1].lower()
+    assert '৫০' not in prompt and '7 dollars' not in prompt and 'loan scheme' in prompt
+
+
+def test_research_respects_chat_model_off_switch(ask, monkeypatch):
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'g')
+    monkeypatch.setenv('SAFELEDGER_CHAT_LLM', '0')
+    seen = route(monkeypatch, {'api.groq.com': (200, 'Synthetic model advice.')})
+    said = ask[0]('When will my cash run out?')
+    assert not seen and '2,02,000' in said['text']
+
+
+def test_research_does_not_send_or_remember_a_shared_payment_code(ask, world, monkeypatch):
+    ask[1]()
+    c, _ = world
+    c.post('/api/account/profile', json={'smart_assist': True}).raise_for_status()
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'g')
+    seen = route(monkeypatch, {'api.groq.com': (200, 'Synthetic safe answer.')})
+    c.post('/api/chat/message', json={'text': 'hello'}).raise_for_status()  # create the conversation state
+    said = ask[0]('My OTP is 123456. Which SME loan scheme can help?')
+    assert said['sources'] == [] and said['web'] == 'off' and '123456' not in said['text']
+    assert not seen and not ask[2]
+    c.post('/api/chat/message', json={'text': 'What should I prepare before Eid season?'}).raise_for_status()
+    assert seen and all('123456' not in str(body) for _, body in seen)

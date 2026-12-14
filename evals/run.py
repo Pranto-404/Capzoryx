@@ -199,6 +199,8 @@ def main(argv=None):
     try:
         commit = subprocess.run(["git","rev-parse","HEAD"], cwd=ROOT, capture_output=True, text=True)
         parser_sources = ["evals/run.py","evals/extract.cjs","web/src/recordParser.ts","web/package-lock.json"]
+        if args.suite in ("smoke","assistant"):
+            parser_sources += ["web/src/localAssistant.ts", "web/src/localModel.ts", "scripts/evaluate_local_assistant.cjs"]
         report = {"git_sha": commit.stdout.strip() or None, "external_calls": 0,
                   "implementation_sha256": {s:digest((ROOT/s).read_bytes()) for s in parser_sources}}
         ok = True

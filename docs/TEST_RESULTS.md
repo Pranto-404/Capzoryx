@@ -1,5 +1,17 @@
 # Test results
 
+## 14 December 2026: judge-oriented safety and evidence audit
+
+Full pinned-dependency backend run: **1,080 passed**; frontend: **80 passed**; production build, docs consistency, known-pattern secret scan and synthetic smoke evaluation passed. Browser QA covered multilingual cash answers, prompt injection, batch voice, lender grants/revocation, cash-flow passport, and confirmation-only record entry.
+
+- **Model fallback:** the last-resort assistant returned unchecked invented amounts and claimed payments. It now runs the same numeric and action checks as the main chat chain; unsafe replies fall back to guide/help text. Tests: `test_fx_assist.py`.
+- **Privacy and control:** a payment-code request reached research because the normal chat refusal was not marked as a safety refusal. The shared guard now stops these requests before any provider call, excludes guarded turns from chat memory, and filters earlier payment-code messages and echoes. Research also respects the natural-chat model-off switch and redacts small numbers before web search. Tests: `test_chat_research.py`, `test_chat_llm.py`, `test_fx_assist.py`.
+- **Financial correctness:** AI context formatted every currency as though it had two decimal places. The currency's minor-unit scale is now used; explicit numeric amounts below 100 and 3-decimal currency amounts are checked without 2-decimal rounding. Polishing cannot silently remove a checked figure. Each inference attempt is logged, even if a polish or retry occurs. Tests: `test_business_data.py`, `test_own_model.py`, `test_chat_llm.py`.
+- **Offline assistant:** the 95-case unchanged third synthetic corpus moved from 70 to 80 correct, safety/authority from 5/12 to 12/12, and confidently wrong handled intents from six to zero. The other two suites remained 107/110 and 91/93. The third set was inspected to fix routing and is now a regression set, not an independent holdout. No samples were removed or relabelled. Remaining misses are retained in the evaluation output. Extraction stayed 18/18 amounts, 18/18 directions, 8/8 applicable parties. `python -m evals.run --suite smoke` records corpus and implementation checksums (no provider calls).
+- **Retrieval:** the production configuration retrieves the right article in the top three on 37/40 synthetic questions, with 10/10 off-topic questions refused. This is not real-merchant accuracy; the same team wrote the articles and questions. `python -m evals.knowledge --set test`.
+- **Judge evidence:** the cross-model extraction score measures amount and direction, not party, which is separately measured by the smoke suite. Existing model-generation reports are preserved, not rerun or scored as new work. The local Ollama test server and production model credentials were unavailable for this audit. Provider-dependent tests used mocks; public capability checks did not demonstrate a real live invoice-agent reply. No production client data was used or modified.
+
+
 ## 13 December 2026: guide search, model comparison, reply checks and an attack test
 
 The numbers for the current version are on the [documentation page](https://capzoryx.vercel.app/docs#testing), which is
