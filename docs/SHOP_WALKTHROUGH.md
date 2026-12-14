@@ -1,9 +1,9 @@
 # Walking through the app as a shopkeeper
 
-Date: 14 December 2026. Who: the project team, acting as the owner of a small grocery shop. **No real shopkeeper took part.**
+Date: 14 December 2026. Who: a browser script run for the project team, in the role of the owner of a small grocery shop. **No real shopkeeper took part.**
 A trial with real shops is still to come, and this page does not replace it.
 
-How: a local copy of the app, a phone-sized screen (375 x 812), Bangla interface, smart help (cloud AI) off. We made a new account,
+How: a local copy of the app, a phone-sized screen (375 x 812), Bangla interface, smart help (cloud AI) off. The script made a new account,
 typed 15 sentences the way people say them in a shop, saved a sale, and opened the Today, Customers and More screens.
 
 ## What we typed
