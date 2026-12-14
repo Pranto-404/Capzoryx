@@ -265,7 +265,11 @@ TO_ME = re.compile(r'\b(?:gave|gives?|given|paid|pays?|sent|sends?|handed|return
                    r'(?:আমাকে|আমারে|আমায়).{0,60}(?:দিসে|দিছে|দিল|দিলো|দিয়েছে|দিয়েছেন|দিয়েছে|দিলেন)|'
                    # "Karim 700 taka ferot dise": someone paid money back to the owner.
                    r'\bferot\s+(?:dise|dichhe|dicche|dilo|dilen|diyeche|diyechen)\b|'
-                   r'ফেরত\s+(?:দিসে|দিছে|দিল|দিলো|দিয়েছে|দিয়েছেন|দিলেন)', re.I)
+                   r'ফেরত\s+(?:দিসে|দিছে|দিল|দিলো|দিয়েছে|দিয়েছেন|দিলেন)(?![\u0980-\u09ff])', re.I)
+# Goods sent back: no cash moved by itself, so the owner has to say what happened to the money.
+GOODS_BACK = re.compile(r'\bmal(?:ta|gulo)?\s+(?:ferot|ferat)\b|মাল(?:টা|গুলো)?\s+ফেরত', re.I)
+# What is left after a customer paid part of it: "করিম ২০০০ টাকা দিয়ে গেল, আর ১৫০০ বাকি".
+REST_OWED = re.compile(r'^\W*(?:আর|ar|r|and)?\s*[\d,.]+\s*(?:টাকা|taka|tk)?\s*(?:বাকি|baki)\W*$', re.I)
 BN_NEGATED = re.compile(r'(?:দেয়|দেই|দিই|পাই|পায়|হয়)\s+নাই|(?:দিতে|পেতে)\s+পারিনি'
                         r'|(?:দিলাম|দিসি|দিছি|দিয়েছি|দিসে|দিছে|দিল|দিলো|পেলাম|পাইলাম|পাইসি|পাইছি|কিনলাম|করলাম|নিলাম|হইসে|হয়েছে)'
                         r'\s+না(?![\u0980-\u09ff])(?!\s+না)')
@@ -320,6 +324,8 @@ def intent(text):
         return 'balance'
     if BILL.search(text):
         return 'bill'
+    if GOODS_BACK.search(text):
+        return 'unclear'
     if TO_ME.search(text):
         return 'income'
     if PURCHASE.search(text):
@@ -672,6 +678,8 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
         position = next((i for i in candidates if (i, quote) not in taken), candidates[0])
         part = parts[position]
         what = intent(part)
+        if what == 'bill' and position and REST_OWED.match(part) and intent(parts[position - 1]) == 'income':
+            what = 'planned'  # the customer still owes this; it is not the owner's bill
         if what in SKIP_REASONS:
             dropped.append(dict(evidence=part[:120], reason=SKIP_REASONS[what]))
             continue

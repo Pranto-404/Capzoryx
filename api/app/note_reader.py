@@ -53,6 +53,8 @@ RULES = [
     ('skip', r' (?:nai|নাই|নি|don t|didn t|did not|never|not paid|dey na|dei na|pai na|deini|dini|paini|hoini|দেয়নি|দেইনি|দিইনি|দিনি|পাইনি|পায়নি|হয়নি|koto|কত|how|what|who|should|'
              r'cheyechilo|চেয়েছিল|চাইছিল|asked|wanted|borrow|return|ferot|ফেরত|dhar|ধার|কি|ki|if|jodi|যদি|advance) '),
     ('skip', r' (?:dilam|disi|dichi|dise|dilo|pailam|pelam|paisi|korlam|kinlam|দিলাম|দিসি|দিছি|দিয়েছি|দিসে|দিল|পেলাম|পাইলাম|পাইসি|কিনলাম|করলাম) (?:na|না) '),
+    # The owner's own money put into the shop: "ঘর থেকে ৫০০০ টাকা আইনা দোকানে দিলাম".
+    ('in', r' (?:ghor|bari|basha|ঘর|বাড়ি|বাসা) (?:theke|thke|থেকে) .*(?:dokane|cashe|দোকানে|ক্যাশে) (?:dilam|rakhlam|anlam|দিলাম|রাখলাম|আনলাম) '),
     # Someone gave the owner money; "Karim gave me 500" must be read before "gave ... 500".
     ('owed', r' promised to pay '),
     ('in', r' (?:gave|paid|sent|handed|gives|pays|given|returned) (?:it )?(?:to )?(?:me|us) | # to (?:me|us) | paid back | (?:old due) | (?:bakir|baki|বাকি) (?:theke|theka|thke|থেকে) .*(?:dilo|dise|diyeche|দিলো|দিল|দিয়েছে|দিসে|পেলাম|pelam|pailam) '
@@ -75,7 +77,7 @@ RULES = [
     ('in', r' (?:received|recieved|recvd|got|collected|collection|earned|income|deposited) | (?:came in|money in|at the till) '
            r'| (?:pailam|pelam|paisi|paichi|peyechi|peyesi|পেলাম|পাইলাম|পাইসি|পাইছি|পেয়েছি) | (?:joma|জমা) | (?:bikri|bikry|becha|bechlam|bechakena|bechsi|sell|sale|sales|sold|বিক্রি|বেচা|বেচাকেনা|বেচলাম) '
            r'| (?:hate|haate|হাতে) (?:# )?(?:ashlo|aslo|elo|এলো|আসলো|আসল|এসেছে) | # (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) | (?:dokane|দোকানে) (?:uthlo|উঠলো|উঠল) | (?:er|এর|r) (?:taka|tk|tka|টাকা) (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) '
-           r'| (?:bkash|bikash|বিকাশ|nagad|নগদ) (?:korse|korche|koreche|করেছে|করছে|করসে) | (?:diye gelo|diye gese|দিয়ে গেল|দিয়ে গেছে) | customer .*paid | (?:aday|আদায়) | (?:bkash e|বিকাশে|nagad e|নগদে) # (?:pathiyeche|pathaise|পাঠিয়েছে|পাঠাইছে) '),
+           r'| (?:bkash|bikash|বিকাশ|nagad|নগদ) (?:korse|korche|koreche|করেছে|করছে|করসে) | (?:diye|diya|দিয়ে|দিয়া) (?:gelo|gese|geche|গেল|গেলো|গেছে) | customer .*paid | (?:aday|আদায়) | (?:bkash e|বিকাশে|nagad e|নগদে) # (?:pathiyeche|pathaise|পাঠিয়েছে|পাঠাইছে) '),
     ('in_unless_to', r' (?:dilo|dise|disey|dichhe|diyeche|দিলো|দিল|দিসে|দিছে|দিয়েছে|দিয়েছেন|dilen|দিলেন) '),
     ('they_gave', r'^ (?:(?:today|yesterday|ystrday|yday|just now|\^ ago|aj|gotokal) )?(?!(?:i|we|and|then|also|paid|gave|sent|rent|shop|bill|salary|staff|worker|transport|electricity|current|gas|water|'
                   r'internet|wifi|phone|tax|vat|loan|supplier|food|lunch|tea|snacks|delivery|packaging|stock|fuel|labour|cleaner|repairs|trade|generator|warehouse|cost|for) )(?:\S+ ){1,4}(?:gave|paid|sent|handed over|returned) # '),
