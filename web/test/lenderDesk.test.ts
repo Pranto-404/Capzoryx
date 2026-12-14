@@ -10,6 +10,9 @@ describe('lender desk',()=>{
     const each=1_777_000,most=largestLoan(each,12,12);
     expect(most).toBe(20_000_000);expect(instalment({principal_minor:most,rate:12,months:12})).toBeLessThanOrEqual(each);
     expect(largestLoan(0,12,12)).toBe(0);
+    // A positive rate too small for 1 + r to differ from 1 must not produce an infinite payment.
+    expect(instalment({principal_minor:12_000_000,rate:1e-14,months:12})).toBe(1_000_000);
+    expect(largestLoan(1_000_100,1e-14,12)).toBe(12_000_000);
   });
   it('sorts shops by what their surplus can carry',()=>{
     expect(judge(shop('A',5_000_000,2_000_000),2_000_000).verdict).toBe('fits');

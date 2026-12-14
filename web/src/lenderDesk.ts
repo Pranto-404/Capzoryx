@@ -17,12 +17,12 @@ export const STALE_DAYS=14;
 
 /** Equal monthly payments on a reducing balance, rounded up to a whole taka. */
 export function instalment({principal_minor:p,rate,months}:Loan):number{
-  const r=rate/1200,each=r?p*r/(1-(1+r)**-months):p/months;
+  const r=rate/1200,each=r?p*r/(-Math.expm1(-months*Math.log1p(r))):p/months;
   return Math.ceil(Math.round(each)/100)*100;
 }
 /** The largest loan, in whole thousands of taka, that a monthly payment can repay. */
 export function largestLoan(each:number,rate:number,months:number):number{
-  const r=rate/1200,p=r?each*(1-(1+r)**-months)/r:each*months;
+  const r=rate/1200,p=r?each*(-Math.expm1(-months*Math.log1p(r)))/r:each*months;
   return Math.max(0,Math.floor(p/100000)*100000);
 }
 export function judge(report:Report,each:number):{verdict:Verdict;cover:number|null;covered:number;seen:number}{

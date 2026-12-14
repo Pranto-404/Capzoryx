@@ -355,9 +355,14 @@ def test_json_type_size_and_validation_errors_do_not_leak_inputs(rig):
     assert rig.postings()==0
 
 
-def test_request_budget_rejects_mutation_burst(rig):
+def test_request_budget_rejects_mutation_burst(rig,monkeypatch):
+    # The budget resets every minute; keep the burst inside one window regardless of wall-clock timing.
+    clock=[CLOCK]
+    monkeypatch.setattr(sec.limiter,'_clock',lambda:clock[0])
     for _ in range(60):assert rig.request('owner','POST','/api/proposals',json={'invoice_id':'INV-105'}).status_code==201
     assert rig.request('owner','POST','/api/proposals',json={'invoice_id':'INV-105'}).status_code==429
+    clock[0]+=60
+    assert rig.request('owner','POST','/api/proposals',json={'invoice_id':'INV-105'}).status_code==201
     assert rig.postings()==0
 
 

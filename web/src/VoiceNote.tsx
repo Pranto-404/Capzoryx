@@ -43,7 +43,7 @@ const soundsLikeQuestion=(text:string)=>{
   // A conversation tag at the end of a multi-sentence note does not turn the whole note into a question.
   if (/[।!?？\n]|\.(?!\d)/u.test(phrase)) return false;
   return /[?？]\s*$/u.test(text)
-    || /^(?:আমার\s+)?(?:কত|কবে|কোন|what\b|how\b|when\b|which\b|show\b)|(?:কত\s+(?:টাকা\s+)?আছে|(?:কত|কোথায়|কেমন|কি|কী|দেখাও|বলো)\s*$)|\b(?:koto|kobe|kon|kemon)\b/iu.test(phrase);
+    || /^(?:আমার\s+)?(?:কত|কবে|কোন|what\b|how\b|when\b|which\b|show\b)|(?:কত\s+(?:টাকা\s+)?আছে|(?:কত|কোথায়|কেমন|কি|কী|দেখাও|বলো)\s*$)|\b(?:koto|kto|kot|kotto|kobe|kon|kemon)\b/iu.test(phrase);
 };
 
 /** Monday of this week or of last week, as YYYY-MM-DD in local time. */
