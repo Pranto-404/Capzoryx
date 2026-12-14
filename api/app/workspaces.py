@@ -222,10 +222,13 @@ def clear(body: ClearRequest, request: Request, response: Response, actor=Depend
             lender_access.revoke_all(db,business)
             read_cache.forget(db,business)
             db.execute('DELETE FROM telegram_links WHERE business_id=?',(business,))
+            from api.app.notifications import sms_inbox
+            sms_inbox.forget(db,business)
             db.execute('UPDATE passports SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL', (sec.now(), business))
             db.execute("UPDATE push_subscriptions SET revoked_at=?,subscription_json='' WHERE business_id=? AND revoked_at IS NULL",(sec.now(),business))
             db.execute('UPDATE workspace_meta SET archived_at=? WHERE business_id=?', (sec.now(), business))
             db.execute('DELETE FROM workspace_invites WHERE business_id=? AND used_by IS NULL', (business,))
+            db.execute('DELETE FROM payroll_invites WHERE business_id=?', (business,))  # unused employee links die too
         remaining = personal_member(db, account) if db.execute("SELECT 1 FROM account_members m JOIN security_users u ON u.user_id=m.user_id JOIN workspace_meta w ON w.business_id=m.business_id WHERE m.account_id=? AND u.active=1 AND w.kind='personal' AND w.archived_at IS NULL", (account,)).fetchone() else None
         if remaining is None:
             business, user = 'workspace-' + uuid.uuid4().hex, 'user-' + uuid.uuid4().hex
