@@ -1,4 +1,4 @@
-/* The opening: a coin closes into the Capzoryx ring over a green horizon, the books grow inside it and the pointer takes off.
+/* The opening: a coin closes into the Capzoryx ring over a green horizon, and the pointer takes off.
    Then the mark flies to its place in the page. It has its own small file so it shows before the app's styles and code arrive. */
 #boot,.boot-wait{--s:clamp(128px,30vmin,200px);color:#f2fff8;overflow:hidden}
 #boot{position:fixed;inset:0;z-index:2147483000;touch-action:manipulation;-webkit-tap-highlight-color:transparent;animation:boot-giveup .4s 13s forwards}
@@ -13,9 +13,7 @@
 /* First opening */
 #boot .boot-sky{animation:boot-dawn .9s .05s cubic-bezier(.2,.7,.2,1) both,boot-breathe 1.8s 1.2s ease-in-out infinite alternate}
 #boot .mark-ring{stroke-dasharray:1 2;stroke-dashoffset:1.01;animation:boot-draw .6s .08s cubic-bezier(.5,0,.2,1) forwards}
-#boot .mark-bar{transform-box:fill-box;transform-origin:50% 100%;animation:boot-grow .32s .46s cubic-bezier(.2,.9,.25,1) both}
-#boot .mark-bar.late{animation-delay:.55s}
-#boot .mark-pointer{animation:boot-fly .46s .62s cubic-bezier(.15,.85,.2,1) both}
+#boot .mark-pointer{animation:boot-fly .46s .5s cubic-bezier(.15,.85,.2,1) both}
 #boot .boot-name{animation:boot-word .42s .5s cubic-bezier(.2,.7,.2,1) both}
 /* Waiting for the server: the pointer keeps looking ahead */
 .boot-wait .mark-pointer{animation:boot-ahead 1.4s ease-in-out infinite alternate}
@@ -34,7 +32,6 @@
 @keyframes boot-dawn{from{opacity:0;transform:translateY(7vmin)}}
 @keyframes boot-breathe{to{opacity:.62}}
 @keyframes boot-draw{to{stroke-dashoffset:0}}
-@keyframes boot-grow{from{transform:scaleY(0)}}
 @keyframes boot-fly{from{opacity:0;transform:translate(-13px,13px) scale(.75)}}
 @keyframes boot-ahead{to{transform:translate(1.6px,-1.6px)}}
 @keyframes boot-word{from{opacity:0;transform:translateY(10px)}}
