@@ -17,15 +17,9 @@ def defs(name):
     return f'<defs><linearGradient id="{name}" x1="8" y1="40" x2="38" y2="8" gradientUnits="userSpaceOnUse">{STOPS}</linearGradient></defs>'
 
 
-def full(name='g'):
-    return (defs(name) + f'<path class="mark-ring" pathLength="1" d="M23.47 8.81A15.2 15.2 0 1 0 39.19 24.53" fill="none" stroke="url(#{name})" stroke-width="5.6" stroke-linecap="round"/>'
-            '<rect class="mark-bar" x="16.4" y="26.6" width="4" height="5.4" rx="1.6" fill="#f2fff8"/><rect class="mark-bar late" x="22.2" y="23" width="4" height="9" rx="1.6" fill="#f2fff8"/>'
-            '<g class="mark-pointer"><g transform="translate(32.6 15.4) rotate(45) scale(1.12)"><path d="M0-10 7.4 8 0 4.2Z" fill="#7bd61f"/><path d="M0-10-7.4 8 0 4.2Z" fill="#c9ff4a"/></g></g>')
-
-
-def small(name='g'):
-    return (defs(name) + f'<path d="M22.52 9.88A14.2 14.2 0 1 0 38.12 25.48" fill="none" stroke="url(#{name})" stroke-width="7"/>'
-            '<g transform="translate(31.6 16.4) rotate(45) scale(1.3)"><path d="M0-10 7.4 8 0 4.2Z" fill="#7bd61f"/><path d="M0-10-7.4 8 0 4.2Z" fill="#c9ff4a"/></g>')
+def mark(name='g'):
+    return (defs(name) + f'<path class="mark-ring" pathLength="1" d="M21.62 10.11A14.6 14.6 0 1 0 37.89 26.38" fill="none" stroke="url(#{name})" stroke-width="7.4" stroke-linecap="round"/>'
+            '<g class="mark-pointer"><g transform="translate(31 17) rotate(45) scale(1.34)"><path d="M0-10 7.4 8 0 4.2Z" fill="#7bd61f"/><path d="M0-10-7.4 8 0 4.2Z" fill="#c9ff4a"/></g></g>')
 
 
 def chrome():
@@ -51,7 +45,7 @@ def icon(size, rounded, scale):
     tile = f'<rect width="48" height="48" rx="{13 if rounded else 0}" fill="url(#t)"/>'
     sky = '<defs><radialGradient id="t" cx=".5" cy="1" r="1"><stop stop-color="#0c3f2a"/><stop offset="1" stop-color="#04140b"/></radialGradient></defs>'
     return (f'<body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 48 48" style="display:block">'
-            f'{sky}{tile}<g transform="translate({inset} {inset}) scale({scale})">{full()}</g></svg></body>')
+            f'{sky}{tile}<g transform="translate({inset} {inset}) scale({scale})">{mark()}</g></svg></body>')
 
 
 def preview():
@@ -64,8 +58,8 @@ main{{position:relative;padding:74px 92px}}.b{{display:flex;align-items:center;g
 h1{{font-size:66px;line-height:1.06;margin:66px 0 66px;font-weight:750;letter-spacing:-.015em}}h1 b{{display:block}}
 .c{{display:flex;gap:14px}}.c span{{border:1px solid rgba(200,255,224,.28);background:rgba(4,17,10,.55);border-radius:40px;padding:15px 22px;font-size:24px;font-weight:550;color:#cfe9db}}
 .big{{position:absolute;right:74px;top:104px}}</style><div class="sky"></div>
-<svg class="big" width="300" height="300" viewBox="4 4 40 40">{full('h')}</svg>
-<main><div class="b"><svg width="92" height="92" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#0a2a1b"/>{full('i')}</svg><span>Capzoryx <b>Copilot</b></span></div>
+<svg class="big" width="300" height="300" viewBox="4 4 40 40">{mark('h')}</svg>
+<main><div class="b"><svg width="92" height="92" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#0a2a1b"/>{mark('i')}</svg><span>Capzoryx <b>Copilot</b></span></div>
 <h1>See your cash weeks ahead.<b>Decide before it runs short.</b></h1><div class="c">{chips}</div></main>'''
 
 
@@ -79,7 +73,7 @@ def android():
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#04140B" android:pathData="M0,0h108v108h-108z"/>
     <group android:translateX="{move:.2f}" android:translateY="{move:.2f}" android:scaleX="{k}" android:scaleY="{k}">
-        <path android:pathData="M23.47,8.81A15.2,15.2 0,1 0,39.19 24.53" android:strokeWidth="5.6" android:strokeLineCap="round">
+        <path android:pathData="M21.62,10.11A14.6,14.6 0,1 0,37.89 26.38" android:strokeWidth="7.4" android:strokeLineCap="round">
             <aapt:attr name="android:strokeColor">
                 <gradient android:type="linear" android:startX="8" android:startY="40" android:endX="38" android:endY="8">
                     <item android:offset="0" android:color="#0FBF73"/>
@@ -88,9 +82,7 @@ def android():
                 </gradient>
             </aapt:attr>
         </path>
-        <path android:pathData="M18,26.6h0.8a1.6,1.6 0,0 1,1.6 1.6v2.2a1.6,1.6 0,0 1,-1.6 1.6h-0.8a1.6,1.6 0,0 1,-1.6 -1.6v-2.2a1.6,1.6 0,0 1,1.6 -1.6z" android:fillColor="#F2FFF8"/>
-        <path android:pathData="M23.8,23h0.8a1.6,1.6 0,0 1,1.6 1.6v5.8a1.6,1.6 0,0 1,-1.6 1.6h-0.8a1.6,1.6 0,0 1,-1.6 -1.6v-5.8a1.6,1.6 0,0 1,1.6 -1.6z" android:fillColor="#F2FFF8"/>
-        <group android:translateX="32.6" android:translateY="15.4" android:rotation="45" android:scaleX="1.12" android:scaleY="1.12">
+        <group android:translateX="31" android:translateY="17" android:rotation="45" android:scaleX="1.34" android:scaleY="1.34">
             <path android:pathData="M0,-10L7.4,8L0,4.2Z" android:fillColor="#7BD61F"/>
             <path android:pathData="M0,-10L-7.4,8L0,4.2Z" android:fillColor="#C9FF4A"/>
         </group>
@@ -100,7 +92,7 @@ def android():
 
 
 if __name__ == '__main__':
-    (PUBLIC / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#04140b"/>' + small() + '</svg>\n', encoding='utf-8', newline='\n')
+    (PUBLIC / 'favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#04140b"/>' + mark() + '</svg>\n', encoding='utf-8', newline='\n')
     shot(icon(192, True, 1), PUBLIC / 'icon-192.png', 192, 192)
     shot(icon(512, True, 1), PUBLIC / 'icon-512.png', 512, 512)
     shot(icon(512, False, .8), PUBLIC / 'icon-maskable.png', 512, 512)
@@ -108,5 +100,5 @@ if __name__ == '__main__':
     Path('web/android/app/src/main/res/mipmap-anydpi/capzoryx_mark.xml').write_text(android(), encoding='utf-8', newline='\n')
     page = Path('web/index.html')
     html = page.read_text(encoding='utf-8')
-    html = re.sub(r'<svg class="boot-mark".*?</svg>', lambda _: f'<svg class="boot-mark" viewBox="0 0 48 48">{full("boot-g")}</svg>', html, flags=re.S)
+    html = re.sub(r'<svg class="boot-mark".*?</svg>', lambda _: f'<svg class="boot-mark" viewBox="0 0 48 48">{mark("boot-g")}</svg>', html, flags=re.S)
     page.write_text(html, encoding='utf-8', newline='\n')
