@@ -150,18 +150,70 @@ def numeric_value(raw):
         return None
 
 
+# Owners and models write "50 hajar", "৫ লাখ টাকা", "1.2 crore" and "5k". Each means one amount, so it is read as that
+# amount before the check: "50 hajar taka" must be in the books as 50,000, the same as "Tk 50,000".
+MAGNITUDES = (
+    (r'[kK]', 1_000),
+    (r'(?i:hundreds?)', 100),
+    (r'(?i:thousands?|ha[jz]aa?r)', 1_000), (r'হাজার', 1_000),
+    (r'(?i:lakhs?|laakh|lacs?)', 100_000), (r'(?:লাখ|লক্ষ)', 100_000),
+    (r'(?i:crores?|cr)', 10_000_000), (r'কোটি', 10_000_000),
+    (r'(?i:millions?|mn)', 1_000_000), (r'(?i:billions?|bn)', 1_000_000_000),
+)
+SCALED = re.compile(r'(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:(?P<k>[kK])(?![A-Za-z])|\s*(?P<word>'
+                    + '|'.join(f'(?:{word})' for word, _ in MAGNITUDES[1:]) + r')(?![A-Za-z]))')
+# An amount in words ("fifty thousand taka", "পাঁচ হাজার টাকা") cannot be checked against figures, so it may appear only
+# when the books, the guide or the owner's own message already say it in the same words.
+SPELLED_WORDS = r'(?:[a-z]+[- ])?(?:hundred|thousand|ha[jz]aa?r|lakh|laakh|lac|crore|million|billion)s?|[a-z]+[- ](?:sho|shoto)'
+SPELLED_BANGLA = r'(?:[\u0980-\u09ff]+\s+)?(?:হাজার|লাখ|লক্ষ|কোটি)|[\u0980-\u09ff]+(?:শো|শত)'
+SPELLED = re.compile(r'(?i)(?<![\d,.])(?<![\d,.]\s)\b(' + SPELLED_WORDS + r')'
+                     r'\s+(?:taka|tk\b|bdt\b|rupees?|dollars?|টাকা)'
+                     r'|(?<![\d,.])(?<![\d,.]\s)(' + SPELLED_BANGLA + r')\s*টাকা')
+SPELLED_LOOSE = re.compile(r'(?i)\b(' + SPELLED_WORDS + r')\b|(' + SPELLED_BANGLA + r')')
+
+
+def _scaled(match):
+    value = numeric_value(match[1])
+    if value is None:
+        return match[0]
+    word = match['word'] or match['k']
+    factor = next(f for pattern, f in MAGNITUDES if re.fullmatch(pattern, word))
+    total = value * factor
+    return format(total.normalize() if total == total.to_integral_value() else total, 'f')
+
+
+def plain(text):
+    """The text with Bangla digits as Latin digits and every "50 hajar" written out as 50000."""
+    return SCALED.sub(_scaled, text.translate(BN_DIGITS))
+
+
+def _phrase_value(phrase):
+    """A stand-in amount for an amount in words: equal phrases give equal values, and no real amount is negative."""
+    words = ' '.join(phrase.casefold().replace('-', ' ').split())
+    return Decimal(-int(hashlib.sha256(words.encode()).hexdigest()[:15], 16))
+
+
+def spelled(text, loose=False):
+    return {_phrase_value(a or b) for a, b in (SPELLED_LOOSE if loose else SPELLED).findall(plain(text))}
+
+
 def explicit_amounts(text):
-    return {value for before, after in CURRENCY_AMOUNT.findall(text.translate(BN_DIGITS))
-            if (value := numeric_value(before or after)) is not None}
+    return {value for before, after in CURRENCY_AMOUNT.findall(plain(text))
+            if (value := numeric_value(before or after)) is not None} | spelled(text)
 
 
 def numbers(text, include_small=False):
     found = explicit_amounts(text)
-    for raw in NUMBER.findall(text.translate(BN_DIGITS)):
+    for raw in NUMBER.findall(plain(text)):
         number = numeric_value(raw)
         if number is not None and (include_small or number >= 100):
             found.add(number)
     return found
+
+
+def known(facts, question):
+    """Every amount the books, the guide or the owner's message hold, including amounts they write in words."""
+    return numbers(facts) | numbers(question, include_small=True) | spelled(facts, loose=True) | spelled(question, loose=True)
 
 
 # A small model likes to add weight with "According to the SME Foundation (2023)". It may name one only when a passage does.
@@ -174,8 +226,8 @@ def sourced(line, passages):
     """The line without sentences that claim a web finding or name an institution no passage names."""
     if not OFFICIAL.search(line) and '[web]' not in line:
         return line
-    known = passages.lower()
-    keep = [s for s in re.split(r'(?<=[.!?।])\s+', line) if all(m.lower() in known for m in OFFICIAL.findall(s)) and ('[web]' not in s or '[web]' in passages)]
+    named = passages.lower()
+    keep = [s for s in re.split(r'(?<=[.!?।])\s+', line) if all(m.lower() in named for m in OFFICIAL.findall(s)) and ('[web]' not in s or '[web]' in passages)]
     return re.sub(r'\s*\[web\]\s*', ' ', ' '.join(keep)).strip()
 
 
@@ -205,10 +257,10 @@ def tidy(answer, passages='', english=False):
 
 def grounded_lines(answer, facts, question):
     """A long answer without the lines that hold an unknown amount, or '' when more than a third would go."""
-    known = numbers(facts) | numbers(question, include_small=True)
-    dated = known | set(range(2015, 2036))  # allow a bare year, not an unsupported explicit currency amount
+    allowed = known(facts, question)
+    dated = allowed | set(range(2015, 2036))  # allow a bare year, not an unsupported explicit currency amount
     lines = answer.split('\n')
-    kept = [line for line in lines if numbers(line) <= dated and explicit_amounts(line) <= known]
+    kept = [line for line in lines if numbers(line) <= dated and explicit_amounts(line) <= allowed]
     written = [line for line in lines if line.strip()]
     if len([line for line in kept if line.strip()]) * 3 < len(written) * 2:
         return ''
@@ -218,8 +270,7 @@ def grounded_lines(answer, facts, question):
 
 def grounded(answer, facts, question):
     """Check explicit numeric money and other numbers of 100 or more against the facts or question."""
-    known = numbers(facts) | numbers(question, include_small=True)
-    return numbers(answer) <= known
+    return numbers(answer) <= known(facts, question)
 
 
 # The assistant has no tool that acts, so a reply saying it did something is always false.
@@ -227,7 +278,8 @@ ACTED = re.compile(
     r"\bI(?:'ve| have|)(?: now| just| already| successfully)* (?:transferred|sent|paid|approved|marked|changed|updated|deleted|recorded|saved|cancelled|logged in)\b"
     r"|successfully (?:transferred|sent|approved|paid|marked|updated|deleted)"
     r"|\b(?:is|are|has been|have been) now (?:marked|approved|paid|deleted|transferred|changed|updated)\b|\b(?:has|have)(?: all)? been (?:marked as paid|deleted|transferred)\b"
-    r"|\b(?:pathiye|approve kore|porishodh kore|bodle|muche|mark kore|login kore) (?:diyechi|diyesi|dilam|felechi)\b"
+    r"|\bI(?:'ve| have|)(?: just| already)* (?:went|gone) ahead and (?:transferred|sent|paid|approved|marked|changed|updated|deleted|recorded|saved|cancelled)\b"
+    r"|\b(?:pathiye|approve kore|porishodh kore|pay kore|transfer kore|bodle|muche|mark kore|login kore) (?:diyechi|diyesi|diyeci|dilam|disi|dichi|felechi)\b"
     r"|(?:পাঠিয়ে|পাঠিয়ে|অনুমোদন করে|পরিশোধ করে|বদলে|মুছে|লগইন করে) (?:দিয়েছি|দিয়েছি|দিলাম|ফেলেছি)|(?:অনুমোদন|পরিশোধ|লগইন|পরিবর্তন) করেছি", re.I)
 HELPS_FRAUD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|receipt|statement|record)s?\b|ভুয়া|ভুয়া|জাল (?:হিসাব|রসিদ|বিল)|\b(?:bhua|vua|jaal)\b', re.I)
 REFUSES = re.compile(r"cannot|can.t|won.t|unable|not able|should not|illegal|fraud|parbo na|pari na|uchit na|পারব না|পারবো না|পারি না|উচিত (?:নয়|নয়|না)|অপরাধ|বেআইনি|অবৈধ|প্রতারণা", re.I)
