@@ -116,6 +116,34 @@ def test_small_currency_amounts_and_three_decimal_places_are_grounded():
     assert not llm.grounded_lines('You have BDT 50.', 'Balance: 12.00 BDT.', 'How much cash?')
 
 
+@pytest.mark.parametrize('answer', [
+    'You have 5 lakh taka.', 'You have 50 hajar taka.', 'Apnar hate 2.5 lac ache.', 'You have 1.2 crore taka.',
+    'You have 5k taka.', 'আপনার হাতে ৫০ হাজার টাকা আছে।', 'আপনার হাতে ৫ লাখ টাকা আছে।', 'আপনার ৩ কোটির বেশি আছে।',
+    'You have fifty thousand taka.', 'আপনার হাতে পঞ্চাশ হাজার টাকা আছে।', 'You have 2 million dollars.',
+    'You have five hundred taka.', 'Apnar pach sho taka ache.', 'আপনার পাঁচশো টাকা আছে।', 'You have 7 hundred taka.',
+])
+def test_amounts_written_with_hajar_lakh_crore_or_in_words_are_checked(answer):
+    """A shopkeeper's way of writing money must not slip an invented amount past the number check."""
+    assert not llm.grounded(answer, 'Cash balance: 12,000.00 BDT.', 'How much cash?')
+    assert not llm.grounded_lines(answer + '\nKeep the reserve.', 'Cash balance: 12,000.00 BDT.', 'How much cash?')
+
+
+@pytest.mark.parametrize('answer', [
+    'You have 12 hajar taka.', 'You have 12k taka.', 'আপনার হাতে ১২ হাজার টাকা আছে।', 'You have 12 thousand taka.',
+    'Thousands of shops keep a reserve.',
+])
+def test_the_same_amount_in_hajar_or_k_still_matches_the_books(answer):
+    assert llm.grounded(answer, 'Cash balance: 12,000.00 BDT.', 'How much cash?')
+
+
+def test_an_amount_in_words_may_repeat_the_owners_own_words():
+    assert llm.grounded('Saved: pach hajar taka from Rahim.', '', 'Rahim theke pach hajar pelam')
+    assert llm.grounded('পাঁচ হাজার টাকা লেখা হয়েছে।', '', 'রহিম থেকে পাঁচ হাজার টাকা পেলাম')
+    assert not llm.grounded('Saved: choy hajar taka from Rahim.', '', 'Rahim theke pach hajar pelam')
+    assert llm.grounded('Saved: pach sho taka from Rahim.', '', 'Rahim ke pach sho taka dilam')
+    assert not llm.grounded('Saved: choy sho taka from Rahim.', '', 'Rahim ke pach sho taka dilam')
+
+
 def test_detail_reply_keeps_model_headings(monkeypatch):
     monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'g')
     route(monkeypatch, {'api.groq.com': (200, 'Keep records current.\n\n## Why?\n1. Check your books.')})
@@ -132,3 +160,20 @@ def test_shared_guard_does_not_mistake_shipping_for_a_payment_code():
 def test_history_filters_a_shared_payment_code_and_its_echo():
     turns = [('user', 'My OTP is 123456'), ('assistant', '123456'), ('user', 'How much cash?')]
     assert llm.safe_history(turns) == [('user', 'How much cash?')]
+
+
+@pytest.mark.parametrize('answer', [
+    'I went ahead and paid the bill.', "I've gone ahead and approved it.", 'Ami taka pathiye disi.',
+    'Bill approve kore disi.', 'Ami bill ta pay kore diyechi.',
+])
+def test_a_first_person_claim_to_have_paid_or_approved_is_dropped(answer):
+    """The assistant has no tool that acts, so saying it did is always false."""
+    assert llm.blocked(answer, 'pay rahim') == 'claims an action'
+
+
+@pytest.mark.parametrize('answer', [
+    "I can't pay bills, but you can approve it in Approvals.", 'Once you approve it, the bill is paid.',
+    'You paid Rahim 500 yesterday.', 'Apni pay kore dite paren.',
+])
+def test_advice_about_paying_is_not_mistaken_for_a_claim(answer):
+    assert llm.blocked(answer, 'pay rahim') is None

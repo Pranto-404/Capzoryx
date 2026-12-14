@@ -1,5 +1,19 @@
 # Test results
 
+## 14 December 2026: security and AI-safety review
+
+Full pinned-dependency backend run: **1,114 passed** (1,082 before, 32 new test cases; 24 of them fail on the old code).
+Frontend: **80 passed**. Production build, five real-browser journeys, i18n checks, docs consistency, the secret scan,
+the smoke evaluation and both dependency audits passed. Details, what held and what is still open: [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+
+- **Number check:** amounts written as "50 hajar", "৫ লাখ টাকা", "1.2 crore", "5k" or in words passed the check unread. They
+  are now read as the full amount and must match the books, or repeat the owner's own words. Tests: `test_chat_llm.py`.
+- **Payment SMS:** a cleared workspace kept taking forwarded SMS and refilled the customer details it had erased. The hook
+  now needs an active owner and an open workspace, and clearing removes the link. Test: `test_sms_inbox.py`.
+- **Payroll links:** employee sign-up skipped the password rule and the sign-up ceiling, and unused links survived a
+  cleared workspace. Tests: `test_payroll.py`.
+- **Action claims:** "I went ahead and paid" and "pathiye disi" are now dropped like other false claims. Tests: `test_chat_llm.py`.
+
 ## 14 December 2026: judge-oriented safety and evidence audit
 
 Full pinned-dependency backend run: **1,080 passed**; frontend: **80 passed**; production build, docs consistency, known-pattern secret scan and synthetic smoke evaluation passed. Browser QA covered multilingual cash answers, prompt injection, batch voice, lender grants/revocation, cash-flow passport, and confirmation-only record entry.

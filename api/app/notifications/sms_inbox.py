@@ -139,13 +139,27 @@ def decide(identity: str, action: str, body: Empty, actor=Depends(principal), db
 
 
 # ---------- forwarder webhook ----------
+# A link works only while the owner who made it still owns an open workspace. A cleared workspace takes no new messages,
+# so erased customer details are never filled in again by the phone that still forwards.
+LIVE_FEED = '''SELECT f.business_id,f.user_id FROM sms_feeds f
+    JOIN effective_security_users u ON u.user_id=f.user_id AND u.business_id=f.business_id
+    JOIN workspace_meta w ON w.business_id=f.business_id
+    WHERE f.token_hash=? AND u.active=1 AND u.role='owner' AND w.kind='personal' AND w.archived_at IS NULL'''
+
+
+def forget(db, business):
+    """Stop the forwarder link of a workspace being cleared and drop its waiting drafts."""
+    db.execute('DELETE FROM sms_feeds WHERE business_id=?', (business,))
+    db.execute("UPDATE sms_drafts SET status='skipped' WHERE business_id=? AND status='pending'", (business,))
+
+
 @router.post('/hook/{token}')
 def hook(token: str, payload: dict, request: Request, db=Depends(db_connection)):
     if not 30 <= len(token) <= 64 or not token.replace('-', '').replace('_', '').isalnum():
         sec.fail(404, 'NOT_FOUND')
     digest = sec.signature('sms-feed', token)
     # Only a real address may use the shared limit. Guessed addresses have their own, and never open a write transaction.
-    if not db.execute('SELECT 1 FROM sms_feeds WHERE token_hash=?', (digest,)).fetchone():
+    if not db.execute(LIVE_FEED, (digest,)).fetchone():
         sec.budgets(db, [('sms-miss:' + sec.client_keys(request)[1], 30)])
         sec.fail(404, 'NOT_FOUND')
     sec.budgets(db, [('sms-hook:' + digest[:16], 30), ('sms-hook-all', 300)])
@@ -153,7 +167,7 @@ def hook(token: str, payload: dict, request: Request, db=Depends(db_connection))
     sender = next((payload[k] for k in ('from', 'sender', 'address', 'number') if isinstance(payload.get(k), str)), '')
     text, sender = text.strip()[:1000], sender.strip()[:40]
     with sec.transaction(db):
-        feed = db.execute('SELECT business_id,user_id FROM sms_feeds WHERE token_hash=?', (digest,)).fetchone()
+        feed = db.execute(LIVE_FEED, (digest,)).fetchone()
         if not feed:
             sec.fail(404, 'NOT_FOUND')
         business, user = feed

@@ -46,6 +46,8 @@ def test_invite_links_let_each_employee_see_only_their_own_pay(world, monkeypatc
     limiter.reset()
     shown = c.post(BASE + '/invite/check', json={'code': code}).json()
     assert shown['name'] == 'Rahim Uddin' and shown['employer'] == 'payroll_admin'
+    for weak in ('password123', 'rahim_u_x', 'aaaaaaaaaa'):  # the same password rule as any other sign-up
+        assert c.post(BASE + '/invite/accept', json={'code': code, 'username': 'rahim_u_x', 'password': weak}).status_code == 422
     joined = c.post(BASE + '/invite/accept', json={'code': code, 'username': 'Rahim_U', 'password': 'Rahim own passphrase 1'})
     assert joined.status_code == 201
     mine = c.get(BASE + '/me').json()
@@ -100,3 +102,15 @@ def test_people_who_left_are_not_paid(world):  # noqa: F811
     period = today_bd().strftime('%Y-%m')
     assert c.post(BASE + '/salaries', json={'period': period}).json()['paid'] == 0
     assert c.post(BASE + '/salaries', json={'period': '2026-13'}).status_code == 422
+
+
+def test_clearing_the_employers_workspace_ends_unused_employee_links(world):  # noqa: F811
+    c, _ = world
+    owner = signup(c, 'payroll_clearing')
+    person = c.post(BASE + '/employees', json={'name': 'Karim Mia', 'designation': 'Helper', 'salary_minor': 1_000_000}).json()['id']
+    code = c.post(f"{BASE}/employees/{person}/invite", json={}).json()['link'].split('employee=')[1]
+    c.post('/api/account/workspaces/clear', json={'business_ids': [owner['business_id']], 'erase_customer_details': True}).raise_for_status()
+    c.post('/api/auth/logout', json={})
+    limiter.reset()
+    assert c.post(BASE + '/invite/check', json={'code': code}).status_code == 404
+    assert c.post(BASE + '/invite/accept', json={'code': code, 'username': 'karim_m', 'password': 'Karim own passphrase 7'}).status_code == 404

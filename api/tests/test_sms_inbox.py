@@ -69,3 +69,21 @@ def test_forwarded_payment_sms_becomes_a_one_tap_draft(world, monkeypatch):  # n
     assert not c.get(base).json()['pending'] and len(c.get('/api/workspace').json()['events']) == 1
     c.post(base + '/unlink', json={}).raise_for_status()
     assert c.post(hook, json={'text': sms2}).status_code == 404
+
+
+def test_a_cleared_workspace_takes_no_more_forwarded_sms(world):  # noqa: F811
+    """Clearing a workspace erases its customer details; the phone that still forwards must not fill them in again."""
+    c, path = world
+    owner = signup(c, 'sms_clear_owner')
+    hook = c.post('/api/inbox/sms/link', json={}).json()['url'].split('testserver', 1)[1]
+    day = today_bd().strftime('%d/%m/%Y')
+    sms = f'You have received Tk 700.00 from 01712345678. TrxID BK11112222 at {day} 10:15'
+    assert c.post(hook, json={'from': 'bKash', 'text': sms}).json()['result'] == 'draft'
+    c.post('/api/account/workspaces/clear', json={'business_ids': [owner['business_id']], 'erase_customer_details': True}).raise_for_status()
+    later = f'You have received Tk 900.00 from 01799999999. TrxID BK33334444 at {day} 11:15'
+    assert c.post(hook, json={'from': 'bKash', 'text': later}).status_code == 404
+    import sqlite3
+    with sqlite3.connect(path) as db:
+        assert not db.execute('SELECT 1 FROM sms_feeds WHERE business_id=?', (owner['business_id'],)).fetchone()
+        assert not db.execute("SELECT 1 FROM sms_drafts WHERE business_id=? AND status='pending'", (owner['business_id'],)).fetchone()
+        assert not db.execute('SELECT 1 FROM customer_keys WHERE business_id=?', (owner['business_id'],)).fetchone()

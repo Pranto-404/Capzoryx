@@ -16,10 +16,10 @@ from datetime import date
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from api.app import security as sec
-from api.app.accounts import Credentials, today_bd
+from api.app.accounts import Credentials, reject_weak_password, today_bd
 from api.app.contracts import Contract
 from api.app.receivables import owner_transaction
 from api.app.routes import db_connection, principal
@@ -228,14 +228,25 @@ def check_invite(body: InviteCode, request: Request, db=Depends(db_connection)):
 class InviteAccept(Credentials):
     code: str = Field(min_length=20, max_length=64)
 
+    @model_validator(mode='after')
+    def not_weak(self):
+        # The same password rule as any other new account.
+        reject_weak_password(self.password, self.username)
+        return self
+
 
 @router.post('/invite/accept', status_code=201)
 def accept_invite(body: InviteAccept, request: Request, response: Response, db=Depends(db_connection)):
     """The employee sets their own username and password; the link is then used up and they are signed in."""
     from api.app import app_sessions
-    from api.app.accounts import ACCOUNT_CAP, SESSION_TTL, browser_origin, create_workspace_data, password_hash, rate, session_result
+    from api.app.accounts import (ACCOUNT_CAP, SESSION_TTL, SIGNUP_HOURLY_CAP, SIGNUP_HOURLY_CAP_WINDOW, browser_origin,
+                                  create_workspace_data, password_hash, rate, session_result)
+    from api.app.ratelimit import limiter
     browser_origin(request)
     rate(request, db, 'payroll-invite', 10, 60, 600)
+    # New accounts made from invites count towards the same hourly ceiling as ordinary sign-ups.
+    if limiter.failure_total('signup-created', SIGNUP_HOURLY_CAP_WINDOW) >= SIGNUP_HOURLY_CAP:
+        sec.fail(429, 'REQUEST_BUDGET_EXCEEDED')
     hashed = password_hash(body.password)
     account, business, user = uuid.uuid4().hex, 'workspace-' + uuid.uuid4().hex, 'user-' + uuid.uuid4().hex
     try:
@@ -254,6 +265,7 @@ def accept_invite(body: InviteAccept, request: Request, response: Response, db=D
                       {'employer': employer_business})
     except sqlite3.IntegrityError:
         sec.fail(409, 'USERNAME_UNAVAILABLE')
+    limiter.add_failure(['signup-created'])
     return session_result(db, request, token)
 
 
