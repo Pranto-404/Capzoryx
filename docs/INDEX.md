@@ -9,6 +9,7 @@
 | [DEMO.md](DEMO.md) | A step-by-step demo with the sample business |
 | [COMPETITION.md](COMPETITION.md) | The two hackathon challenges: voice note to drafts, and the honest cash radar |
 | [TEST_RESULTS.md](TEST_RESULTS.md) | Latest test and evaluation results, and the bugs the last audit fixed |
+| [SECURITY_REVIEW.md](SECURITY_REVIEW.md) | Security and AI-safety review: what was tried, what broke, what was fixed and what is still open |
 | [SHOP_WALKTHROUGH.md](SHOP_WALKTHROUGH.md) | A scripted run through the app in the role of a shopkeeper: what was misread and what changed |
 | [CHANNELS.md](CHANNELS.md) | The chat brain, Telegram, the in-app chat, one-step connect and payment SMS |
 | [TELEGRAM.md](TELEGRAM.md) | Creating and configuring the Telegram bot |
