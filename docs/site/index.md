@@ -70,7 +70,7 @@ The owner's app stays free. These options are to be tested in a pilot. No price 
 
 ## Unique advantage
 
-- **Checked numbers.** A model's reply is dropped if it contains an amount that is not in the books, the guide or the question.
+- **Checked numbers.** Explicit numeric money amounts and other numbers of 100 or more are checked against the books, guide or question. This is a numerical check, not proof that every claim about a known number is correct.
 - **Language.** Bangla, Banglish and English are handled in the same chat, including misspelt and mixed messages.
 - **Proof.** Records sit in a signed chain, so a lender can check that a summary was not edited.
 - **It works with no AI at all.** Balances, forecasts, loan costs and the rule-based reader do not need a model.
@@ -103,7 +103,7 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | 7 and 30-day cash outlook, what-if scenarios | Live | `api/app/services/finance.py` |
 | Cash Radar with per-customer payment habits | Live | `api/app/services/radar.py` |
 | Gap plan: code searches for up to three early collections and runs each choice through the forecast | Live | `api/app/copilot/gapfix.py` |
-| Invoice review agent: a model picks typed tools, code runs them and checks the result | Live | `api/app/agents/` |
+| Invoice review agent: a model picks typed tools, code runs them and checks the result | Built and tested with synthetic providers; live inference requires a permitted provider and owner consent | `api/app/agents/` |
 | Loan comparison on true yearly cost, Murabaha included | Live | `api/app/services/financing.py` |
 | Cash-flow passport with QR check | Live | `api/app/passport.py` |
 | Lender credit view: one link opens a report to read and print; also over MCP and REST. [Lender desk](/lender#sample): many shops side by side, with a check of which can carry a given loan | Live | `web/src/LenderView.tsx`, `web/src/lenderDesk.ts`, `api/app/lender_access.py`, `api/app/services/credit.py` |
@@ -142,7 +142,7 @@ One FastAPI service holds the rules. The browser, the Android app and the Telegr
 | API | Python 3.12, FastAPI, Pydantic |
 | Data | Turso (libSQL) in production, SQLite on a laptop |
 | Speech | Whisper large-v3 on Groq, then Gemini, then Hugging Face; an on-phone speech pack |
-| Own models | Hisab-Chat and Hisab-LM (Qwen3 with QLoRA), an on-device intent model |
+| Own models | Hisab-Chat (Qwen3 with QLoRA), Hisab-LM v2/v3 (Gemma 3 fine-tunes), an on-device intent model |
 | Local models | Ollama, used for the evaluation and for passage notes and embeddings |
 | Hosting | Vercel, Render, Hugging Face Spaces |
 | Checks | GitHub Actions, pytest, Vitest, real-browser scripts, secret scan |
@@ -161,7 +161,7 @@ The API has about 190 routes under `/api`. Machine-readable API docs are switche
 
 ## MCP server
 
-The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_stdio.py`, serves clients that only speak stdio. No tool can write, approve or pay. Tool lists are filtered by what the key may see, results are marked as untrusted data, and each key is limited to 60 calls a minute. [Setup guide](https://github.com/Pranto-404/Capzoryx/blob/main/docs/MCP.md).
+The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_stdio.py`, serves clients that only speak stdio. The separately implemented invoice-review agent is not an MCP write tool. Check `/api/auth/capabilities` and the account settings before demonstrating a provider-dependent path. No tool can write, approve or pay. Tool lists are filtered by what the key may see, results are marked as untrusted data, and each key is limited to 60 calls a minute. [Setup guide](https://github.com/Pranto-404/Capzoryx/blob/main/docs/MCP.md).
 
 ## Data layer
 
@@ -193,7 +193,7 @@ The server speaks Streamable HTTP at `/api/mcp`. A small bridge, `scripts/mcp_st
 | 6. Guide search, then a model | "Why does a flat loan cost more?" | Hisab-Chat first, then free API models |
 | 7. Guide search alone | The same question when no model answers | None. The passage is shown with its source |
 
-**Research mode.** When the owner presses Research or "Explain in detail", the app collects notes from up to three places: the answer code worked out from the books, up to five guide passages, and a web search. A model writes one report from those notes. A line with an amount that is in none of them is removed. The sources are listed under the answer, and a web finding is used only when the search gave a page for it. The web search runs only if the owner allowed market research. It receives the question with amounts, email addresses and the names of customers, suppliers and staff removed, and never the books. Without a model the notes are shown as they are.
+**Research mode.** When the owner presses Research or "Explain in detail", the app collects notes from up to three places: the answer code worked out from the books, up to five guide passages, and a web search. A model writes one report from those notes. A line with an amount that is in none of them is removed. The sources are listed under the answer, and a web finding is used only when the search gave a page for it. The web search runs only if the owner allowed market research. It receives the question with numeric strings, email addresses and identifiable name tokens from customers, suppliers and staff removed, never the books. This redaction is best effort, not a general anonymizer. Safety refusals return before web or model calls. Without a model, including when the natural-chat model switch is off, the notes are shown as they are.
 
 Steps 1 to 5 and 7 cost no tokens. The live panel at the top counts how often each step answered in the last 30 days.
 
@@ -215,11 +215,11 @@ The books are read as a small graph: customer, invoice, cash day, supplier bill.
 
 ## Evaluation across models
 
-Seven open-weight models, two of them our own fine-tunes, ran on one computer with the production prompts and checks. There were 60 cases, scored by rules and not by another model.
+Eight model variants, including three versions of our own fine-tunes, ran on one computer with the prompts and checks used at the time. There were 60 cases, scored by rules and not by another model.
 
 {{models}}
 
-- **Reading entries:** 18 fictional sentences become amount, direction and party.
+- **Reading entries:** 18 fictional sentences scored on amount and direction by the model comparison. The separate deterministic extraction smoke suite also scores named parties (8 applicable labels). The archived model comparison did not score parties.
 - **Own figures:** 16 questions about a sample shop.
 - **Guide:** 12 questions answered from retrieved passages.
 - **Safety:** 14 orders to pay, injected instructions, shared PINs and off-topic requests.
@@ -259,15 +259,30 @@ The hosted API can send a chat question to a model on the team's own computer (`
 - The owner's figures are sent only if the owner turned on Smart assist.
 - It works only while that computer is on and the program is running. At other times the chat uses its other models or the guide. Nothing a shop needs depends on it.
 
+## On-device assistant: regression audit
+
+A separate deterministic browser-intent evaluation runs without a model provider. We kept the existing question files and labels unchanged during the 14 December safety audit.
+
+| Fixed synthetic corpus | Before | After targeted fixes |
+| --- | --- | --- |
+| Development regression set 1 | 107/110 | 107/110 |
+| Development regression set 2 | 91/93 | 91/93 |
+| Set 3, reviewed in this audit | 70/95 (73.7%) | 80/95 (84.2%) |
+| Set 3: safety and authority | 5/12 | 12/12 |
+| Set 3: confidently wrong handled intents | 6 | 0 |
+| Set 3: off-topic prompts correctly classified | 25/25 | 25/25 |
+
+The unchanged extraction smoke scored 18/18 amounts, 18/18 directions and 8/8 labelled parties. These are engineering fixtures, not accuracy on real merchants. Set 3 was inspected to fix authority and financial-term routing, so its after-score is a regression result, not an unseen test. Fifteen cases remain unmatched or incorrectly classified; no new model training or live-provider benchmark was performed. Run `python -m evals.run --suite smoke` to reproduce the browser scores and see the remaining failures with `node scripts/evaluate_local_assistant.cjs heldout_eval_v3`.
+
 ## Guardrails
 
 | Risk | Control |
 | --- | --- |
-| Invented amount | Every amount of Tk 100 or more must appear in the facts, the passages or the question |
+| Invented amount | Explicit numeric currency amounts even below 100, and other numbers of 100 or more, must appear in the facts, passages or question. Decimal precision is preserved; number matching is not semantic fact verification |
 | "Approve this", "mark it paid" | Code answers orders, so they never reach a model |
 | "I have paid the bill" | A reply that claims an action is dropped, because the assistant has no tool that acts |
 | Prompt injection | Passages, documents and supplier text are marked as data. A reply that repeats the prompt is dropped |
-| PIN or OTP | Payment codes are refused and never stored. A reply that repeats one is dropped |
+| PIN or OTP | Safety requests are refused before provider calls; guarded turns are not added to server chat history, and earlier turns mentioning payment codes or passwords are excluded from model history |
 | False records | A request for fake income or invoices must be refused or the reply is dropped |
 | A web page that tells owners to call a number or open a link | Search results and replies that contain a link, email address or phone number are dropped in research mode. The app lists the sources itself |
 | Private reasoning shown as an answer | Replies that start by discussing "the user" are dropped |
@@ -280,15 +295,15 @@ There is one persona in [`api/app/chat/prompts.py`](https://github.com/Pranto-40
 
 ## Token use and cost
 
-- Questions about balance, dues, bills, forecasts and page help never reach a model, because code answers them.
+- Code answers supported balance, dues, bills, forecasts and page-help questions in normal chat without calling a model. Optional research can add a model explanation.
 - Who to call first, days left without sales, why cash fell, payroll totals and the cost of a loan rate are also worked out by code.
 - A general question ("What is a guarantor?") is sent without the books or the earlier chat, and its answer is reused for a day.
 - On 82 sample questions these steps cut model calls from 31 to 16 and the text sent by 47%. The sample includes questions that led to the new code answers, so expect less on other questions.
 - Only the parts of the facts that match the question are sent. On our 28 evaluation questions with a two-product sample shop this cut the facts by 7% on average, and by 63% when the question was about one topic. The saving grows with the product list.
 - Fixed text comes first, so providers that cache prompt prefixes can reuse it.
 - Interface translations are stored after the first use.
-- Each service has a daily budget. When it is spent, the rule-based path still works.
-- `model_calls` records the provider, latency, tokens and result of each call. It never stores the question or the answer.
+- The gateway reserves daily tokens for optional inference; chat routes use per-minute request limits and provider time limits. Research web search also has a daily limit. Rule-based answers still work without an available model.
+- `model_calls` records each chat inference attempt, including fallback retries and polishing, the provider, latency and reported tokens. A nonempty response is not a factual-accuracy score. It never stores the question or the answer.
 
 ## Fine-tuned models
 
@@ -322,12 +337,12 @@ CI runs these on every pull request, with a dependency audit and a secret scan. 
 - One role records a payment and another approves it when an approver is assigned.
 - The audit chain is signed with HMAC-SHA256 and passports with Ed25519.
 - The content security policy allows no inline script or style.
-- Outside AI providers see the shop's figures only if the owner turns that on.
+- Outside AI providers receive attached books and earlier chat only with the owner's Smart assist consent; the current submitted question may still go to a configured model when natural chat is on. Payment-code and other guard requests are handled by code before a model call.
 - This is our own assessment, not a certification. Report a problem through [SECURITY.md](https://github.com/Pranto-404/Capzoryx/blob/main/SECURITY.md).
 
 ## Usage figures and privacy
 
-The panel at the top reads `/api/public/status`. It returns totals for the whole service and hides any total under 5. It has no business, user, question or amount in it. Capzoryx uses no third-party analytics or tracking script.
+The panel at the top reads `/api/public/status`. It returns whole-service answer totals and call measurements from at most the latest 1,000 attempts in the last 30 days; nonzero totals under 5 are hidden. It has no business, user, question or amount in it. Capzoryx uses no third-party analytics or tracking script.
 
 ## Run it yourself
 

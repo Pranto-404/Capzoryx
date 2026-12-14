@@ -1,8 +1,8 @@
 {
-  "run_at": "2026-12-13",
+  "run_at": "2026-12-14",
   "checks": [
-    {"name": "Backend tests", "command": "python -m pytest api/tests -q", "result": "1062 passed"},
-    {"name": "Web tests", "command": "npm test --prefix web", "result": "74 passed"},
+    {"name": "Backend tests", "command": "python -m pytest api/tests -q", "result": "1080 passed"},
+    {"name": "Web tests", "command": "npm test --prefix web", "result": "80 passed"},
     {"name": "Type check and production build", "command": "npm run build --prefix web", "result": "passed"},
     {"name": "Interface text in 37 languages", "command": "node scripts/check_i18n.cjs", "result": "passed"},
     {"name": "Secret scan of files and Git history", "command": "python scripts/security_scan.py", "result": "passed, known key patterns only"},

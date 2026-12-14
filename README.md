@@ -141,8 +141,8 @@ questions the right article is in the top three 92.5% of the time, against 55% f
 **Questions across records, `api/app/chat/links.py`.** "What if Karim pays 10 days late?" follows customer → invoice →
 cash day → supplier bills with the same forecast code as the Look ahead page. No model is involved.
 
-**Model comparison, `evals/models.py`.** Seven open-weight models, two of them our own, run locally through Ollama on 60
-cases with the production prompts and checks. Four of them also ran 44 cases written after our model was trained. Results,
+**Model comparison, `evals/models.py`.** Eight model variants, including three versions of our own fine-tunes, ran locally through Ollama on 60
+cases with the prompts and checks used at the time. Five variants also ran 44 cases written after v2 was trained. Results,
 limits and every reply: [documentation](https://capzoryx.vercel.app/docs#evaluation-across-models).
 
 **Reply checks, `api/app/chat/llm.py`.** A reply is dropped if it invents an amount, claims it paid or changed something,

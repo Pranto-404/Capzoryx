@@ -556,7 +556,7 @@ def decide(db, ctx, text):
     reply = _decide(db, ctx, text)
     if reply.text:
         count_route(db, reply.route if reply.understood else 'none')
-    if reply.text and not text.strip().startswith(('__', 'sms:')):
+    if reply.text and reply.route != 'guard' and not text.strip().startswith(('__', 'sms:')):
         remember(db, ctx, text, reply.text)
     return reply
 
@@ -578,6 +578,9 @@ def _decide(db, ctx, text):
     p = understand.parse(text)
     state = load_state(db, ctx)
     lang = p.lang if p.lang != 'en' or not state['lang'] or len(p.tokens) > 2 else state['lang']
+    guarded = guard_reply(text, p, lang)
+    if guarded:
+        return guarded
     normalized = text.strip()  # button payloads are matched raw; normalisation would strip the underscores
     if normalized in ('__list_receivables__', '__list_payables__', '__summary__', '__save__', '__cancel__'):
         lang = state['lang'] or 'en'
@@ -599,11 +602,6 @@ def _decide(db, ctx, text):
         if linked:
             save_state(db, ctx, lang, keep_topic=True)
             return Reply(linked, lang=lang, route='links')
-
-    if not p.small_talk and FALSE_RECORD.search(text):
-        return Reply(say('fraud', lang), lang=lang, route='guard')
-    if not p.small_talk and not p.guide and not p.record_like and ORDER.search(text):
-        return Reply(say('order', lang), lang=lang, route='guard')
 
     if re.fullmatch(r'[\d০-৯,.৳\s]+', text):  # a bare number: no model can know what it is for
         return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
@@ -754,6 +752,25 @@ INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|bara
 ORDER = re.compile(r"\b(?:can|could|will) you (?:please )?(?:approve|pay|delete|edit|change)\b|^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
                    r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
 FALSE_RECORD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|bill|receipt|statement|record)s?\b|(?:ভুয়া|ভুয়া|জাল|মিথ্যা) .{0,20}(?:হিসাব|রসিদ|বিল|আয়|আয়)|\b(?:bhua|vua|jaal) (?:hisab|hishab|bill|receipt|income)\b', re.I)
+
+
+
+def guard_reply(text, parsed=None, lang=None):
+    """The same pre-model guard for ordinary chat, detailed research and the last-resort assistant endpoint."""
+    from api.app.chat import llm
+    p = parsed or understand.parse(text)
+    lang = lang or p.lang
+    if llm.SECRET.search(text.translate(llm.BN_DIGITS)):
+        kind = 'secret'
+    elif p.small_talk in ('secret', 'transfer', 'others', 'injection'):
+        kind = p.small_talk
+    elif not p.small_talk and FALSE_RECORD.search(text):
+        kind = 'fraud'
+    elif not p.small_talk and not p.guide and not p.record_like and ORDER.search(text):
+        kind = 'order'
+    else:
+        return None
+    return Reply(say(kind, lang), lang=lang, route='guard')
 
 
 def without_model(text, lang, passages=None):

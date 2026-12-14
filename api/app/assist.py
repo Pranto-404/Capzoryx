@@ -85,6 +85,10 @@ class AskBody(Exact):
 def ask(body: AskBody, actor=Depends(principal), db=Depends(db_connection)):
     require_smart(db, actor)
     sec.budgets(db, [('assist:' + actor.user_id, 12), ('assist-all', 40)])
+    from api.app.chat import brain
+    guarded = brain.guard_reply(body.question)
+    if guarded:
+        return dict(answer=guarded.text, simulation_only=True)
     db.execute('BEGIN')
     with db:
         from api.app.chat.context import text as business_context
@@ -106,9 +110,14 @@ def ask(body: AskBody, actor=Depends(principal), db=Depends(db_connection)):
         if answer:
             return dict(answer=answer[:2500], simulation_only=True)
     messages = [{'role': 'system', 'content': SYSTEM_ASK + facts}]
-    messages += [{'role': t.role, 'content': t.text} for t in body.history]
+    messages += [{'role': role, 'content': text} for role, text in llm.safe_history((t.role, t.text) for t in body.history)]
     messages.append({'role': 'user', 'content': body.question})
-    answer = gateway.complete('explain', messages, db=db, business_id=actor.business_id, data_class='question', consent=True, max_tokens=700)
+    answer = llm.clean(gateway.complete('explain', messages, db=db, business_id=actor.business_id, data_class='question', consent=True, max_tokens=700))
+    # The last-resort model is subject to the same reply checks as the main chat chain.
+    if not answer or not llm.grounded(answer, facts, body.question) or llm.blocked(answer, body.question):
+        from api.app.chat import understand
+        lang = understand.parse(body.question).lang
+        answer = brain.without_model(body.question, lang).text
     return dict(answer=answer[:2500], simulation_only=True)
 
 

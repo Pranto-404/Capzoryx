@@ -35,6 +35,7 @@
 - [A second test set](https://capzoryx.vercel.app/docs#a-second-test-set)
 - [A larger exam](https://capzoryx.vercel.app/docs#a-larger-exam)
 - [Using the team's own computer](https://capzoryx.vercel.app/docs#using-the-team-s-own-computer)
+- [On-device assistant: regression audit](https://capzoryx.vercel.app/docs#on-device-assistant-regression-audit)
 - [Guardrails](https://capzoryx.vercel.app/docs#guardrails)
 - [Prompts](https://capzoryx.vercel.app/docs#prompts)
 - [Token use and cost](https://capzoryx.vercel.app/docs#token-use-and-cost)

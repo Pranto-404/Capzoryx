@@ -5,7 +5,10 @@ advice, cash and growth) into a plain dict. `render` turns that dict into the co
 Training data is made with the same `render`, so the own model learns exactly the format it gets in production.
 Non-owners only get the cash facts, as before.
 """
+from decimal import Decimal
+
 from api.app import security as sec
+from api.app.currencies import CURRENCIES, scale
 
 MAX_PRODUCTS = 12
 
@@ -13,7 +16,7 @@ MAX_PRODUCTS = 12
 def money(minor, currency):
     if minor is None:
         return 'not set'
-    return f"{'-' if minor < 0 else ''}{currency} {abs(minor) / 100:,.2f}"
+    return f"{'-' if minor < 0 else ''}{currency} {Decimal(abs(minor)) / scale(currency):,.{CURRENCIES[currency]['digits']}f}"
 
 
 def gather(db, business, role='owner'):

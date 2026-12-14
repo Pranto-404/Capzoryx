@@ -110,8 +110,10 @@ def _space_and_groq(monkeypatch, groq_text, seen):
 def test_own_answer_is_polished_by_a_free_api_when_cloud_is_allowed(monkeypatch):
     seen = []
     _space_and_groq(monkeypatch, 'Ekhon saree-r dam BDT 1,700.00.\n- Stock ektu baran.', seen)
-    answer, provider = llm.reply('bajar kemon?', facts='Saree market price: BDT 1,700.00.', share_facts=True)
+    calls = []
+    answer, provider = llm.reply('bajar kemon?', facts='Saree market price: BDT 1,700.00.', share_facts=True, calls=calls)
     assert provider == 'hisab' and answer == 'Ekhon saree-r dam BDT 1,700.00.\n- Stock ektu baran.'
+    assert [c['provider'] for c in calls] == ['hisab', 'groq']
     assert 'Saree dam BDT 1,700.00' in seen[0]
 
 
@@ -127,3 +129,10 @@ def test_owner_figures_never_reach_the_editor_without_cloud_consent(monkeypatch)
     _space_and_groq(monkeypatch, 'unused', seen)
     answer, _ = llm.reply('bajar kemon?', facts='Saree market price: BDT 1,700.00.', share_facts=False)
     assert seen == [] and answer == 'Saree dam BDT 1,700.00. stock baran.'
+
+
+def test_polish_that_drops_an_amount_keeps_the_draft(monkeypatch):
+    seen = []
+    _space_and_groq(monkeypatch, 'Saree-r dam bhalo, stock baran.', seen)
+    answer, _ = llm.reply('bajar kemon?', facts='Saree market price: BDT 1,700.00.', share_facts=True)
+    assert answer == 'Saree dam BDT 1,700.00. stock baran.'

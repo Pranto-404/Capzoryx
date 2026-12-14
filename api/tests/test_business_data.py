@@ -49,3 +49,9 @@ def test_business_data_is_private_to_the_owner(world, net):  # noqa: F811
     c.post(NOTES, json={'kind': 'plans', 'title': 'Branch', 'text': 'Open a second branch in Uttara.'}).raise_for_status()
     second_person(c, 'data_stranger')
     assert c.get(NOTES).json()['notes'] == []
+
+
+def test_ai_context_money_uses_the_workspace_currency_scale():
+    assert context.money(10000, 'JPY') == 'JPY 10,000'
+    assert context.money(10000, 'KWD') == 'KWD 10.000'
+    assert context.money(-123456, 'BDT') == '-BDT 1,234.56'
