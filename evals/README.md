@@ -53,3 +53,7 @@ The output contains the corpus checksum, field accuracies, model, speech service
 Reasoning models get 2,500 extra tokens to think and the sampling their makers recommend. JSON mode is off for them, because it made them write blanks until the limit.
 
 After changing a report, run `python scripts/build_docs.py`.
+
+![Cases passed by eight models, and the 1,500-question exam by language](../docs/diagrams/model-results.png)
+
+The chart is drawn with Plotly from the two result files: `uv run --no-project --with plotly --with kaleido evals/charts.py`.

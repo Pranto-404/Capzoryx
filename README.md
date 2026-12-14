@@ -51,6 +51,7 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
   conversations, then quizzed, graded and corrected by larger teacher models in self-play rounds. Hisab-LM v3, our
   fine-tune of Gemma 3 4B, passed 58 of 60 benchmark cases, 41 of 44 in a second set, and 1,164 of 1,500 in a larger,
   harder exam, where version 2 passed 930. All test data is synthetic and ours.
+  [See the results as a chart](docs/diagrams/model-results.png).
 - **It works where shops already are.** A Telegram bot, bKash/Nagad/bank SMS turned into one-tap drafts, offline entry
   on cheap phones, voice and bill photos read on the device.
 - **People decide.** Every draft is shown before saving. A separate approver reviews payments when one is assigned.

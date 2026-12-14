@@ -313,6 +313,10 @@
    " (?:dilam|disi|dichi|dise|dilo|pailam|pelam|paisi|korlam|kinlam|দিলাম|দিসি|দিছি|দিয়েছি|দিসে|দিল|পেলাম|পাইলাম|পাইসি|কিনলাম|করলাম) (?:na|না) "
   ],
   [
+   "in",
+   " (?:ghor|bari|basha|ঘর|বাড়ি|বাসা) (?:theke|thke|থেকে) .*(?:dokane|cashe|দোকানে|ক্যাশে) (?:dilam|rakhlam|anlam|দিলাম|রাখলাম|আনলাম) "
+  ],
+  [
    "owed",
    " promised to pay "
   ],
@@ -346,7 +350,7 @@
   ],
   [
    "in",
-   " (?:received|recieved|recvd|got|collected|collection|earned|income|deposited) | (?:came in|money in|at the till) | (?:pailam|pelam|paisi|paichi|peyechi|peyesi|পেলাম|পাইলাম|পাইসি|পাইছি|পেয়েছি) | (?:joma|জমা) | (?:bikri|bikry|becha|bechlam|bechakena|bechsi|sell|sale|sales|sold|বিক্রি|বেচা|বেচাকেনা|বেচলাম) | (?:hate|haate|হাতে) (?:# )?(?:ashlo|aslo|elo|এলো|আসলো|আসল|এসেছে) | # (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) | (?:dokane|দোকানে) (?:uthlo|উঠলো|উঠল) | (?:er|এর|r) (?:taka|tk|tka|টাকা) (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) | (?:bkash|bikash|বিকাশ|nagad|নগদ) (?:korse|korche|koreche|করেছে|করছে|করসে) | (?:diye gelo|diye gese|দিয়ে গেল|দিয়ে গেছে) | customer .*paid | (?:aday|আদায়) | (?:bkash e|বিকাশে|nagad e|নগদে) # (?:pathiyeche|pathaise|পাঠিয়েছে|পাঠাইছে) "
+   " (?:received|recieved|recvd|got|collected|collection|earned|income|deposited) | (?:came in|money in|at the till) | (?:pailam|pelam|paisi|paichi|peyechi|peyesi|পেলাম|পাইলাম|পাইসি|পাইছি|পেয়েছি) | (?:joma|জমা) | (?:bikri|bikry|becha|bechlam|bechakena|bechsi|sell|sale|sales|sold|বিক্রি|বেচা|বেচাকেনা|বেচলাম) | (?:hate|haate|হাতে) (?:# )?(?:ashlo|aslo|elo|এলো|আসলো|আসল|এসেছে) | # (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) | (?:dokane|দোকানে) (?:uthlo|উঠলো|উঠল) | (?:er|এর|r) (?:taka|tk|tka|টাকা) (?:ashche|asche|aschhe|eseche|এসেছে|আসছে) | (?:bkash|bikash|বিকাশ|nagad|নগদ) (?:korse|korche|koreche|করেছে|করছে|করসে) | (?:diye|diya|দিয়ে|দিয়া) (?:gelo|gese|geche|গেল|গেলো|গেছে) | customer .*paid | (?:aday|আদায়) | (?:bkash e|বিকাশে|nagad e|নগদে) # (?:pathiyeche|pathaise|পাঠিয়েছে|পাঠাইছে) "
   ],
   [
    "in_unless_to",

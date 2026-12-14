@@ -59,7 +59,7 @@ function toBase64(blob:Blob):Promise<string>{
 }
 
 /** Challenge 1: say a whole week of spending in one note; every entry becomes its own draft to check and save. */
-export function VoiceNote({request,revision,currency,onSaved,onQuestion,questionBusy=false}:{request:Request;revision:string;currency:string;onSaved:()=>Promise<void>|void;onQuestion?:(text:string)=>void;questionBusy?:boolean}){
+export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,questionBusy=false}:{request:Request;revision:string;currency:string;onSaved:()=>Promise<void>|void;onQuestion?:(text:string)=>void;onDues?:()=>void;questionBusy?:boolean}){
   const {code}=useI18n();
   const [status,setStatus]=useState<Status|null>(null);
   const [statusError,setStatusError]=useState(false);
@@ -418,6 +418,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,question
     {dropped.length>0&&<details className="batch-dropped" open={rows.length===0}>
       <summary>{t('{count} parts were not turned into drafts',{count:dropped.reduce((sum,d)=>sum+(d.count||1),0)})}</summary>
       <ul>{dropped.map((d,i)=><li key={i}>{d.evidence&&<>“{d.evidence}” · </>}{t(DROPPED[d.reason]||T('Check the note and try again.'))}</li>)}</ul>
+      {onDues&&dropped.some(d=>d.reason==='PLANNED')&&<button type="button" className="secondary" onClick={onDues}>{t('Add receivable')}</button>}
     </details>}
 
     {(stage==='review'||stage==='saving')&&<div className="batch-review">

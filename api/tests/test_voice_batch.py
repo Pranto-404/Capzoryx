@@ -453,3 +453,20 @@ def test_thousands_of_made_up_day_notes():
     spec.loader.exec_module(notes)
     result, _ = notes.run(1500, seed=7)
     assert result['wrong'] == 0 and result['right'] >= 1490
+
+
+def test_words_heard_in_a_shop_keep_the_money_in_the_right_direction():
+    """Found by walking through the app as a shopkeeper on 14 December 2026."""
+    assert vb.intent('করিম ভাই ২০০০ টাকা দিয়া গেল') == 'income'
+    assert vb.intent('karim 2000 taka diya gelo') == 'income'
+    assert vb.intent('ঘর থেকে ৫০০০ টাকা আইনা দোকানে দিলাম') == 'income'
+    assert vb.intent('রহিমকে ৫০০ টাকা ফেরত দিলাম') == 'expense'
+    assert vb.intent('রহিম ৫০০ টাকা ফেরত দিল') == 'income'
+    assert vb.intent('৩ হাজার টাকার মাল ফেরত দিলাম') == 'unclear'
+
+
+def test_the_rest_a_customer_owes_is_not_the_owners_bill():
+    text = 'করিম ভাই ২০০০ টাকা দিয়ে গেল, আর ১৫০০ বাকি'
+    drafts, dropped = vb.checked_drafts(vb.rule_entries(text), text, TODAY, 'BDT', 2, from_rules=True)
+    assert [(d['entry_type'], d['amount_minor']) for d in drafts] == [('income', 200000)]
+    assert [d['reason'] for d in dropped] == ['PLANNED']
