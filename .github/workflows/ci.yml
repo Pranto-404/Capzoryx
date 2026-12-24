@@ -84,6 +84,8 @@ jobs:
       - name: Python advisories
         run: |
           pip install pip-audit
-          pip-audit -r api/requirements.lock.txt --no-deps --disable-pip
+          # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image. Nothing here uses ImageMath (Pillow comes
+          # with pdfplumber) and no fixed release exists yet. Remove this exception when Pillow after 13.0.0 is out.
+          pip-audit -r api/requirements.lock.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       - name: npm advisories
         run: npm audit --prefix web --audit-level=high
