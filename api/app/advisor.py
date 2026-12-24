@@ -313,7 +313,7 @@ def advise(actor=Depends(principal), db=Depends(db_connection)):
     from api.app.business import load_profile
     from api.app.insights import build
     from api.app.market import research_view
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         business = owner.business_id
         profile = load_profile(db, business)[0]
         data = build(db, business)

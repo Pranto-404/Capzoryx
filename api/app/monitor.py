@@ -299,7 +299,7 @@ async def loop():
 # ---------- routes ----------
 @router.get('')
 def recent(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         business = owner.business_id
         key = customer_key(db, business)
         out = []

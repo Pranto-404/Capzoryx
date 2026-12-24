@@ -42,17 +42,17 @@ class Receipt(Contract):
 
 
 @contextmanager
-def owner_transaction(db, actor):
+def owner_transaction(db, actor, write=True):
     if actor.role != 'owner':
         sec.fail(403, 'OWNER_REQUIRED')
-    with sec.transaction(db):
+    with sec.transaction(db) if write else sec.reading(db):
         current = sec.recheck(db, actor)
         if current.role != 'owner':
             sec.fail(403, 'OWNER_REQUIRED')
         if db.execute('SELECT 1 FROM workspace_meta WHERE business_id=? AND archived_at IS NOT NULL',
                       (current.business_id,)).fetchone():
             sec.fail(403, 'WORKSPACE_CLEARED')
-        sec.verify_audit_head(db, current.business_id)
+        sec.verify_audit_head(db, current.business_id, save=write)
         yield current
 
 
@@ -172,7 +172,7 @@ def customer_book(db, business):
 
 @router.get('/receivables')
 def list_receivables(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as current:
+    with owner_transaction(db, actor, write=False) as current:
         book=customer_book(db,current.business_id)
         outlook=collection_outlook(db,current.business_id,book["receivables"],today_bd())
         return dict(book,collection_outlook=outlook,simulation_only=True)

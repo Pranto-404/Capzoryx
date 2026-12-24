@@ -244,7 +244,7 @@ def view(db, business):
 
 @router.get('')
 def read(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as current:
+    with owner_transaction(db, actor, write=False) as current:
         return view(db, current.business_id)
 
 
@@ -533,7 +533,7 @@ def story(db, business, month=None):
 
 @router.get('/story')
 def month_story(month: str | None = Query(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$'), actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as current:
+    with owner_transaction(db, actor, write=False) as current:
         return story(db, current.business_id, month)
 
 

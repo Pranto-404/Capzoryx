@@ -129,7 +129,7 @@ def employee_or_404(db, business, identity):
 @router.get('')
 def overview(period: str | None = None, actor=Depends(principal), db=Depends(db_connection)):
     month = period if period and re.fullmatch(PERIOD, period) else today_bd().strftime('%Y-%m')
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         team = employees(db, owner.business_id)
         history = payments(db, 'business_id=?', (owner.business_id,))
         paid_salary = {p['employee_id'] for p in history if p['period'] == month and p['kind'] == 'salary'}
@@ -337,7 +337,7 @@ def my_pay(actor=Depends(principal), db=Depends(db_connection)):
     from api.app.profile import account_of
     account = account_of(db, actor)
     jobs = []
-    with sec.transaction(db):
+    with sec.reading(db):
         links = db.execute('SELECT id,business_id FROM payroll_employees WHERE account_id=?', (account,)).fetchall()
         for identity, business in links:
             jobs.append(employment(db, identity, business))
