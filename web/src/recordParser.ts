@@ -164,7 +164,8 @@ export async function parseRecordForDraft(raw:string,opts:ParseOptions):Promise<
   return parseRecordSentence(raw,opts);
 }
 
-export const slug=(name:string)=>name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+/** The supplier's name as a code. Letters of every language stay, so two shops with Bangla names are never the same supplier. */
+export const slug=(name:string)=>Array.from(name.normalize('NFC').toLowerCase().replace(/[\u200b-\u200d\ufeff]/g,'').replace(/[^\p{L}\p{M}\p{N}]+/gu,'-').replace(/^[-\p{M}]+|-+$/gu,'')).slice(0,60).join('').replace(/-+$/,'');
 
 /** True when a sentence looks like someone describing a transaction but the on-device parser could not read it. */
 export function looksLikeTransaction(raw:string):boolean{

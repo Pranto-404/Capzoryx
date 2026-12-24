@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 import hashlib
 import json
 import re
+import unicodedata
 from typing import Annotated, Literal, NamedTuple
 from pydantic import Field, model_validator
 from api.app.contracts import Contract, ImportRequest, ISODate, Minor, PositiveMinor, RecordId, ScenarioRequest, Currency
@@ -28,7 +29,9 @@ def fingerprint(value: Contract) -> str:
 
 def invoice_key(invoice):
     # Punctuation-only aliases count as exact canonical duplicates. Original retained.
-    number = re.sub(r"[^A-Z0-9]", "", invoice.invoice_number.upper())
+    # Letters and digits of every language count: বিল-০০১ is a real number. They are kept as written, so two bills that
+    # were different before can never become the same one, and saved books stay valid.
+    number = "".join(c for c in invoice.invoice_number.upper() if unicodedata.category(c)[0] in "LMN")
     return invoice.vendor_id, number
 
 
@@ -59,7 +62,7 @@ class Dataset(ImportRequest):
                 raise ValueError("Future-issued invoices are unsupported in this snapshot")
             key = invoice_key(invoice)
             if not key[1]:
-                raise ValueError("Invoice number needs at least one ASCII letter or digit")
+                raise ValueError("Invoice number needs at least one letter or digit")
             if key in canonical:
                 other = canonical[key]
                 if (invoice.amount_minor, invoice.due_on, invoice.issued_on, invoice.status) != (other.amount_minor, other.due_on, other.issued_on, other.status):

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const esbuild=require('../web/node_modules/esbuild');
 const vm=require('node:vm');
 const built=esbuild.buildSync({entryPoints:['web/src/currencyView.ts'],bundle:true,write:false,platform:'node',format:'cjs',target:'es2022'}).outputFiles[0].text;
-const items=new Map();const sandbox={module:{exports:{}},exports:{},Intl,AbortSignal,Error,localStorage:{getItem:k=>items.get(k)||null}};sandbox.exports=sandbox.module.exports;vm.runInNewContext(built,sandbox);
+const items=new Map();const sandbox={module:{exports:{}},exports:{},process,navigator:{language:'en'},Intl,AbortSignal,Error,localStorage:{getItem:k=>items.get(k)||null}};sandbox.exports=sandbox.module.exports;vm.runInNewContext(built,sandbox);
 const {convertMinor,formatConverted,parseRate,readCurrencyView}=sandbox.module.exports;
 const cases=[
  [10000,'USD','BDT','120',1200000n], [12345,'USD','JPY','150',18518n],

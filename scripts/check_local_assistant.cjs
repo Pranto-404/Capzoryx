@@ -1,7 +1,7 @@
 /* Independent acceptance prompts. Synthetic fixtures only; never network, user records or model APIs. */
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const esbuild=require('../web/node_modules/esbuild');
-const mod={exports:{}};vm.runInNewContext(esbuild.buildSync({entryPoints:['web/src/localAssistant.ts'],bundle:true,write:false,platform:'node',format:'cjs',target:'es2022'}).outputFiles[0].text,{module:mod,exports:mod.exports,Intl});
+const mod={exports:{}};vm.runInNewContext(esbuild.buildSync({entryPoints:['web/src/localAssistant.ts'],bundle:true,write:false,platform:'node',format:'cjs',target:'es2022'}).outputFiles[0].text,{module:mod,exports:mod.exports,process,navigator:{language:'en'},Intl});
 const {localAnswer,classifyIntent}=mod.exports;
 const snapshot={currency:'KWD',as_of:'2026-10-18',balance_minor:12345,income_minor:20000,expenses_minor:7655,opening_balance_minor:0,source_ids:['opening','cash-1','cash-2'],dataset_sha256:'a'.repeat(64),assumptions:[]};
 const forecast={horizon_days:30,closing_balance_minor:10000,minimum_balance_minor:7000,first_shortfall_on:null,source_ids:['cash-1','bill-1'],risk_flags:[],assumptions:[],days:[]};

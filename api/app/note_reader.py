@@ -32,6 +32,13 @@ SMALL = _table(
 HUNDREDS = _table(
     '100 একশ একশো eksho|150 দেড়শ দেড়শো dersho|200 দুইশ দুইশো দুশ দুশো duisho dusho|250 আড়াইশ আড়াইশো araisho|300 তিনশ তিনশো tinsho|400 চারশ চারশো charsho|'
     '500 পাঁচশ পাঁচশো panchsho pachsho|600 ছয়শ ছয়শো ছশো choysho|700 সাতশ সাতশো satsho|800 আটশ আটশো atsho|900 নয়শ নয়শো noysho')
+# "আঠারোশ" is 1,800: people count in hundreds up to 9,900. "বার" alone also means "times", so it is a number only in "বারশ".
+_SHORT = {'এগার': 11, 'তের': 13, 'ষোল': 16, 'সতের': 17, 'আঠার': 18}
+SMALL.update(_SHORT)
+for _word, _value in {**SMALL, 'বার': 12, 'পনের': 15, 'egar': 11, 'bar': 12, 'ter': 13, 'poner': 15, 'shoter': 17, 'athar': 18}.items():
+    if _value > 10 and _value % 10:
+        for _end in ('sho', 'show', 'shoto') if _word.isascii() else ('শ', 'শো', 'শত'):
+            HUNDREDS.setdefault(_word + _end, _value * 100)
 SCALES = _table('100 hundred শ শো শত sho shoto|1000 thousand হাজার hajar hazar hajr hazr k|100000 lakh lakhs lac lacs lak লাখ লক্ষ|'
                 '1000000 million m|10000000 crore crores কোটি koti')
 FRACTIONS = _table('1.5 দেড় der|2.5 আড়াই arai adai')
@@ -98,6 +105,13 @@ def rules():
                 each=EACH, total=TOTAL, fixed=FIXED, counted=COUNTED, rules=RULES, words=WORDS, not_amounts=NOT_AMOUNTS)
 
 
+def unclear(text):
+    """True for "আঠার পঞ্চাশ টাকা": two numbers that cannot stand together, so part of the amount was misheard or left out."""
+    words = re.findall(WORDS, unicodedata.normalize('NFC', text).translate(DIGITS).lower())
+    return any(a in SMALL and b in SMALL and not (SMALL[a] >= 20 and SMALL[a] % 10 == 0 and SMALL[b] < 10)
+               and (after in MONEY or after in SCALES or after in HUNDREDS) for a, b, after in zip(words, words[1:], words[2:]))
+
+
 def _numbers(tokens):
     """The sentence as words and (value, has money words) pairs."""
     out, i = [], 0
@@ -156,7 +170,7 @@ def read(text):
     """(type, amount, days, sure) or None. The type is 'in', 'out', 'due' (the owner owes it) or 'owed' (a customer owes it).
 
     `sure` is False for "Rahim gave 500": most likely money in, and the owner should check it."""
-    if not 4 <= len(text) <= 300 or '?' in text:
+    if not 4 <= len(text) <= 300 or '?' in text or unclear(text):
         return None
     plain = unicodedata.normalize('NFC', text).translate(DIGITS).lower()
     plain = re.sub(NOT_AMOUNTS, ' ', plain).replace('৳', ' taka ').replace('/-', ' taka ')

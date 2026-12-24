@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {normalizeSpokenAmount} from '../src/spokenAmount';
+import {readNote} from '../src/noteReader';
 import {parseRecordSentence} from '../src/recordParser';
 
 describe('currency-bound amounts in editable voice transcripts',()=>{
@@ -8,6 +9,8 @@ describe('currency-bound amounts in editable voice transcripts',()=>{
     ['আজ আমি করিমকে এক হাজার টাকা দিলাম।','আজ আমি করিমকে 1000 টাকা দিলাম।',100000,'outflow'],
     ['আজ আমি করিম কি এক হাজার টাকা দিলাম','আজ আমি করিম কি 1000 টাকা দিলাম',100000,'outflow'],
     ['গতকাল নীলাকে এক হাজার পাঁচশ পঁচিশ টাকা দিলাম','গতকাল নীলাকে 1525 টাকা দিলাম',152500,'outflow'],
+    ['বিদ্যুৎ বিল আঠারোশ পঞ্চাশ টাকা দিলাম','বিদ্যুৎ বিল 1850 টাকা দিলাম',185000,'outflow'],
+    ['চাল কিনলাম পনেরো শ টাকা','চাল কিনলাম 1500 টাকা',150000,'outflow'],
     ['I received one hundred and twenty taka from One Market yesterday','I received 120 taka from One Market yesterday',12000,'inflow'],
     ['I paid Two Brothers two thousand and forty-five taka on 2026-11-21','I paid Two Brothers 2045 taka on 2026-11-21',204500,'outflow'],
   ])('keeps the party and date in %s',(text,expected,minor,direction)=>{
@@ -37,6 +40,11 @@ describe('currency-bound amounts in editable voice transcripts',()=>{
     ['করিমের কাছ থেকে পাঁচশ টাকা পেলাম','USD'],['Paid five hundred dollars','BDT'],
   ])('abstains on fractions, other quantities, corrections and currency changes: %s',(text,currency)=>{
     expect(normalizeSpokenAmount(text,currency)).toBe(text);
+  });
+  it('never turns a misheard amount into a small one',()=>{
+    expect(readNote('বিদ্যুৎ বিল দিয়েছি আঠার পঞ্চাশ টাকা')).toBeNull();
+    expect(readNote('বিদ্যুৎ বিল দিয়েছি আঠারোশ পঞ্চাশ টাকা')).toMatchObject({type:'out',amount:1850});
+    expect(readNote('ponerosho taka dilam')).toMatchObject({type:'out',amount:1500});
   });
   it('honours the selected workspace currency',()=>{
     expect(normalizeSpokenAmount('Paid five hundred dollars','USD')).toBe('Paid 500 dollars');

@@ -1,3 +1,4 @@
+import {t} from './i18n';
 import {currencyDigits} from './money';
 import {currencies} from './currencies';
 
@@ -5,14 +6,14 @@ export type CurrencyView = {base:string;currency:string;rate:string;updatedAt:st
 const supported = new Set<string>(currencies.map(c=>c.code));
 // A rate is target major units per one source major unit. Never infer a rate.
 export function parseRate(text:string):{numerator:bigint;denominator:bigint} {
-  if(!/^\d{1,9}(\.\d{1,12})?$/.test(text))throw new Error('Enter a positive exchange rate, with up to 12 decimal places.');
+  if(!/^\d{1,9}(\.\d{1,12})?$/.test(text))throw new Error(t('Enter a positive exchange rate, with up to 12 decimal places.'));
   const [whole,fraction='']=text.split('.');
   const numerator=BigInt(whole+fraction),denominator=10n**BigInt(fraction.length);
-  if(numerator===0n)throw new Error('The exchange rate must be greater than zero.');
+  if(numerator===0n)throw new Error(t('The exchange rate must be greater than zero.'));
   return {numerator,denominator};
 }
 export function convertMinor(amount:number,base:string,target:string,rate:string):bigint {
-  if(!Number.isSafeInteger(amount)||!supported.has(base)||!supported.has(target))throw new Error('Invalid currency amount.');
+  if(!Number.isSafeInteger(amount)||!supported.has(base)||!supported.has(target))throw new Error(t('Invalid currency amount.'));
   const {numerator,denominator}=parseRate(rate);
   const source=BigInt(amount),negative=source<0n;
   const n=(negative?-source:source)*numerator*10n**BigInt(currencyDigits(target));

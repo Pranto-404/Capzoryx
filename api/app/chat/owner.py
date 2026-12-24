@@ -47,7 +47,7 @@ BORROWED = re.compile(r'\b(?:loan|rin|flat|interest|sud|kisti)\b|ঋণ|লো�
 TOMORROW = re.compile(r'\b(?:tomorrow|agamikal|kal|kalke)\b|আগামীকাল|কাল(?:কে)?(?![\w\u0980-\u09ff])', re.I)
 DAY_AFTER = re.compile(r'\b(?:porshu|day after tomorrow)\b|পরশু', re.I)
 WHO_PAYS = re.compile(r'\b(?:ke|kara|ke ke)\b.{0,15}\btaka (?:dibe|debe|diben)\b|\bwho (?:will|is going to) pay\b(?! for)|(?:^|\s)(?:কে|কারা).{0,15}টাকা (?:দেবে|দিবে|দেবেন)', re.I)
-COMING = re.compile(r'\b(?:koto|kto) (?:taka )?(?:ashbe|asbe|pabo)\b|\bhow much\b.{0,25}\b(?:come in|coming in|receive|collect)\b|কত (?:টাকা )?(?:আসবে|পাব)', re.I)
+COMING = re.compile(r'\b(?:koto|kto) (?:taka )?(?:ashbe|asbe|pabo)\b|\bhow much\b.{0,25}\b(?:come in|coming in|receive|collect)\b|কত (?:টাকা )?(?:আসবে|পাব(?!ে))', re.I)
 MONTH_WORD = re.compile(r'\b(?:month|mash\w*|mas|30)\b|মাস|৩০', re.I)
 ON_DAY = re.compile(r'\b(\d{1,2}) ?(?:tarikh\w*|date)\b|(\d{1,2}) ?তারিখ|\bon the (\d{1,2})(?:st|nd|rd|th)\b', re.I)
 

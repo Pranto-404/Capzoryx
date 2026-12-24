@@ -40,7 +40,7 @@ export function client(token: string, signal: AbortSignal, onUnauthorized: () =>
       if (signal.aborted) throw error;
       const saved = installedApp && body === undefined ? recall<T>(path) : null;  // Installed app offline: the last data this screen loaded
       if (saved) { window.dispatchEvent(new CustomEvent('capzoryx:offline-data', {detail: saved.at})); return saved.data; }
-      throw new ApiError('CONNECTION_FAILED', 0, 'Could not reach the server. Check the connection and retry. A timed-out action may have completed; refresh before retrying.');
+      throw new ApiError('CONNECTION_FAILED', 0, t('Could not reach the server. Check the connection and retry. A timed-out action may have completed; refresh before retrying.'));
     }
     const data = await response.json().catch(() => null);
     // An old session must not sign out a newly mounted workspace after cancellation.
@@ -150,17 +150,17 @@ export async function accountRequest<T>(path:string, body?:unknown, signal?:Abor
     r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
   }catch(error){
     if(signal?.aborted)throw error;
-    throw new AuthError('Could not reach the server. Check your connection and try again.','CONNECTION_FAILED',0);
+    throw new AuthError(t('Could not reach the server. Check your connection and try again.'),'CONNECTION_FAILED',0);
   }
   const data=await r.json().catch(()=>null);
   if(!r.ok){
     const code=typeof data?.error?.code==='string'?data.error.code:'';
     // A bare 502/503/504 with no JSON error is the free server still waking behind the proxy, not a wrong password.
-    if(!code&&[502,503,504].includes(r.status))throw new AuthError('The server is waking up. Please try again in a moment.','SERVER_WAKING',r.status);
+    if(!code&&[502,503,504].includes(r.status))throw new AuthError(t('The server is waking up. Please try again in a moment.'),'SERVER_WAKING',r.status);
     const retryAfter=typeof data?.error?.retry_after==='number'?data.error.retry_after:0;
     throw new AuthError(friendly[code] || (r.status===422&&data?.error?.fields?.some((f:{field?:string})=>/email/.test(f.field||''))?'Enter a valid email address.':null) || (r.status===422?(data?.error?.fields?.some((f:{message?:string})=>/less common/i.test(f.message||''))?'That password is too easy to guess. Choose a longer, less predictable one that is not your username.':'Check your username and use a password of at least 8 characters.'):code.replaceAll('_',' ') || 'The server is unavailable. Please try again.'),code,r.status,retryAfter);
   }
-  if(data?.simulation_only!==true)throw new AuthError('Unexpected server response. Please try again.','INVALID_SERVER_RESPONSE',r.status);
+  if(data?.simulation_only!==true)throw new AuthError(t('Unexpected server response. Please try again.'),'INVALID_SERVER_RESPONSE',r.status);
   return data as T;
 }
 

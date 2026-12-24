@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from api.app import advisor, hisab_hosted, note_reader, read_cache, security as sec, voice_batch
+from api.app.assist import supplier_code
 from api.app.chat import brain, owner, understand
 from api.app.copilot.books import window_days
 from api.app.services.statements import parse_minor
@@ -216,3 +217,83 @@ def test_a_silent_model_is_not_blamed_on_the_question(world, monkeypatch):  # no
         ctx = Context(channel='web', chat_hash='x' * 64, business=member['business_id'], user=member['user_id'])
         reply = brain.ask_llm(db, ctx, 'Tell me something about penguins', 'en')
     assert not reply.understood and 'not answering just now' in reply.text
+
+
+def test_two_suppliers_with_bangla_names_stay_two_suppliers(world):  # noqa: F811
+    c = world[0]
+    signup(c, 'bangla_suppliers')
+    day = (datetime.now(DHAKA).date() - timedelta(days=1)).isoformat()
+    for number, name in enumerate(('রহিম স্টোর', 'করিম ট্রেডার্স')):
+        answer = record(c, day, kind='invoice', amount_minor=500000, vendor_id=supplier_code(name), invoice_number=f'বিল-{number}', due_on=day)
+        assert answer.status_code == 201, answer.text
+    saved = {row['vendor_id'] for row in c.get('/api/invoices').json()['invoices']}
+    assert saved == {'রহিম-স্টোর', 'করিম-ট্রেডার্স'}
+
+
+@pytest.mark.parametrize('name,code', [('Dhaka Packaging Ltd.', 'dhaka-packaging-ltd'), ('রহিম স্টোর', 'রহিম-স্টোর'),
+                                       ('করিম ট্রেডার্স (মিরপুর)', 'করিম-ট্রেডার্স-মিরপুর'), (' -- ', '')])
+def test_supplier_code_matches_the_web_app(name, code):
+    assert supplier_code(name) == code
+
+
+@pytest.mark.parametrize('bad', ['a b', '<x>', '-x', 'a\u202eb', ''])
+def test_a_supplier_code_is_still_checked(bad):
+    from pydantic import TypeAdapter, ValidationError
+    from api.app.contracts import VendorId
+    with pytest.raises(ValidationError):
+        TypeAdapter(VendorId).validate_python(bad)
+
+
+@pytest.mark.parametrize('note', ['আজ পৌনে দুই লাখ টাকা পেলাম', 'দেড় হাজার টাকা দিলাম', 'সাড়ে তিন হাজার টাকা পেলাম', 'I got 5000 taka'])
+def test_the_words_of_an_amount_are_not_a_description(note):
+    assert voice_batch._title(note) == ''
+
+
+def test_a_bill_number_in_bangla_is_saved_and_still_checked_for_duplicates(world):  # noqa: F811
+    c = world[0]
+    signup(c, 'bangla_number')
+    day = datetime.now(DHAKA).date().isoformat()
+    bill = dict(kind='invoice', vendor_id='রহিম-স্টোর', due_on=day)
+    assert record(c, day, amount_minor=800000, invoice_number='বিল-০০১', **bill).status_code == 201
+    assert record(c, day, amount_minor=900000, invoice_number='বিল-০০২', **bill).status_code == 201
+    assert record(c, day, amount_minor=700000, invoice_number='বিল ০০১', **bill).status_code == 422  # the same number, another amount
+    assert record(c, day, amount_minor=700000, invoice_number='--', **bill).status_code == 422
+
+
+def test_the_chat_answers_about_a_supplier_and_lists_the_open_bills(world, monkeypatch):  # noqa: F811
+    from api.app import security as sec
+    monkeypatch.setattr(sec, 'budget', lambda *a, **k: None)
+    monkeypatch.setattr(sec, 'budgets', lambda *a, **k: None)
+    c = world[0]
+    signup(c, 'bangla_chat')
+    day = datetime.now(DHAKA).date().isoformat()
+    record(c, day, kind='cash', direction='inflow', amount_minor=5000000)
+    for vendor, number, amount in (('রহিম-স্টোর', 'বিল-৭', 1245000), ('dhaka-power', 'DP-9', 300000)):
+        assert record(c, day, kind='invoice', vendor_id=vendor, invoice_number=number, amount_minor=amount, due_on=day).status_code == 201
+
+    def ask(text):
+        return c.post('/api/chat/message', json={'text': text}).json()['text'].translate(str.maketrans('০১২৩৪৫৬৭৮৯', '0123456789'))
+    for text in ('রহিম স্টোর কত টাকা পাবে?', 'রহিম স্টোর কত পাবে?', 'rohim store koto taka pabe', 'রহিম স্টোরকে কত দিতে হবে?'):
+        assert '12,450' in ask(text) and '3,000' not in ask(text), text
+    for text in ('কোন কোন বিল বাকি আছে?', 'কী কী বিল দিতে হবে?', 'ki ki bill dite hobe', 'kon kon bill baki ache'):
+        assert '12,450' in ask(text) and '3,000' in ask(text), text
+    assert 'Add records' in ask('বিল কীভাবে যোগ করব?')
+    assert 'Prepare payment' in ask('বিল পেজ কী?')
+    assert '12,450' not in ask('আমি কত টাকা পাব?')  # money coming in, not money owed
+
+
+@pytest.mark.parametrize('said,amount', [
+    ('এগারোশ', 1100), ('বারোশ', 1200), ('বারশ', 1200), ('পনেরোশো', 1500), ('পনেরশ', 1500), ('আঠারোশ', 1800), ('আঠার শ', 1800), ('উনিশশ', 1900),
+    ('পঁচিশশ', 2500), ('আঠারোশ পঞ্চাশ', 1850), ('এক হাজার পাঁচশ', 1500), ('পাঁচশ', 500), ('atharosho', 1800), ('ponerosho ponchash', 1550), ('barosho', 1200)])
+def test_hundreds_said_the_everyday_way(said, amount):
+    from api.app.voice_batch import split_note
+    drafts, _, _ = split_note(f'গতকাল চাল কিনলাম {said} টাকা', date(2026, 12, 25), 'BDT', 2, use_ai=False)
+    assert [d['amount_minor'] for d in drafts] == [amount * 100]
+
+
+def test_a_misheard_amount_is_asked_for_and_not_guessed():
+    from api.app.voice_batch import split_note
+    drafts, _, _ = split_note('গতকাল বিদ্যুৎ বিল দিয়েছি আঠার পঞ্চাশ টাকা', date(2026, 12, 25), 'BDT', 2, use_ai=False)
+    assert [d['amount_minor'] for d in drafts] == [0] and drafts[0]['needs_review']
+    drafts, _, _ = split_note('চার পাঁচ দিন আগে চাল কিনলাম পাঁচশ টাকা', date(2026, 12, 25), 'BDT', 2, use_ai=False)
+    assert [d['amount_minor'] for d in drafts] == [50000]

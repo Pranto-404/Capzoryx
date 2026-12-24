@@ -11,6 +11,13 @@ const money=new Set(rules.money),days=new Set(rules.days),counts=new Set(rules.c
 const digit=(word:string)=>word[0]>='0'&&word[0]<='9';
 const round=(value:number)=>Math.round(value*100)/100;
 
+/** "আঠার পঞ্চাশ টাকা": two numbers that cannot stand together, so part of the amount is missing. */
+const unclear=(all:string[])=>all.some((a,i)=>{
+  const b=all[i+1],after=all[i+2];
+  return b!==undefined&&after!==undefined&&has(small,a)&&has(small,b)&&!(small[a]>=20&&small[a]%10===0&&small[b]<10)
+    &&(money.has(after)||has(scales,after)||has(hundreds,after));
+});
+
 function numbers(tokens:string[]):Item[]{
   const out:Item[]=[];
   let i=0;
@@ -56,7 +63,9 @@ export function readNote(text:string):Read|null{
   if(text.length<4||text.length>300||text.includes('?'))return null;
   const plain=text.normalize('NFC').replace(/[০-৯]/g,c=>String(c.charCodeAt(0)-0x9e6)).toLowerCase()
     .replace(notAmounts,' ').replaceAll('৳',' taka ').replaceAll('/-',' taka ');
-  const items=numbers(plain.match(words)||[]),said:string[]=[];
+  const found:string[]=plain.match(words)||[];
+  if(unclear(found))return null;
+  const items=numbers(found),said:string[]=[];
   let amounts:{value:number;money:boolean}[]=[],things:number[]=[],wait:number|null=null;
   items.forEach((item,i)=>{
     const before=items[i-1],after=items[i+1];

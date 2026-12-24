@@ -5,6 +5,7 @@ import logging
 import json
 import time
 import re
+import unicodedata
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from fastapi import APIRouter, Depends
@@ -122,6 +123,15 @@ def ask(body: AskBody, actor=Depends(principal), db=Depends(db_connection)):
 
 
 # ---------- drafts ----------
+def supplier_code(name):
+    """The same rule as slug() in the web app: letters of every language stay, everything else becomes a dash."""
+    kept = ''.join(c if unicodedata.category(c)[0] in 'LMN' else '' if c in '\u200b\u200c\u200d\ufeff' else '-'
+                   for c in unicodedata.normalize('NFC', name).lower())
+    kept = re.sub(r'-+', '-', kept)
+    while kept and (kept[0] == '-' or unicodedata.category(kept[0])[0] == 'M'):kept = kept[1:]
+    return kept.strip('-')[:60].rstrip('-')
+
+
 def _text(value, limit):
     return re.sub(r'[\x00-\x1f\x7f]+', ' ', str(value or '')).strip()[:limit]
 
@@ -170,7 +180,7 @@ def normalize_draft(raw, workspace_currency, today):
     draft = dict(ok=True, kind=kind, amount_minor=minor, currency=currency, currency_mismatch=mismatch, workspace_currency=workspace_currency,
                  memo=memo, vendor_name=vendor_name, confidence=min(1.0, max(0.0, float(raw.get('confidence') or 0))) if isinstance(raw.get('confidence'), (int, float)) else None)
     if kind == 'invoice':
-        slug = re.sub(r'[^a-z0-9]+', '-', vendor_name.lower()).strip('-')[:60]
+        slug = supplier_code(vendor_name)
         if not slug:
             slug = 'unknown-vendor'
             warnings.append('Add the supplier name before saving.')

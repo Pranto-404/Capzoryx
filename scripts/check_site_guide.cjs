@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const esbuild=require('../web/node_modules/esbuild');
 const mod={exports:{}};
-vm.runInNewContext(esbuild.buildSync({entryPoints:['web/src/localAssistant.ts'],bundle:true,write:false,platform:'node',format:'cjs',target:'es2022'}).outputFiles[0].text,{module:mod,exports:mod.exports,TextEncoder,TextDecoder,console});
+vm.runInNewContext(esbuild.buildSync({entryPoints:['web/src/localAssistant.ts'],bundle:true,write:false,platform:'node',format:'cjs',target:'es2022'}).outputFiles[0].text,{module:mod,exports:mod.exports,process,navigator:{language:'en'},TextEncoder,TextDecoder,console});
 const {localAnswer}=mod.exports;
 const ctx={snapshot:null,forecast:null,week:null,invoices:[],events:[]};
 const cases=[
