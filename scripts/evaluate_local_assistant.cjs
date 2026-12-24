@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const esbuild = require('../web/node_modules/esbuild');
 const mod = { exports: {} };
 vm.runInNewContext(esbuild.buildSync({ entryPoints: ['web/src/localAssistant.ts'], bundle: true, write: false, platform: 'node', format: 'cjs', target: 'es2022' }).outputFiles[0].text,
-  { module: mod, exports: mod.exports, require, console, TextEncoder, TextDecoder });
+  { module: mod, exports: mod.exports, process, navigator: { language: 'en' }, require, console, TextEncoder, TextDecoder });
 const { localAnswer } = mod.exports;
 
 const snapshot = { currency: 'BDT', as_of: '2026-10-19', balance_minor: 15000000, income_minor: 5000000, expenses_minor: 2000000, opening_balance_minor: 12000000, source_ids: ['opening', 'cash-1'], dataset_sha256: 'a'.repeat(64), assumptions: [] };
