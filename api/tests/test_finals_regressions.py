@@ -197,3 +197,9 @@ def test_advice_questions_and_spoken_amounts():
         assert brain.HOW_TO.search(text)
     assert not brain.HOW_TO.search('how much did my sales increase')
     assert owner.amount('can I spend two lakh on stock?') == 200_000 and owner.amount('can I hire one person?') is None
+
+
+def test_bangla_overdue_question_and_clean_descriptions():
+    asked = understand.parse('কোন বিলগুলোর মেয়াদ পার হয়ে গেছে?')
+    assert asked.topic == 'payables' and asked.overdue
+    assert voice_batch.FILLER.sub(' ', '২০০০ টাকার বিক্রি').split() == ['২০০০', 'বিক্রি']

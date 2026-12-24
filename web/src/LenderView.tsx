@@ -14,11 +14,8 @@ const CHECKS:Record<string,string>={steady_receipts:T('Money coming in is steady
   few_loss_months:T('At most one full month spent more than it took in'),no_shortfall_30d:T('Cash stays above the owner’s reserve for the next 30 days'),bills_paid_on_time:T('Overdue supplier bills are small')};
 const BANDS:Record<string,string>={A:T('Passes every check'),B:T('Passes four of five checks'),C:T('Passes two or three of five checks'),D:T('Passes one check or none'),N:T('Fewer than three full months of records, so no band yet')};
 
-function takeKey(){
-  const hash=location.hash.slice(1);
-  if(hash)history.replaceState(null,'',location.pathname);
-  try{const key=decodeURIComponent(hash);return KEY.test(key)?key:'';}catch{return '';}
-}
+// React may throw a first render away while the language file loads, so the address is only read here and cleared after mounting.
+function readKey(){try{const key=decodeURIComponent(location.hash.slice(1));return KEY.test(key)?key:'';}catch{return '';}}
 
 const VERDICTS:Record<Verdict,[string,string]>={
   fits:[T('Fits'),T('The instalment is inside the safe amount, at least four of five checks pass, and nothing warns against it.')],
@@ -42,7 +39,8 @@ const currencyOf=(r:Report)=>(r.credit_profile||r.monthly_cash_flow||r.obligatio
 export default function LenderView(){
   const {code}=useI18n();
   // /lender#sample opens the made-up desk, for anyone who wants to see it without a key.
-  const [demo]=useState(()=>location.hash==='#sample');const [first]=useState(takeKey);
+  const [demo]=useState(()=>location.hash==='#sample');const [first]=useState(readKey);
+  useEffect(()=>{if(location.hash)history.replaceState(null,'',location.pathname);},[]);
   const [shops,setShops]=useState<Shop[]>(()=>{if(demo)return madeUp();const saved=readSaved();return first&&!saved.some(s=>s.key===first)?[{id:first,key:first,name:t('Shop {n}',{n:saved.length+1})},...saved]:saved;});
   const [open,setOpen]=useState(first);const [sample,setSample]=useState(demo);
   const [keep,setKeep]=useState(()=>readSaved().length>0);

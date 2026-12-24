@@ -69,7 +69,7 @@ TOPICS = {
     'payables': {
         'owe': 3, 'payable': 3, 'payables': 3, 'bill': 2, 'bills': 2.5, 'supplier': 2, 'suppliers': 2, 'vendor': 2,
         'vendors': 2, 'creditor': 2, 'creditors': 2, 'dena': 3, 'deno': 2, 'dite': 1.5, 'deya': 1.5,
-        'বিল': 2.5, 'দেনা': 3, 'দিতে': 1.5, 'সাপ্লায়ার': 2, 'সাপ্লাইয়ার': 2, 'পাওনাদার': 3,
+        'বিল': 2.5, 'বিলের': 2.5, 'বিলগুলো': 2.5, 'বিলগুলোর': 2.5, 'দেনা': 3, 'দিতে': 1.5, 'সাপ্লায়ার': 2, 'সাপ্লাইয়ার': 2, 'পাওনাদার': 3,
     },
     'receivables': {
         'receivable': 3, 'receivables': 3, 'owed': 3, 'owes': 3, 'debtor': 3, 'debtors': 3, 'customer': 2,
@@ -276,7 +276,7 @@ def parse(text):
         recent = RECENT.search(text.translate(BANGLA_DIGITS))
         if recent and 1 <= int(recent[1] or recent[2]) <= 366:
             parsed.window = f'd{int(recent[1] or recent[2])}'
-    parsed.overdue = any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
+    parsed.overdue = has_phrase(normalized, 'মেয়াদ পার') or any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
         or has_phrase(normalized, 'past due')
     parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke')
     parsed.question = bool(QUESTION.search(text))

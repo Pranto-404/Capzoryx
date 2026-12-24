@@ -368,7 +368,7 @@ CURRENCY_WORDS = {
     'INR': r'₹|\b(?:inr|indian\s+rupees?)\b',
 }
 DOLLAR_CURRENCIES = {'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'}
-FILLER = re.compile(r'\b(?:i|me|us|gave|gives?|today|yesterday|aj|ajke|kal|gotokal|dise|dilo|diyeche|taka|tk|bdt|hundred|january|february|march|april|june|july|august|september|october|november|december|dilam|diyechi|disi|pelam|pailam|paichi|paisi|e|te|theke|ke|r|ar|and|then|tarpor)\b|টাকা|দিলাম|পেলাম|থেকে|গতকাল|(?<![\u0980-\u09ff])আজ(?:কে)?(?![\u0980-\u09ff])|দিয়েছে|দিসে|দিছে', re.I)
+FILLER = re.compile(r'\b(?:i|me|us|gave|gives?|today|yesterday|aj|ajke|kal|gotokal|dise|dilo|diyeche|taka|tk|bdt|hundred|january|february|march|april|june|july|august|september|october|november|december|dilam|diyechi|disi|pelam|pailam|paichi|paisi|e|te|theke|ke|r|ar|and|then|tarpor)\b|(?<![\u0980-\u09ff])টাকা(?:র|য়|য়|টা)?(?![\u0980-\u09ff])|দিলাম|পেলাম|থেকে|গতকাল|(?<![\u0980-\u09ff])আজ(?:কে)?(?![\u0980-\u09ff])|দিয়েছে|দিসে|দিছে', re.I)
 
 
 # "sold 3 shirts 2400 taka": a small bare number right after the verb counts things; the money comes later.
