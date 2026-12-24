@@ -32,13 +32,13 @@ export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVend
   async function save(){
     setError('');
     try{
-      const minor=parseMinor(amount,currency);if(minor<=0)throw new Error('Amount must be greater than zero.');
+      const minor=parseMinor(amount,currency);if(minor<=0)throw new Error(t('Amount must be greater than zero.'));
       let fields:Record<string,unknown>;
       if(kind==='invoice'){
-        const id=slug(vendor);if(!id)throw new Error('Enter the supplier name.');
-        if(!number.trim())throw new Error('Enter the invoice number.');
-        if(date>today)throw new Error('The bill date cannot be in the future.');
-        if(due<date)throw new Error('The due date cannot be before the bill date.');
+        const id=slug(vendor);if(!id)throw new Error(t('Enter the supplier name.'));
+        if(!number.trim())throw new Error(t('Enter the invoice number.'));
+        if(date>today)throw new Error(t('The bill date cannot be in the future.'));
+        if(due<date)throw new Error(t('The due date cannot be before the bill date.'));
         fields={kind:'invoice',amount_minor:minor,effective_on:date,vendor_id:id,invoice_number:number.trim(),due_on:due,memo:memo.slice(0,2000),trust_vendor:canTrustVendor&&allow};
       }else{
         const effective=date>today&&status==='cleared'?'scheduled':status;

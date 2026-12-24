@@ -33,7 +33,10 @@ from api.app import security as sec
 from api.app.accounts import today_bd
 from api.app.contracts import Contract
 from api.app.currencies import CURRENCIES
+from api.app.note_reader import HUNDREDS as NOTE_HUNDREDS
+from api.app.note_reader import SMALL as NOTE_SMALL
 from api.app.note_reader import read as read_note
+from api.app.note_reader import unclear
 from api.app.routes import db_connection, principal
 
 log = logging.getLogger(__name__)
@@ -89,6 +92,11 @@ for i, forms in enumerate(['ek', 'du dui', 'tin', 'char', 'pach panch', 'choy ch
 for form, value in (('দেড়শ', 150), ('দেড়শো', 150), ('আড়াইশ', 250), ('আড়াইশো', 250), ('dersho', 150), ('dershow', 150), ('deersho', 150),
                     ('araisho', 250), ('araishow', 250), ('adaisho', 250)):
     _HUNDREDS[unicodedata.normalize('NFC', form)] = value
+for word, value in NOTE_HUNDREDS.items():
+    _HUNDREDS.setdefault(word, value)
+for word, value in NOTE_SMALL.items():
+    if not word.isascii():  # Bangla spellings such as পনের and আঠার
+        _SMALL.setdefault(word, value)
 HUNDRED = {'hundred', 'শ', 'শো', 'শত', 'sho', 'shoto'}
 SCALES = {'thousand': 1000, 'হাজার': 1000, 'hajar': 1000, 'hazar': 1000, 'k': 1000,
           'lakh': 100_000, 'lac': 100_000, 'lakhs': 100_000, 'লাখ': 100_000, 'লক্ষ': 100_000,
@@ -514,10 +522,16 @@ def _only_a_total(part):
     return bool(rest & {_norm(w) for w in ('mot', 'total', 'altogether', 'মোট', 'মিলিয়ে', 'mile', 'miliye', 'মিলে')}) and rest <= SUM_WORDS
 
 
+# Words that belong to an amount or only say that money moved. A label made of them tells the owner nothing.
+_NOT_A_LABEL = {unicodedata.normalize('NFC', w) for w in ('got', 'paid', 'received', 'half', 'and', 'a', 'পেয়েছি', 'পেয়েছি', 'দিয়েছি', 'দিয়েছি', 'কাছ')} | set(HALF_MORE) | {
+    unicodedata.normalize('NFC', w) for w in FRACTIONS}
+
+
 def _title(part):
     """A short label from the words of the part: numbers, days and filler removed."""
     words = [w for w in re.split(r'\s+', FILLER.sub(' ', part)) if w and not any(ch.isdigit() for ch in w.translate(BN_DIGITS))
-             and _weekday(w) is None and w.casefold() not in _SMALL and w.casefold() not in SCALES and w.casefold() not in _HUNDREDS]
+             and _weekday(w) is None and w.casefold() not in _SMALL and w.casefold() not in SCALES and w.casefold() not in _HUNDREDS
+             and unicodedata.normalize('NFC', w.casefold()) not in _NOT_A_LABEL]
     return ' '.join(words[:5])[:40].strip(' ,.-') or ''
 
 
@@ -788,6 +802,9 @@ def split_note(transcript, today, currency, digits, *, use_ai=True, deadline=Non
             if _has_unreadable_amount_tail(parts[draft['_position']]):
                 draft['amount_minor'] = 0
                 draft['warnings'].append('Part of the amount is unclear. Enter the amount you heard.')
+        if draft['amount_minor'] and unclear(parts[draft['_position']]):
+            draft['amount_minor'], draft['needs_review'] = 0, True
+            draft['warnings'].append('Part of the amount is unclear. Enter the amount you heard.')
         del draft['_position']
     return drafts[:MAX_ENTRIES], dropped, method
 

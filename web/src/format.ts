@@ -19,12 +19,12 @@ export const shortDate=(iso:string)=>{const d=new Date(iso+'T00:00:00');return N
 export const todayIso=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 
 async function loadBitmap(file:File):Promise<ImageBitmap>{
-  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)&&!/\.(jpe?g|png|webp)$/i.test(file.name))throw new Error('Use a JPG, PNG or WebP photo.');
-  try{return await createImageBitmap(file);}catch{throw new Error('That picture could not be opened. Try a JPG or PNG.');}
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)&&!/\.(jpe?g|png|webp)$/i.test(file.name))throw new Error(t('Use a JPG, PNG or WebP photo.'));
+  try{return await createImageBitmap(file);}catch{throw new Error(t('That picture could not be opened. Try a JPG or PNG.'));}
 }
 function toJpeg(bitmap:ImageBitmap,width:number,height:number,quality:number):string{
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('This browser cannot prepare the picture.');
+  const ctx=canvas.getContext('2d');if(!ctx)throw new Error(t('This browser cannot prepare the picture.'));
   ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
   return canvas.toDataURL('image/jpeg',quality);
 }
@@ -39,7 +39,7 @@ export async function prepareDocumentPhoto(file:File,maxSide=1800,maxBytes=1_000
     for(const q of [0.85,0.72,0.6]){const url=toJpeg(bitmap,w,h,q);if(bytesOf(url)<=maxBytes){bitmap.close();return url;}}
     scale*=0.8;
   }
-  bitmap.close();throw new Error('That photo is too large. Try a smaller picture.');
+  bitmap.close();throw new Error(t('That photo is too large. Try a smaller picture.'));
 }
 
 /** Centre-crops to a small square for the profile picture. */
@@ -47,8 +47,8 @@ export async function prepareAvatar(file:File,size=256):Promise<string>{
   const bitmap=await loadBitmap(file);
   const side=Math.min(bitmap.width,bitmap.height);
   const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
-  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('This browser cannot prepare the picture.');
+  const ctx=canvas.getContext('2d');if(!ctx)throw new Error(t('This browser cannot prepare the picture.'));
   ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,size,size);bitmap.close();
   for(const q of [0.9,0.8,0.7,0.6]){const url=canvas.toDataURL('image/jpeg',q);if(bytesOf(url)<=150_000)return url;}
-  throw new Error('That picture is too detailed. Try another one.');
+  throw new Error(t('That picture is too detailed. Try another one.'));
 }

@@ -11,9 +11,9 @@ const warnings:Record<string,string>={QUOTE_OLDER_THAN_30_DAYS:T('Quote is more 
 const pct=(bps:number)=>(bps/100).toFixed(2)+'%';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function parseRate(text:string){
-  if(!/^\d{1,3}(\.\d{1,2})?$/.test(text.trim()))throw new Error('Enter the quoted rate as a percentage with at most two decimals, e.g. 12.5');
+  if(!/^\d{1,3}(\.\d{1,2})?$/.test(text.trim()))throw new Error(t('Enter the quoted rate as a percentage with at most two decimals, e.g. 12.5'));
   const [whole,fraction='']=text.trim().split('.');const bps=Number(whole)*100+Number(fraction.padEnd(2,'0'));
-  if(bps>20000)throw new Error('Rates above 200% are not supported. Check the quote.');
+  if(bps>20000)throw new Error(t('Rates above 200% are not supported. Check the quote.'));
   return bps;
 }
 const kinds=['term_loan','working_capital_line','invoice_financing','equipment_loan','other','murabaha'];
@@ -50,13 +50,13 @@ export function Financing({snapshot,forecast,session,request}:{snapshot:Snapshot
     setUnit(terms.unit||'months');setRepayment(terms.repayment||'');setSource('');setQuotedOn('');setFromReader(true);setError('');
   }
   function add(e:FormEvent){e.preventDefault();setError('');try{
-    const length=Number(term);if(!Number.isInteger(length)||length<1)throw new Error('Enter a whole-number term.');
-    const term_days=unit==='months'?length*30:length;if(term_days>1825)throw new Error('Terms up to five years are supported.');
-    if(repayment==='equal_installments'&&unit!=='months')throw new Error('Monthly installments need a term in months.');
-    if(repayment==='equal_installments'&&length>60)throw new Error('Up to 60 monthly installments are supported.');
-    const principal_minor=parseMinor(amount);if(principal_minor<=0)throw new Error('Amount must be greater than zero.');
-    const upfront_fee_minor=parseMinor(fee||'0');if(upfront_fee_minor>=principal_minor)throw new Error('Fees must be less than the amount.');
-    if(quotes.length>=10)throw new Error('Compare up to 10 quotes at a time. Remove one first.');
+    const length=Number(term);if(!Number.isInteger(length)||length<1)throw new Error(t('Enter a whole-number term.'));
+    const term_days=unit==='months'?length*30:length;if(term_days>1825)throw new Error(t('Terms up to five years are supported.'));
+    if(repayment==='equal_installments'&&unit!=='months')throw new Error(t('Monthly installments need a term in months.'));
+    if(repayment==='equal_installments'&&length>60)throw new Error(t('Up to 60 monthly installments are supported.'));
+    const principal_minor=parseMinor(amount);if(principal_minor<=0)throw new Error(t('Amount must be greater than zero.'));
+    const upfront_fee_minor=parseMinor(fee||'0');if(upfront_fee_minor>=principal_minor)throw new Error(t('Fees must be less than the amount.'));
+    if(quotes.length>=10)throw new Error(t('Compare up to 10 quotes at a time. Remove one first.'));
     const asset=product==='murabaha';
     if(!repayment||(!asset&&!rateType))throw new Error(t('Choose the repayment terms and rate basis.'));
     if(fromReader&&!fee.trim())throw new Error(t('Enter the upfront fee from the offer, including zero.'));
@@ -68,7 +68,7 @@ export function Financing({snapshot,forecast,session,request}:{snapshot:Snapshot
   }catch(err){setError(err instanceof Error?err.message:'Check the quote details.');}}
   async function analyze(){if(!snapshot||busy)return;setBusy(true);setError('');try{
     const valid=quotes.filter(q=>q.currency===currency);
-    if(valid.length!==quotes.length)throw new Error('Some saved quotes use a different currency. Remove them first.');
+    if(valid.length!==quotes.length)throw new Error(t('Some saved quotes use a different currency. Remove them first.'));
     setResult(await request<FinancingMatch>('/financing/match',{as_of:snapshot.as_of,quotes:valid}));
   }catch(err){setError(err instanceof Error?err.message:'Analysis failed. Refresh and retry.');}finally{setBusy(false);}}
   const best=result?.quotes.find(q=>q.quote_id===result.best_match_quote_id);

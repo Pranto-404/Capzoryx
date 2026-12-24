@@ -21,6 +21,9 @@ const hundreds=new Map<string,number>();
 for(const [index,forms] of ['এক','দুই দু','তিন','চার','পাঁচ','ছয় ছ','সাত','আট','নয়'].entries()){
   for(const form of forms.split(' '))for(const ending of ['শ','শো','শত'])hundreds.set((form+ending).normalize('NFC'),(index+1)*100);
 }
+// "আঠারোশ" is 1,800: people count in hundreds up to 9,900.
+for(const [word,amount] of [...numbers,['এগার',11],['বার',12],['তের',13],['পনের',15],['ষোল',16],['সতের',17],['আঠার',18]] as [string,number][])
+  if(amount>10&&amount%10&&/[\u0980-\u09ff]/.test(word))for(const ending of ['শ','শো','শত'])hundreds.set((word+ending).normalize('NFC'),amount*100);
 const hundred=new Set(['hundred','শ','শো','শত']);
 const thousand=new Set(['thousand','হাজার']);
 const currencyNames:Record<string,string>={'টাকা':'BDT','taka':'BDT','bdt':'BDT','dollar':'USD','dollars':'USD',
@@ -39,7 +42,7 @@ function group(words:string[]):number {
   let base=hundreds.get(words[0])??0;
   let tail=words;
   if(base)tail=words.slice(1);
-  else if(hundred.has(words[1])&&value(words[0])>=1&&value(words[0])<=9){
+  else if(hundred.has(words[1])&&value(words[0])%10){
     base=value(words[0])*100;tail=words.slice(2);
   }
   if(base&&!tail.length)return base;

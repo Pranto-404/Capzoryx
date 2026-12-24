@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import Field
 
 from api.app import security as sec
-from api.app.contracts import Contract, Currency, ISODate, PositiveMinor, RecordId
+from api.app.contracts import Contract, Currency, ISODate, PositiveMinor, RecordId, VendorId
 from api.app.inputs import InputRecord, append_record
 from api.app.receivables import Receipt, Receivable, add_receivable, owner_transaction, save_once, settle
 from api.app.routes import db_connection, principal
@@ -29,7 +29,7 @@ class KhataRow(Contract):
     customer_id: RecordId | None=None
     receivable_id: RecordId | None=None
     due_on: ISODate | None=None
-    vendor_id: RecordId | None=None
+    vendor_id: VendorId | None=None
     number: str | None=Field(default=None,min_length=1,max_length=80)
 
 

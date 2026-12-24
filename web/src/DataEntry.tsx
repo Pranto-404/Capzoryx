@@ -15,7 +15,7 @@ export function DataEntry({events,session,revision,snapshot,busy,submit}:{events
   const canAddRecords=owner||session.role==='bookkeeper';
   const pending=useRef<{signature:string;id:string}|null>(null);
   async function save(e:FormEvent){e.preventDefault();setError('');try{
-    const minor=parseMinor(amount);if(minor<=0)throw new Error('Amount must be greater than zero.');if(kind==='invoice'&&!slug(vendor))throw new Error('Enter the supplier name.');
+    const minor=parseMinor(amount);if(minor<=0)throw new Error(t('Amount must be greater than zero.'));if(kind==='invoice'&&!slug(vendor))throw new Error(t('Enter the supplier name.'));
     const fields={expected_revision:revision,kind,amount_minor:minor,effective_on:date,...(kind==='cash'?{direction,status,memo}:{vendor_id:slug(vendor),invoice_number:number,due_on:due,memo,trust_vendor:owner&&trust})};
     const signature=JSON.stringify(fields);if(pending.current?.signature!==signature)pending.current={signature,id:crypto.randomUUID()};
     await submit({...fields,request_id:pending.current.id});

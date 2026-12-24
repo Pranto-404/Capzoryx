@@ -126,7 +126,7 @@ export default function App() {
     channel.onmessage=event=>{if(event.data==='logout'){noteSignedIn(false);forgetAll();setAuth(null);setRecoveryCode('');}};
     return ()=>channel.close();
   },[]);
-  function expired(){noteSignedIn(false);forgetAll();void window.capzoryxStore.setScope(null).catch(()=>{});setAuth(null);setError('Your session ended. Sign in again to continue.');}
+  function expired(){noteSignedIn(false);forgetAll();void window.capzoryxStore.setScope(null).catch(()=>{});setAuth(null);setError(t('Your session ended. Sign in again to continue.'));}
   const waiting=online&&!auth&&checking;
   const firstScreen=capture||(auth?portal?.employee===true:!waiting);
   useEffect(()=>{if(firstScreen)bootReady();},[firstScreen]);

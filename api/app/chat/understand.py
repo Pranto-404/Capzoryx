@@ -44,6 +44,7 @@ PHRASE_BOOST = (
     ('পুরো হিসাব', 'summary', 2), ('hisab janate chai', 'summary', 2), ('hisab jante chai', 'summary', 2),
     ('dokaner obostha', 'summary', 3), ('dokaner ki obostha', 'summary', 3), ('dokan kemon', 'summary', 3), ('দোকানের অবস্থা', 'summary', 3), ('দোকানের কী অবস্থা', 'summary', 3),
     ('ajker hisab', 'summary', 3), ('আজকের হিসাব', 'summary', 3),
+    ('koto taka pabe', 'payables', 4), ('koto pabe', 'payables', 4), ('কত টাকা পাবে', 'payables', 4), ('কত পাবে', 'payables', 4),
     ('ke ke taka pabe', 'payables', 4), ('ke taka pabe', 'payables', 4), ('কে কে টাকা পাবে', 'payables', 4), ('কে টাকা পাবে', 'payables', 4),
     ('kake taka dite', 'payables', 4), ('kake taka debo', 'payables', 4), ('kake taka dibo', 'payables', 4), ('কাকে টাকা দেব', 'payables', 4), ('কাকে টাকা দিতে', 'payables', 4),
     ('taka elo', 'income', 3), ('taka ashlo', 'income', 3), ('taka aslo', 'income', 3), ('টাকা এলো', 'income', 3), ('টাকা এল', 'income', 3), ('টাকা আসলো', 'income', 3), ('টাকা আসল', 'income', 3),
@@ -244,6 +245,10 @@ def topic_scores(tokens):
     return scores
 
 
+# "Which bills", not "how do bills work".
+WHICH_BILLS = re.compile(r'(?:\bki ki|(?<![ঀ-৿])(?:কী কী|কি কি)) (?=bill?s?\b|বিল)', re.I)
+
+
 def parse(text):
     normalized = normalize(text)
     tokens = normalized.split()
@@ -278,7 +283,7 @@ def parse(text):
             parsed.window = f'd{int(recent[1] or recent[2])}'
     parsed.overdue = has_phrase(normalized, 'মেয়াদ পার') or any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
         or has_phrase(normalized, 'past due')
-    parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke')
+    parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke') or bool(WHICH_BILLS.search(text))
     parsed.question = bool(QUESTION.search(text))
     parsed.record_like = bool(RECORD_VERB.search(text.strip(' .।!')) and HAS_AMOUNT.search(normalized))
     scores = topic_scores(tokens)
@@ -303,6 +308,7 @@ def parse(text):
             parsed.topic = 'forecast'
     if not FIGURE_QUESTION.search(text) and not parsed.record_like:  # "how much…" is always about the books
         from api.app.chat.guide import HOW_WORDS, match
+        text = WHICH_BILLS.sub('', text)
         guide = match(normalized, tokens, text)
         # A how-to word wins over a books topic ("bill kivabe add korbo"); otherwise the books answer first.
         how = ASKING.sub('', text) if parsed.topic not in (None, 'summary') and MINE.search(text) else text

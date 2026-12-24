@@ -3,12 +3,20 @@ import type {Draft} from './types';
 import {t} from './i18n';
 import {todayIso} from './format';
 
+export const mostlyBangla = (text:string) => (text.match(/[\u0985-\u09b9]/g)?.length || 0) > 2 * (text.match(/[a-z]/gi)?.length || 0);
+
 export async function readPhotoText(image:string|File, language:string):Promise<string> {
   const {createWorker, OEM} = await import('tesseract.js');
   const worker = await createWorker(language === 'bn' ? 'ben+eng' : 'eng', OEM.LSTM_ONLY, {
     workerPath:'/ocr/worker.min.js', corePath:'/ocr/core.wasm.js', langPath:'/ocr', workerBlobURL:false
   });
-  try {return (await worker.recognize(image)).data.text;}
+  try {
+    const text = (await worker.recognize(image)).data.text;
+    if (language !== 'bn' || !mostlyBangla(text)) return text;
+    // Read together with English, Bangla digits turn into the English ones they look like: ৪,৭০০ came back as 8,400.
+    await worker.reinitialize('ben', OEM.LSTM_ONLY);
+    return (await worker.recognize(image)).data.text;
+  }
   finally {await worker.terminate();}
 }
 
@@ -46,11 +54,13 @@ const TOTAL=/(?<![a-z])(?:grand\s+total|net\s+total|total\s+paid|total\s+payable
 const SUB=/(?:sub\s*-?\s*total|vat|tax|discount|ছাড়|ভ্যাট)\s*$/i;
 
 export function draftFromBill(text:string, currency:string):Draft|null {
-  const normalized = text.normalize('NFC').replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)));
+  const normalized = text.normalize('NFC').replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)))
+    .replace(/(\d) ?, ?(?=(?:\d{2} ?, ?)*\d{3}(?!\d))/g, '$1,');  // a photo often splits one number: "12, 850"
   const amounts = new Map<number,number>();  // amount -> how strongly it was labelled as the total
   for (const match of normalized.matchAll(TOTAL)) {
     const before = normalized.slice(Math.max(0, match.index! - 12), match.index!);
     if (SUB.test(before + match[0].split(/\s/)[0]) || /sub\s*-?\s*$/i.test(before)) continue;
+    if (match[1].endsWith(',')) continue;  // the rest of the number was not read
     let minor:number;
     try {minor = parseMinor(match[1].replaceAll(',',''), currency);} catch {continue;}
     if (minor <= 0) continue;

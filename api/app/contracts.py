@@ -24,6 +24,8 @@ def valid_currency(value):
 
 Currency = Annotated[str, BeforeValidator(valid_currency)]
 RecordId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$")]
+# A supplier is known by its name, so the letters of every language count: রহিম-স্টোর is not the same supplier as করিম-ট্রেডার্স.
+VendorId = Annotated[str, Field(pattern=r"^[\p{L}\p{N}][\p{L}\p{M}\p{N}_.:-]{0,79}$")]
 
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -31,7 +33,7 @@ class Contract(BaseModel):
 class InvoiceInput(Contract):
     source_record_id: RecordId
     invoice_id: RecordId
-    vendor_id: RecordId
+    vendor_id: VendorId
     invoice_number: Annotated[str, Field(min_length=1, max_length=80)]
     issued_on: ISODate
     due_on: ISODate

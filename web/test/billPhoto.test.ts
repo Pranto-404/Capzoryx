@@ -1,6 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 vi.mock('../src/i18n',()=>({t:(s:string)=>s,T:(s:string)=>s}));
-import {draftFromBill} from '../src/billPhoto';
+import {draftFromBill, mostlyBangla} from '../src/billPhoto';
 
 describe('reading a bill photo on the device',()=>{
   it('reads a paid receipt with "Total Paid", its date and number',()=>{
@@ -25,4 +25,17 @@ describe('reading a bill photo on the device',()=>{
     expect(d.effective_on).toBe('2026-11-20');expect(d.kind==='invoice'&&d.due_on).toBe('2026-11-30');
     expect(draftFromBill('Date 31/02/2026 Total 1,200','BDT')!.warnings).toContain('No date was found on the bill, so today is used.');
   });
+});
+
+it('a bill mostly in Bangla is read again with the Bangla reader', () => {
+  expect(mostlyBangla('বিল নং: ১২৫ চাল ৫০ কেজি So TE মোট: 8,400 টাকা')).toBe(true);
+  expect(mostlyBangla('Dhaka Packaging Ltd. Grand Total: BDT 12,450.00')).toBe(false);
+  expect(mostlyBangla('Invoice DP-2291 ঢাকা Grand Total 12,450')).toBe(false);
+});
+it('a number split by the photo reader is joined, and half a number is never used', () => {
+  expect(draftFromBill('মোট: ১২, ৮৫০ টাকা','BDT')?.amount_minor).toBe(1285000);
+  expect(draftFromBill('মোট: ১, ৭৫, ০০০ টাকা','BDT')?.amount_minor).toBe(17500000);
+  expect(draftFromBill('Grand Total: BDT 9 ,450.00','BDT')?.amount_minor).toBe(945000);
+  expect(draftFromBill('মোট: ১২, টাকা','BDT')).toBeNull();
+  expect(draftFromBill('Total: 500, 12 items','BDT')?.amount_minor).not.toBe(5001200);
 });

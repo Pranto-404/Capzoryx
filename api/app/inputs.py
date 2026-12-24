@@ -9,7 +9,7 @@ from pydantic import Field
 from api.app import security as sec
 from api.app.services import record_notes
 from api.app.accounts import today_bd
-from api.app.contracts import Contract, Minor, PositiveMinor, ISODate, RecordId, Currency
+from api.app.contracts import Contract, Minor, PositiveMinor, ISODate, RecordId, VendorId, Currency
 from api.app.routes import db_connection, principal
 from api.app.services.finance import validated, fingerprint, snapshot
 
@@ -25,7 +25,7 @@ class RecordFields(Contract):
     effective_on: ISODate
     direction: Literal['inflow','outflow'] = 'inflow'
     status: Literal['cleared','scheduled'] = 'cleared'
-    vendor_id: RecordId | None = None
+    vendor_id: VendorId | None = None
     invoice_number: str | None = Field(default=None,min_length=1,max_length=80)
     due_on: ISODate | None = None
     memo: str = Field(default='',max_length=2000)
@@ -190,7 +190,7 @@ def import_initial(body:Dataset,actor=Depends(principal),db=Depends(db_connectio
 
 
 class VendorPermission(Contract):
-    vendor_id: RecordId
+    vendor_id: VendorId
     enabled: bool = Field(strict=True)
 
 @router.post('/workspace/vendor-permission')

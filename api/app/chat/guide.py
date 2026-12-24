@@ -6,7 +6,7 @@ web assistant shows an "Open …" button for the page; chat apps get the path in
 import re
 
 HOW_WORDS = re.compile(r'\b(?:how|where|what is|what are|what does|why|can (?:i|my|a)|delete my|kivabe|kibhabe|kemne|kemone|kothay|koi|ki|'
-                       r'keno|shikhao|bujhiye|explain)\b|কীভাবে|কিভাবে|কোথায়|কোথায়|কী|কি|কেন|বুঝিয়ে|বুঝিয়ে', re.I)
+                       r'keno|shikhao|bujhiye|explain)\b|কীভাবে|কিভাবে|কোথায়|কোথায়|(?<![ঀ-৿])(?:কী|কি)|কেন|বুঝিয়ে|বুঝিয়ে', re.I)
 HOWTO = re.compile(HOW_WORDS.pattern + r'|\b(?:korbo|kori|korte|chai|nibo|diye|kaj kore|likhe d(?:ao|in|en))\b|লিখে (?:দাও|দিন)|[?？]|করব|চাই', re.I)
 GENERIC = ('add_record', 'invoices')  # broad guides lose ties to specific ones such as voice or khata
 
