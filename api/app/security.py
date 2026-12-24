@@ -422,6 +422,9 @@ def runtime_dataset(db, business_id, *, verified_history=None):
     db.row_factory=sqlite3.Row
     postings=db.execute('SELECT * FROM postings WHERE business_id=? ORDER BY created_at,posting_id',(business_id,)).fetchall()
     raw=ds.model_dump(mode='json')
+    if ds.opening_source_id=='opening-zero':  # a real shop's books are read as of today, not as of the last entry
+        from api.app.accounts import today_bd
+        raw['as_of']=max(ds.as_of,today_bd()).isoformat()
     from api.app.services.cash_corrections import effective_events
     effective_events(db, business_id, raw, verified_history)
     for posting in postings:
@@ -435,7 +438,7 @@ def runtime_dataset(db, business_id, *, verified_history=None):
         day=datetime.fromtimestamp(posting['created_at'],timezone(timedelta(hours=6))).date()
         raw['as_of']=max(raw['as_of'],day.isoformat())
         identity='posted-'+posting['posting_id']
-        raw['events'].append(dict(source_record_id=identity,event_id=identity,direction='outflow',status='cleared',effective_on=max(ds.as_of,day).isoformat(),amount_minor=payload['amount_minor'],currency=ds.currency,invoice_id=invoice.invoice_id))
+        raw['events'].append(dict(source_record_id=identity,event_id=identity,direction='outflow',status='cleared',effective_on=day.isoformat(),amount_minor=payload['amount_minor'],currency=ds.currency,invoice_id=invoice.invoice_id))
     try:
         return validated(raw)
     except ValueError:

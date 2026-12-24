@@ -35,7 +35,7 @@ HUNDREDS = _table(
 SCALES = _table('100 hundred শ শো শত sho shoto|1000 thousand হাজার hajar hazar hajr hazr k|100000 lakh lakhs lac lacs lak লাখ লক্ষ|'
                 '1000000 million m|10000000 crore crores কোটি koti')
 FRACTIONS = _table('1.5 দেড় der|2.5 আড়াই arai adai')
-HALF = _table('0.5 সাড়ে sare share')
+HALF = _table('0.5 সাড়ে sare share|-0.25 পৌনে poune pouno|0.25 সোয়া soya shoya sowa showa')  # "poune dui lakh" is 1.75 lakh
 MONEY = 'taka tk tka bdt টাকা টাকার takar'.split()
 # Short words with another meaning ("at", "sat", "baro"): numbers only next to a scale, another number word or "taka".
 DAYS = 'din diner দিন দিনের day days'.split()
@@ -62,7 +62,7 @@ RULES = [
     # Money put in a bank is still the owner's.
     ('skip', r' (?:joma|জমা) (?:dilam|disi|dichi|দিলাম|দিসি|দিছি|দিয়েছি) '),
     # The owner owes it.
-    ('due', r' (?:bakite|baki te|বাকিতে|বাকি তে) (?:\S+ )?(?:nilam|kinlam|নিলাম|কিনলাম|আনলাম|anlam|নিছি|nisi) '),
+    ('due', r' (?:bakite|baki te|বাকিতে|বাকি তে) (?:\S+ ){0,4}(?:nilam|kinlam|নিলাম|কিনলাম|আনলাম|anlam|নিছি|nisi) '),
     ('due', r' (?:amar kache|আমার কাছে) .*(?:pabe|পাবে) | (?:baki|বাকি) (?:nilam|নিলাম|nisi|নিছি|niyechi|নিয়েছি) | (?:i owe) | from me in \^ '
             r'| (?:i )?(?:pay|paying) (?:after|in|within) \^ | (?:taka|tk|tka|টাকা) (?:dibo|দিব|দিবো|দেব|দেবো) \^ | \^ (?:pore|পরে) .*(?:dite hobe|দিতে হবে|dibo|দিব|দিবো|দেব) '),
     # A customer owes it: expected money, not money received.
@@ -80,7 +80,7 @@ RULES = [
            r'| (?:bkash|bikash|বিকাশ|nagad|নগদ) (?:korse|korche|koreche|করেছে|করছে|করসে) | (?:diye|diya|দিয়ে|দিয়া) (?:gelo|gese|geche|গেল|গেলো|গেছে) | customer .*paid | (?:aday|আদায়) | (?:bkash e|বিকাশে|nagad e|নগদে) # (?:pathiyeche|pathaise|পাঠিয়েছে|পাঠাইছে) '),
     ('in_unless_to', r' (?:dilo|dise|disey|dichhe|diyeche|দিলো|দিল|দিসে|দিছে|দিয়েছে|দিয়েছেন|dilen|দিলেন) '),
     ('they_gave', r'^ (?:(?:today|yesterday|ystrday|yday|just now|\^ ago|aj|gotokal) )?(?!(?:i|we|and|then|also|paid|gave|sent|rent|shop|bill|salary|staff|worker|transport|electricity|current|gas|water|'
-                  r'internet|wifi|phone|tax|vat|loan|supplier|food|lunch|tea|snacks|delivery|packaging|stock|fuel|labour|cleaner|repairs|trade|generator|warehouse|cost|for) )(?:\S+ ){1,4}(?:gave|paid|sent|handed over|returned) # '),
+                  r'internet|wifi|phone|tax|vat|loan|supplier|food|lunch|tea|snacks|delivery|packaging|stock|fuel|labour|cleaner|repairs|trade|generator|warehouse|cost|for) )(?:(?!i |we )\S+ ){1,4}(?:gave|paid|sent|handed over|returned) # '),
     ('out', r' (?:dilam|dilm|disi|dichi|diyechi|দিলাম|দিসি|দিছি|দিয়েছি|paid|pay|gave|spent|spend|cost|costs|bought|purchased|cleared|bkashed|handed|kinlam|kinsi|kinechi|কিনলাম|কিনেছি|কিনছি|kine|কিনে|'
             r'khoroch|khorch|kharoch|kharcha|expense|খরচ|gelo|গেল|gese|lagse|legeche|লাগছে|লেগেছে|rent|bhara|vara|ভাড়া|beton|বেতন|salary|wages|bill|বিল|nasta|নাস্তা|meramot|মেরামত|repairs|recharge|credit|রিচার্জ|'
             r'packet|প্যাকেট|packaging|internet|ইন্টারনেট|transport|license|licence|লাইসেন্স|electricity|snacks|labour|fuel|তেল|jharudar|ঝাড়ুদার|delivery|ডেলিভারি) '),
@@ -121,13 +121,13 @@ def _numbers(tokens):
             elif word in HUNDREDS:
                 if last in ('digit', 'small'):
                     break
-                current, scaled, last = current + HUNDREDS[word], True, 'hundred'
+                current, half, scaled, last = current + HUNDREDS[word] + half * 100, 0.0, True, 'hundred'
             elif word in FRACTIONS and last in (None, 'scale'):
                 fraction, last = FRACTIONS[word], 'part'
             elif word in HALF and last in (None, 'scale'):
                 half, last = HALF[word], 'part'
             elif word in SCALES and last not in (None, 'scale', 'hundred') or word in SCALES and last == 'hundred' and SCALES[word] > 100:
-                base, scale = (fraction or current) + half, SCALES[word]
+                base, scale = (fraction or current or (1 if half else 0)) + half, SCALES[word]
                 if scale == 100:
                     current = base * 100
                 else:

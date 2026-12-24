@@ -33,7 +33,8 @@ def schema(db):
 
 
 def m(minor, currency):
-    return f"{'-' if minor < 0 else ''}{currency} {abs(minor) / 100:,.2f}"
+    from api.app.chat.context import money
+    return money(minor, currency)
 
 
 def share(total_minor, pct):

@@ -149,8 +149,10 @@ def normalize_percent(text):
 def amount(text):
     """The money in a question in whole units: "2 lakh" is 200000. None when there is none."""
     found = AMOUNT.search(normalize_percent(text))
-    if not found:
-        return None
+    if not found:  # "dui lakh", "দেড় হাজার"
+        from api.app.voice_batch import spoken_amounts
+        said = [value for value in spoken_amounts(text) if value >= 100]
+        return Fraction(str(said[0])) if len(said) == 1 else None
     try:
         value = Fraction(found[1].replace(',', '')) * MULTIPLIERS.get((found[2] or '').lower(), 1)
     except (ValueError, ZeroDivisionError):

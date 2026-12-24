@@ -94,7 +94,9 @@ SCALES = {'thousand': 1000, 'হাজার': 1000, 'hajar': 1000, 'hazar': 100
           'lakh': 100_000, 'lac': 100_000, 'lakhs': 100_000, 'লাখ': 100_000, 'লক্ষ': 100_000,
           'million': 1_000_000, 'crore': 10_000_000, 'কোটি': 10_000_000, 'koti': 10_000_000}
 FRACTIONS = {'দেড়': 1.5, 'der': 1.5, 'deŗ': 1.5, 'আড়াই': 2.5, 'arai': 2.5, 'adai': 2.5}
-HALF_MORE = {'সাড়ে', 'sare', 'shade', 'sharhe'}
+HALF_MORE = {unicodedata.normalize('NFC', word): value for word, value in (
+    ('সাড়ে', 0.5), ('sare', 0.5), ('shade', 0.5), ('sharhe', 0.5), ('পৌনে', -0.25), ('poune', -0.25), ('pouno', -0.25),
+    ('সোয়া', 0.25), ('shoya', 0.25), ('sowa', 0.25), ('showa', 0.25), ('soya', 0.25))}
 TOKEN = re.compile(r'\d+(?:[.,]\d+)*(?:\.\d+)?k?|[^\W\d][\w\u0981-\u0983\u09bc\u09be-\u09cd\u09d7\u09e2\u09e3\u200c\u200d]*', re.UNICODE)
 
 
@@ -117,7 +119,7 @@ def _amount_runs(tokens):
     i = 0
     while i < len(tokens):
         start = i
-        total, current, fraction, half, seen = 0.0, 0.0, 0.0, False, False
+        total, current, fraction, half, seen = 0.0, 0.0, 0.0, 0.0, False
         while i < len(tokens):
             word = tokens[i]
             number = _digit(word) if word[0].isdigit() else None
@@ -128,19 +130,19 @@ def _amount_runs(tokens):
             elif word in _SMALL:
                 current += _SMALL[word]
             elif word in _HUNDREDS:
-                current, half = current + _HUNDREDS[word] + (50 if half else 0), False
+                current, half = current + _HUNDREDS[word] + half * 100, 0.0
             elif word in HUNDRED and fraction:  # "দেড় শ"
                 current, fraction = current + fraction * 100, 0.0
             elif word in HUNDRED and seen:
-                current, half = max(current, 1) * 100 + (50 if half else 0), False
+                current, half = max(current, 1) * 100 + half * 100, 0.0
             elif word in FRACTIONS:
                 fraction = FRACTIONS[word]
             elif word in HALF_MORE:
-                half = True
+                half = HALF_MORE[word]
             elif word in SCALES and (seen or fraction):
                 base = fraction or current or 1
-                total += (base + (0.5 if half else 0)) * SCALES[word]
-                current, fraction, half = 0.0, 0.0, False
+                total += (base + half) * SCALES[word]
+                current, fraction, half = 0.0, 0.0, 0.0
             elif word == 'and' and seen:
                 pass
             else:

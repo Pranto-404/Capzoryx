@@ -2,6 +2,7 @@
 import hashlib
 import json
 import uuid
+from datetime import timedelta
 from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import Field
@@ -11,6 +12,8 @@ from api.app.accounts import today_bd
 from api.app.contracts import Contract, Minor, PositiveMinor, ISODate, RecordId, Currency
 from api.app.routes import db_connection, principal
 from api.app.services.finance import validated, fingerprint, snapshot
+
+FURTHEST_DUE = timedelta(days=3660)
 
 router=APIRouter(prefix='/api')
 
@@ -83,7 +86,7 @@ def append_record(db, current, body, *, manual_entry=False):
     if body.effective_on<ds.opening_on:sec.fail(422,'DATE_BEFORE_OPENING')
     if body.kind=='invoice':
         if not body.vendor_id or not body.invoice_number or not body.due_on:sec.fail(422,'INVOICE_FIELDS_REQUIRED')
-        if body.effective_on>today_bd() or body.due_on<body.effective_on:sec.fail(422,'INVALID_INVOICE_DATES')
+        if body.effective_on>today_bd() or not body.effective_on<=body.due_on<=body.effective_on+FURTHEST_DUE:sec.fail(422,'INVALID_INVOICE_DATES')
         if body.direction!='inflow' or body.status!='cleared':sec.fail(422,'UNEXPECTED_INVOICE_CASH_FIELDS')
         record=dict(source_record_id=record_id,invoice_id=record_id,vendor_id=body.vendor_id,invoice_number=body.invoice_number,issued_on=body.effective_on.isoformat(),due_on=body.due_on.isoformat(),amount_minor=body.amount_minor,currency=ds.currency,status='open',memo=body.memo)
         raw['invoices'].append(record);kind='invoice'

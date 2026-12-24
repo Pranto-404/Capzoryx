@@ -20,6 +20,7 @@ from pydantic import ValidationError
 from pydantic import Field, field_validator
 
 from api.app import business_catalog as cat
+from api.app import currencies
 from api.app import security as sec
 from api.app.contracts import Contract
 from api.app.receivables import owner_transaction
@@ -352,14 +353,14 @@ HEADERS = {'name': ('name', 'product', 'item', 'product name', 'পণ্য', '
            'expense': ('expense', 'expenses', 'selling cost', 'other cost', 'charges', 'খরচ')}
 
 
-def to_minor(text):
+def to_minor(text, scale=100):
     text = (text or '').replace(',', '').strip()
     if not text:
         return None
     value = Decimal(re.sub(r'^[^\d.-]+', '', text))
     if value < 0:
         raise InvalidOperation
-    return int((value * 100).to_integral_value())
+    return int((value * scale).to_integral_value())
 
 
 @router.post('/import')
@@ -373,6 +374,7 @@ def import_products(body: Csv, actor=Depends(principal), db=Depends(db_connectio
         sec.fail(422, 'NAME_COLUMN_REQUIRED')
     added, skipped = 0, []
     with owner_transaction(db, actor) as owner:
+        scale = currencies.scale(sec.original_dataset(db, owner.business_id).currency)
         for number, row in enumerate(rows[1:], start=2):
             cell = lambda f: row[column[f]].strip() if column[f] is not None and column[f] < len(row) else ''
             if not any(c.strip() for c in row):
@@ -380,8 +382,8 @@ def import_products(body: Csv, actor=Depends(principal), db=Depends(db_connectio
             try:
                 product = Product(name=cell('name'), category=cell('category')[:80], variant=cell('variant')[:60], brand=cell('brand')[:60],
                                   unit=cell('unit')[:20], quantity=Decimal(cell('quantity').replace(',', '')) if cell('quantity') else None,
-                                  cost_minor=to_minor(cell('cost')), price_minor=to_minor(cell('price')),
-                                  expense_minor=to_minor(cell('expense')))
+                                  cost_minor=to_minor(cell('cost'), scale), price_minor=to_minor(cell('price'), scale),
+                                  expense_minor=to_minor(cell('expense'), scale))
                 store_product(db, owner.business_id, product)
                 added += 1
             except sec.PolicyError as error:  # duplicate or limit; checked before any write, so nothing partial is left

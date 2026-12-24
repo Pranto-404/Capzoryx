@@ -18,6 +18,7 @@ const labels:Record<string,string>={bkash:'bKash',nagad:'Nagad',rocket:'Rocket'}
 
 const errors:Record<string,string>={
   WALLET_ALREADY_SHARED:T('This wallet transaction is already in your feed.'),
+  WALLET_IN_STATEMENT:T('A cash entry has the same date and amount.'),
   WALLET_SENSITIVE_MESSAGE:T('Remove verification codes and PINs before sharing a payment message.'),
   WALLET_AMOUNT_UNCLEAR:T('The receipt amount is unclear. Check the wallet notification.'),
   WALLET_DIRECTION_UNCLEAR:T('Choose a message that clearly identifies money received or sent.'),

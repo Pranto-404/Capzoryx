@@ -132,6 +132,10 @@ def confirm(identity: str, body: Decision, actor=Depends(principal), db=Depends(
         if ds.currency!='BDT':
             sec.fail(422,'WALLET_REQUIRES_BDT')
         occurred_on=datetime.fromtimestamp(row['occurred_at'],BD).date()
+        in_statement={r[0] for r in db.execute('SELECT cash_record_id FROM statement_rows WHERE business_id=?',(business,))}
+        if any(e.source_record_id in in_statement and e.direction=='inflow' and e.effective_on==occurred_on
+               and e.amount_minor==row['amount_minor'] for e in ds.events):
+            sec.fail(409,'WALLET_IN_STATEMENT')
         request_id=str(uuid.uuid5(PAYMENT_NAMESPACE,f"{business}:{row['provider']}:{row['txn_id'] or row['raw_hash']}"))
         if body.receivable_id:
             _, cash=apply_receipt(db,current,body.receivable_id,row['amount_minor'],occurred_on,request_id,request_id,identity)

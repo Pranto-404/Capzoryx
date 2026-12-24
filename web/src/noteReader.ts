@@ -29,11 +29,11 @@ function numbers(tokens:string[]):Item[]{
         current+=small[word];last='small';
       }else if(has(hundreds,word)){
         if(last==='digit'||last==='small')break;
-        current+=hundreds[word];scaled=true;last='hundred';
+        current+=hundreds[word]+more*100;more=0;scaled=true;last='hundred';
       }else if(has(fractions,word)&&(!last||last==='scale')){fraction=fractions[word];last='part';}
       else if(has(half,word)&&(!last||last==='scale')){more=half[word];last='part';}
       else if(has(scales,word)&&last&&last!=='scale'&&(last!=='hundred'||scales[word]>100)){
-        const base=(fraction||current)+more,scale=scales[word];
+        const base=(fraction||current||(more?1:0))+more,scale=scales[word];
         if(scale===100)current=base*100;else{total+=base*scale;current=0;}
         fraction=0;more=0;scaled=true;last='scale';
       }else if(!(word==='and'&&last==='scale'&&next!==undefined&&(digit(next)||has(small,next))))break;

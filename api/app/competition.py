@@ -66,5 +66,5 @@ def competition_demo():
 @router.post('/drafts')
 def preview_drafts(body: DemoNote, request: Request):
     _, edge = sec.client_keys(request)
-    sec.budgets(None, [('competition-draft:' + edge, 12), ('competition-draft:all', 100)])
+    sec.budgets(None, [('competition-draft:' + edge, 40), ('competition-draft:all', 120)])
     return dict(**_preview(body.transcript.strip(), today_bd()), simulation_only=True)

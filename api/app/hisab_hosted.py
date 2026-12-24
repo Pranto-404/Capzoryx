@@ -18,6 +18,7 @@ from api.app.accounts import today_bd
 from api.app.assist import BANGLA_DIGITS, normalize_draft, parse_amount, predict_draft, smart_enabled
 from api.app.contracts import Contract
 from api.app.currencies import CURRENCIES
+from api.app.note_reader import read as read_note
 from api.app.routes import db_connection, principal
 
 router = APIRouter(prefix="/api")
@@ -33,6 +34,8 @@ TAKEN = re.compile(r"\b(?:niyechi|niyechhi|niyesi|nilam)\b|নিয়েছি
 FROM_SOURCE = re.compile(r"\b(?:from|theke)\b|থেকে", re.I)
 OUTFLOW = re.compile(r"\b(?:(?<!\bgot )paid(?! me\b)|spent|dilam|diyechi|disi)\b|দিলাম|দিয়েছি|দিয়েছি|খরচ করলাম", re.I)
 YESTERDAY = re.compile(r"\b(?:yesterday|gotokal|kal)\b|গতকাল|(?<!\S)কাল(?!\w)", re.I)
+DAY_BEFORE = re.compile(r"\b(?:porshu|porsu|poshu)\b|(?<!\S)(?:গত)?পরশু(?!\w)", re.I)
+QUARTERS = re.compile(r"\b(?:poune|pouno|sowa|showa|shoya|sare|der|arai|adai)\b|(?<!\S)(?:পৌনে|সোয়া|সোয়া|সাড়ে|সাড়ে|দেড়|দেড়|আড়াই|আড়াই)(?!\w)", re.I)
 AMBIGUOUS = re.compile(r"[?？]|\b(?:not|never|no|didn['’]t|unpaid|pending|due|will|would|could|can|should|if|and|or|approximately|about|around|tomorrow|next|last|ago|monday|tuesday|wednesday|thursday|friday|saturday|sunday|na|nai)\b|আগামী|বাকি|দিইনি|দেয়নি|দেয়নি|নিইনি|(?<!\S)না(?!\w)", re.I)
 PARTY_WORD = r"[^\W\d_][^\s\d,;:!?]*"
 NAMED_PARTY = PARTY_WORD + r"(?:\s+" + PARTY_WORD + r"){0,3}"
@@ -51,6 +54,11 @@ def facts(sentence, today):
     text = ' '.join(sentence.translate(BANGLA_DIGITS).split())
     received = INFLOW.search(text) or (TAKEN.search(text) and FROM_SOURCE.search(text))
     directions = (bool(received), bool(OUTFLOW.search(text)))
+    said = read_note(text)
+    if said and said[0] == 'in' and directions == (False, True):  # "Karim paid 500" is money in, not out
+        return None
+    if QUARTERS.search(text):  # "পৌনে 2 লাখ": the digits alone are not the amount
+        return None
     foreign_symbol = any(char != '৳' and unicodedata.category(char) == 'Sc' for char in text)
     if foreign_symbol or CURRENCY_CODE.search(text) or OTHER_CURRENCY.search(text) or sum(directions) != 1 or AMBIGUOUS.search(text):
         return None
@@ -69,7 +77,7 @@ def facts(sentence, today):
     if not 0 < amount <= Decimal("10000000000") or amount != amount.quantize(Decimal("0.01")):
         return None
     try:
-        day = date.fromisoformat(dates[0]) if dates else today - timedelta(days=int(bool(YESTERDAY.search(text))))
+        day = date.fromisoformat(dates[0]) if dates else today - timedelta(days=2 if DAY_BEFORE.search(text) else int(bool(YESTERDAY.search(text))))
     except ValueError:
         return None
     if day > today:
