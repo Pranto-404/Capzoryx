@@ -26,6 +26,7 @@ from pydantic import Field
 
 from api.app import business_catalog as cat
 from api.app import security as sec
+from api.app.accounts import today_bd
 from api.app.contracts import Contract
 from api.app.receivables import owner_transaction
 from api.app.routes import db_connection, principal
@@ -567,7 +568,7 @@ def market(actor=Depends(principal), db=Depends(db_connection)):
 
 @router.post('/quotes', status_code=201)
 def add_quote(body: Quote, actor=Depends(principal), db=Depends(db_connection)):
-    if body.observed_on > date.today():
+    if body.observed_on > today_bd():
         sec.fail(422, 'DATE_IN_FUTURE')
     if body.url and not re.match(r'^https?://[^\s]+$', body.url):
         sec.fail(422, 'INVALID_URL')
