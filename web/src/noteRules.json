@@ -239,7 +239,15 @@
  "half": {
   "সাড়ে": 0.5,
   "sare": 0.5,
-  "share": 0.5
+  "share": 0.5,
+  "পৌনে": -0.25,
+  "poune": -0.25,
+  "pouno": -0.25,
+  "সোয়া": 0.25,
+  "soya": 0.25,
+  "shoya": 0.25,
+  "sowa": 0.25,
+  "showa": 0.25
  },
  "money": [
   "taka",
@@ -330,7 +338,7 @@
   ],
   [
    "due",
-   " (?:bakite|baki te|বাকিতে|বাকি তে) (?:\\S+ )?(?:nilam|kinlam|নিলাম|কিনলাম|আনলাম|anlam|নিছি|nisi) "
+   " (?:bakite|baki te|বাকিতে|বাকি তে) (?:\\S+ ){0,4}(?:nilam|kinlam|নিলাম|কিনলাম|আনলাম|anlam|নিছি|nisi) "
   ],
   [
    "due",
@@ -358,7 +366,7 @@
   ],
   [
    "they_gave",
-   "^ (?:(?:today|yesterday|ystrday|yday|just now|\\^ ago|aj|gotokal) )?(?!(?:i|we|and|then|also|paid|gave|sent|rent|shop|bill|salary|staff|worker|transport|electricity|current|gas|water|internet|wifi|phone|tax|vat|loan|supplier|food|lunch|tea|snacks|delivery|packaging|stock|fuel|labour|cleaner|repairs|trade|generator|warehouse|cost|for) )(?:\\S+ ){1,4}(?:gave|paid|sent|handed over|returned) # "
+   "^ (?:(?:today|yesterday|ystrday|yday|just now|\\^ ago|aj|gotokal) )?(?!(?:i|we|and|then|also|paid|gave|sent|rent|shop|bill|salary|staff|worker|transport|electricity|current|gas|water|internet|wifi|phone|tax|vat|loan|supplier|food|lunch|tea|snacks|delivery|packaging|stock|fuel|labour|cleaner|repairs|trade|generator|warehouse|cost|for) )(?:(?!i |we )\\S+ ){1,4}(?:gave|paid|sent|handed over|returned) # "
   ],
   [
    "out",

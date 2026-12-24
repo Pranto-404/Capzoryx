@@ -9,7 +9,7 @@ from pydantic import Field
 from api.app import security as sec
 from api.app.accounts import today_bd
 from api.app.contracts import Contract, Currency, ISODate, PositiveMinor, RecordId
-from api.app.inputs import InputRecord, append_record
+from api.app.inputs import FURTHEST_DUE, InputRecord, append_record
 from api.app.routes import db_connection, principal
 from api.app.services.finance import fingerprint
 from api.app.services.payment_timing import collection_outlook
@@ -107,7 +107,7 @@ def add_receivable(body: Receivable, actor=Depends(principal), db=Depends(db_con
             ds = sec.original_dataset(db, business)
             if ds.currency != body.currency:
                 sec.fail(409, 'WORKSPACE_CURRENCY_CHANGED')
-            if not ds.opening_on <= body.issued_on <= today_bd() or body.due_on < body.issued_on:
+            if not ds.opening_on <= body.issued_on <= today_bd() or not body.issued_on <= body.due_on <= body.issued_on + FURTHEST_DUE:
                 sec.fail(422, 'INVALID_INVOICE_DATES')
             if not db.execute('SELECT 1 FROM customers WHERE business_id=? AND id=?', (business, body.customer_id)).fetchone():
                 sec.fail(404, 'CUSTOMER_NOT_FOUND')

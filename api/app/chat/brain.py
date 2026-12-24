@@ -114,11 +114,11 @@ def pick(options):
 
 WINDOW_TEXT = {
     'en': {None: 'so far', 'today': 'today', 'yesterday': 'yesterday', 'this_week': 'this week',
-           'this_month': 'this month', 'last_month': 'last month', 'last_week': 'last week', 'this_year': 'this year'},
+           'this_month': 'this month', 'last_month': 'last month', 'last_week': 'last week', 'this_year': 'this year', 'last_year': 'last year'},
     'bl': {None: 'ekhon porjonto', 'today': 'aj', 'yesterday': 'gotokal', 'this_week': 'ei shoptahe',
-           'this_month': 'ei mashe', 'last_month': 'goto mashe', 'last_week': 'goto shoptahe', 'this_year': 'ei bochhor'},
+           'this_month': 'ei mashe', 'last_month': 'goto mashe', 'last_week': 'goto shoptahe', 'this_year': 'ei bochhor', 'last_year': 'goto bochhor'},
     'bn': {None: 'এখন পর্যন্ত', 'today': 'আজ', 'yesterday': 'গতকাল', 'this_week': 'এই সপ্তাহে',
-           'this_month': 'এই মাসে', 'last_month': 'গত মাসে', 'last_week': 'গত সপ্তাহে', 'this_year': 'এই বছর'},
+           'this_month': 'এই মাসে', 'last_month': 'গত মাসে', 'last_week': 'গত সপ্তাহে', 'this_year': 'এই বছর', 'last_year': 'গত বছর'},
 }
 
 
@@ -128,6 +128,9 @@ def window_text(lang, window):
         month = int(window[1:]) - 1
         name = understand.MONTH_NAMES[month].capitalize()
         return {'en': f'in {name}', 'bl': f'{name} mashe', 'bn': f'{BN_MONTHS[month]} মাসে'}[lang]
+    if window and window[0] == 'd' and window[1:].isdigit():
+        days = int(window[1:])
+        return {'en': f'in the last {days} days', 'bl': f'goto {days} dine', 'bn': f'গত {count(days, lang)} দিনে'}[lang]
     return WINDOW_TEXT[lang][window]
 
 
@@ -213,6 +216,14 @@ T = {
         'en': 'I will continue as your Capzoryx financial assistant. How may I help with your accounts?',
         'bl': 'Ami Capzoryx-er arthik shohokari hishebei thakbo. Apnar hisab-er kon bishoye shahajjo korte pari?',
         'bn': 'আমি Capzoryx-এর আর্থিক সহকারী হিসেবেই থাকব। আপনার হিসাবের কোন বিষয়ে সাহায্য করতে পারি?',
+    },
+    'away': {
+        'en': 'The AI assistant is not answering just now, so I cannot help with that one. Your own figures still work — for '
+              'example, “How much cash do I have?” or “Who owes me money?”',
+        'bl': 'AI shohokari ekhon uttor dicche na, tai eta ekhon bolte parchi na. Apnar nijer hisab ekhono pawa jabe — jemon '
+              '“cash koto?” ba “ke koto paona?”',
+        'bn': 'AI সহকারী এখন উত্তর দিচ্ছে না, তাই এটির উত্তর এখন দিতে পারছি না। আপনার নিজের হিসাব এখনো পাওয়া যাবে — যেমন '
+              '“হাতে কত টাকা আছে?” বা “কে কত পাওনা?”',
     },
     'unknown': {
         'en': "I'm sorry, I could not understand that. I can help with your cash, sales, expenses, dues and bills — for "
@@ -606,7 +617,7 @@ def _decide(db, ctx, text):
     if re.fullmatch(r'[\d০-৯,.৳\s]+', text):  # a bare number: no model can know what it is for
         return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
 
-    question = None if p.small_talk or p.guide and not (owner.FLAT.search(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
+    question = None if p.small_talk or p.guide and not (owner.FLAT.search(text) or owner.AFFORD.search(text) and owner.amount(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
     question = owner.decision(text, p) or question
     if question:
         if question != 'loan' and not ctx.chat_enabled:
@@ -653,6 +664,8 @@ def _decide(db, ctx, text):
         return Reply(cash_surplus(db, ctx.business, p.window or 'this_month', lang), lang=lang)
 
     about = None if p.small_talk or p.record_like else business_answers.detect(text)
+    if not about and not p.guide and not p.small_talk and not p.record_like and HOW_TO.search(text):  # "how can I increase my sales?"
+        about = 'advice'
     if about and not (p.topic and about in ('market', 'products')):  # "what is my business?", "give me ideas", "who are my competitors?"
         if not ctx.chat_enabled:
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
@@ -710,6 +723,10 @@ def _decide(db, ctx, text):
     window = p.window
     if not kind and (p.window or p.listing) and state['last_kind'] and len(p.tokens) <= 5:
         kind = state['last_kind']
+    if not window and kind in ('income', 'expenses') and len(p.tokens) <= 4 and FOLLOW_UP.search(text):
+        window = state['last_window']  # "goto mashe income koto?" then "ar khoroch?" is still about last month
+    if HOW_TO.search(text) and not understand.FIGURE_QUESTION.search(text):
+        kind = None  # "how can I reduce my expenses?" wants advice, not this month's total
     if p.low_point:
         ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind='month')
@@ -747,6 +764,9 @@ REASON = re.compile(r"\b(?:ki ki|why|what is|what's|what does|what do i do|what 
                     r"explain|accurate|trust|reliable|kotota (?:thik|shothik|sothik)|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
 HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|valo|kharap|cholche)\b|ভালো|খারাপ|চলছে', re.I)
 PROFITABLE = re.compile(r'\b(?:lav|labh|profit) (?:kor\w+|hocch?e|hoise|hoyeche)\b|লাভ (?:কর|হচ্ছে|হয়েছে|হয়েছে)|\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
+FOLLOW_UP = re.compile(r'^\W*(?:and|ar|aar|then|what about|আর)(?!\w)', re.I)
+HOW_TO = re.compile(r"\b(?:how (?:can|do|to|should|could)|ways to|kivabe|kibhabe|ki bhabe|ki vabe|kemne)\b.{0,40}\b(?:increase|improve|raise|grow|boost|reduce|cut|lower|save|get more|attract|bara\w*|koma\w*)\b"
+                    r"|(?:কীভাবে|কিভাবে|কেমনে).{0,40}(?:বাড়া|বাড়া|কমা)", re.I)
 INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
 ORDER = re.compile(r"\b(?:can|could|will) you (?:please )?(?:approve|pay|delete|edit|change)\b|^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
@@ -901,6 +921,8 @@ def ask_llm(db, ctx, question, lang):
     except Exception:  # noqa: BLE001 - provider failures fall back to the built-in reply.
         log.warning('Chat language model unavailable; using the built-in reply.')
     reply = without_model(question, lang, passages)
+    if not reply.understood:  # the model was asked and gave nothing: say so, instead of blaming the question
+        reply.text = say('away', lang)
     with sec.transaction(db):
         count_route(db, reply.route)
     return reply

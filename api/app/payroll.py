@@ -26,7 +26,7 @@ from api.app.routes import db_connection, principal
 from api.app.services.receivables import customer_key, key_tag, seal, unseal
 
 router = APIRouter(prefix='/api/payroll')
-PERIOD = r'^\d{4}-(0[1-9]|1[0-2])$'
+PERIOD = r'^20\d{2}-(0[1-9]|1[0-2])$'
 INVITE_TTL = 7 * 86400
 
 

@@ -1,7 +1,7 @@
 """Read-only, deterministic ledger questions with dated source citations."""
 import json
 import unicodedata
-from datetime import timedelta
+from datetime import date, timedelta
 from hashlib import sha256
 
 from fastapi import APIRouter, Depends
@@ -125,7 +125,9 @@ def window_days(window, opening):
         month=int(window[1:])
         start=first.replace(month=month,year=first.year-(month>first.month))
         return start,min(today,(start+timedelta(days=31)).replace(day=1)-timedelta(days=1))
-    return {'today':(today,today),'yesterday':(today-timedelta(days=1),)*2,'this_week':(week,today),
+    if window and window[0]=='d' and window[1:].isdigit():  # "d7" is today and the six days before it
+        return today-timedelta(days=int(window[1:])-1),today
+    return {'last_year':(date(today.year-1,1,1),date(today.year-1,12,31)),'today':(today,today),'yesterday':(today-timedelta(days=1),)*2,'this_week':(week,today),
             'last_week':(week-timedelta(days=7),week-timedelta(days=1)),'this_month':(first,today),
             'last_month':(last.replace(day=1),last),'this_year':(today.replace(month=1,day=1),today)}.get(window,(opening,today))
 

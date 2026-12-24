@@ -13,7 +13,7 @@ PROVIDERS = {
 }
 INCOMING = r'\breceived\b|\bcredited\b|\bcash[ -]?in\b|পেয়েছেন|পেয়েছেন|গ্রহণ করেছেন|জমা হয়েছে|জমা হয়েছে'
 OUTGOING = r'\bsent\b|\bdebited\b|\bcash[ -]?out\b|\bpaid\b|পাঠিয়েছেন|পাঠিয়েছেন|প্রদান করেছেন'
-AMOUNT = r'(?<![0-9.,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?(?![0-9,]|\.[0-9])'
+AMOUNT = r'(?<![0-9.,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.([0-9]{1,2}))?(?![0-9,]|\.[0-9])'
 UNIT = r'(?:\bbdt\b|\btk\.?|৳|টাকা)'
 MONEY = re.compile(rf'{UNIT}\s*{AMOUNT}|{AMOUNT}\s*{UNIT}', re.I)
 ANCILLARY = re.compile(r'(?:balance|bal|fee|charge|cashback|ব্যালেন্স|মাশুল|চার্জ)\s*[:=]?\s*$', re.I)

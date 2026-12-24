@@ -47,4 +47,6 @@ def eligible_ids(db, business, audit):
         # Historical khata rows returned the cash source as the result of their collection request.
         linked.update(row[0] for row in db.execute('SELECT result_id FROM collection_requests WHERE business_id=?',
                                                    (business,)))
+    # A salary or bonus also has a payslip, so its cash entry cannot be changed on its own.
+    linked.update(row[0] for row in db.execute('SELECT source_id FROM payroll_payments WHERE business_id=?', (business,)))
     return (manual | legacy) - linked

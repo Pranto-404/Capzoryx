@@ -3,6 +3,7 @@
 Cash is 150,000. Karim Traders owes 600,000 and usually pays about 20 days late; Meghna Stores owes 80,000 and pays on time.
 Padma Fabrics must be paid 420,000 in six days and Dhaka Power 12,000 is already overdue.
 """
+import sys
 from datetime import date, timedelta
 
 import pytest
@@ -22,6 +23,10 @@ DAY = timedelta(days=1)
 def shop(world, providers, monkeypatch):  # noqa: F811
     monkeypatch.setattr(sec, 'budget', lambda *a, **k: None)
     monkeypatch.setattr(sec, 'budgets', lambda *a, **k: None)
+    # Answers about "last month" and "an average month" follow the calendar, so the shop below always lives on one day.
+    for name, module in list(sys.modules.items()):
+        if (name == __name__ or name.startswith('api.app')) and hasattr(module, 'today_bd'):
+            monkeypatch.setattr(module, 'today_bd', lambda: date(2026, 12, 14))
     c, _ = world
     signup(c, 'expert_owner')
 

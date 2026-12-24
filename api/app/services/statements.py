@@ -55,7 +55,7 @@ def parse_minor(value,digits):
     s=normal(value)
     if not s or s in {'-','—'}:return 0
     if s[:1]=='(' and s[-1:]==')':s='-'+s[1:-1]
-    if not re.fullmatch(r'[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?',s):
+    if not re.fullmatch(r'[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.[0-9]+)?',s):
         raise ValueError
     number=Decimal(s.replace(',',''))*10**digits
     if number!=number.to_integral_value() or abs(number)>10**12:

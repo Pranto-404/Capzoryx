@@ -42,6 +42,12 @@ PHRASE_BOOST = (
     ('hate koto', 'balance', 1.5), ('hate kot', 'balance', 1.5), ('cash position', 'balance', 2), ('current cash', 'balance', 1.5),
     ('obostha hobe', 'forecast', 2), ('ki hobe', 'forecast', 1), ('hisab dao', 'summary', 1.5), ('sob mile', 'summary', 1.5),
     ('পুরো হিসাব', 'summary', 2), ('hisab janate chai', 'summary', 2), ('hisab jante chai', 'summary', 2),
+    ('dokaner obostha', 'summary', 3), ('dokaner ki obostha', 'summary', 3), ('dokan kemon', 'summary', 3), ('দোকানের অবস্থা', 'summary', 3), ('দোকানের কী অবস্থা', 'summary', 3),
+    ('ajker hisab', 'summary', 3), ('আজকের হিসাব', 'summary', 3),
+    ('ke ke taka pabe', 'payables', 4), ('ke taka pabe', 'payables', 4), ('কে কে টাকা পাবে', 'payables', 4), ('কে টাকা পাবে', 'payables', 4),
+    ('kake taka dite', 'payables', 4), ('kake taka debo', 'payables', 4), ('kake taka dibo', 'payables', 4), ('কাকে টাকা দেব', 'payables', 4), ('কাকে টাকা দিতে', 'payables', 4),
+    ('taka elo', 'income', 3), ('taka ashlo', 'income', 3), ('taka aslo', 'income', 3), ('টাকা এলো', 'income', 3), ('টাকা এল', 'income', 3), ('টাকা আসলো', 'income', 3), ('টাকা আসল', 'income', 3),
+    ('taka gelo', 'expenses', 3), ('টাকা গেল', 'expenses', 3), ('টাকা গেলো', 'expenses', 3),
     ('dokaner hisab', 'summary', 2), ('দোকানের হিসাব', 'summary', 2), ('হিসাব জানতে চাই', 'summary', 2),
 )
 
@@ -63,7 +69,7 @@ TOPICS = {
     'payables': {
         'owe': 3, 'payable': 3, 'payables': 3, 'bill': 2, 'bills': 2.5, 'supplier': 2, 'suppliers': 2, 'vendor': 2,
         'vendors': 2, 'creditor': 2, 'creditors': 2, 'dena': 3, 'deno': 2, 'dite': 1.5, 'deya': 1.5,
-        'বিল': 2.5, 'দেনা': 3, 'দিতে': 1.5, 'সাপ্লায়ার': 2, 'সাপ্লাইয়ার': 2, 'পাওনাদার': 3,
+        'বিল': 2.5, 'বিলের': 2.5, 'বিলগুলো': 2.5, 'বিলগুলোর': 2.5, 'দেনা': 3, 'দিতে': 1.5, 'সাপ্লায়ার': 2, 'সাপ্লাইয়ার': 2, 'পাওনাদার': 3,
     },
     'receivables': {
         'receivable': 3, 'receivables': 3, 'owed': 3, 'owes': 3, 'debtor': 3, 'debtors': 3, 'customer': 2,
@@ -88,15 +94,18 @@ LIST_WORDS = {'who', 'which', 'list', 'top', 'biggest', 'largest', 'most', 'whom
               'বিস্তারিত', 'লিস্ট', 'shobcheye', 'সবচেয়ে', 'সবচেয়ে'}
 
 WINDOWS = (
-    ('today', ('today', 'aj', 'aaj', 'ajke', 'aajke', 'আজ', 'আজকে', 'আজকের')),
-    ('yesterday', ('yesterday', 'gotokal', 'gatkal', 'kalke', 'kal', 'kalker', 'গতকাল', 'গতকালের', 'কাল', 'কালকে', 'কালকের')),
-    ('this_week', ('this week', 'ei shoptah', 'ei shoptahe', 'ei saptahe', 'ei week', 'এই সপ্তাহে', 'এই সপ্তাহ', 'চলতি সপ্তাহে')),
-    ('last_week', ('last week', 'previous week', 'goto shoptah', 'goto shoptahe', 'goto saptahe', 'goto week', 'গত সপ্তাহে', 'গত সপ্তাহ')),
-    ('last_month', ('last month', 'previous month', 'goto mash', 'goto mashe', 'gato mash', 'gato mashe', 'gelo mash', 'gelo mashe',
+    ('today', ('today', 'aj', 'aaj', 'ajke', 'aajke', 'ajker', 'aajker', 'আজ', 'আজকে', 'আজকের')),
+    ('yesterday', ('yesterday', 'gotokal', 'gotokaler', 'gatkal', 'kalke', 'kal', 'kalker', 'গতকাল', 'গতকালের', 'কাল', 'কালকে', 'কালকের')),
+    ('this_week', ('this week', 'ei shoptaher', 'এই সপ্তাহের', 'ei shoptah', 'ei shoptahe', 'ei saptahe', 'ei week', 'এই সপ্তাহে', 'এই সপ্তাহ', 'চলতি সপ্তাহে')),
+    ('last_week', ('last week', 'previous week', 'goto shoptaher', 'গত সপ্তাহের', 'goto shoptah', 'goto shoptahe', 'goto saptahe', 'goto week', 'গত সপ্তাহে', 'গত সপ্তাহ')),
+    ('last_month', ('last month', 'previous month', 'goto masher', 'আগের মাসের', 'goto mash', 'goto mashe', 'gato mash', 'gato mashe', 'gelo mash', 'gelo mashe',
                     'গত মাসে', 'গত মাস', 'গত মাসের', 'আগের মাসে')),
-    ('this_month', ('this month', 'ei mash', 'ei mashe', 'ei month', 'cholti mash', 'এই মাসে', 'এই মাস', 'এ মাসে', 'চলতি মাসে')),
-    ('this_year', ('this year', 'ei bochor', 'ei bochhor', 'এই বছর', 'এ বছর')),
+    ('this_month', ('this month', 'ei masher', 'এই মাসের', 'এ মাসের', 'চলতি মাসের', 'ei mash', 'ei mashe', 'ei month', 'cholti mash', 'এই মাসে', 'এই মাস', 'এ মাসে', 'চলতি মাসে')),
+    ('last_year', ('last year', 'previous year', 'goto bochor', 'goto bochhor', 'gato bochor', 'গত বছর', 'গত বছরে', 'গত বছরের', 'গতবছর')),
+    ('this_year', ('this year', 'ei bochorer', 'এই বছরের', 'এ বছরের', 'এই বছরে', 'ei bochor', 'ei bochhor', 'এই বছর', 'এ বছর')),
 )
+# "last 7 days", "goto 30 dine", "গত ৭ দিনে": that many days up to today.
+RECENT = re.compile(r'\b(?:last|past|previous|goto|gato|gelo) (\d{1,3}) (?:days?|din|dine|diner)\b|(?:গত|শেষ) (\d{1,3}) দিন', re.I)
 MONTH_NAMES = ('january', 'february', 'march', 'april', 'may', 'june',
                'july', 'august', 'september', 'october', 'november', 'december')
 BN_MONTH_NAMES = ('জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর')
@@ -260,9 +269,14 @@ def parse(text):
             parsed.window = window
             break
     else:
-        month = next((i for i, (en, bn) in enumerate(zip(MONTH_NAMES, BN_MONTH_NAMES), 1) if (en in tokens and en != 'may') or normalize(bn) in tokens), None)
+        month = next((i for i, (en, bn) in enumerate(zip(MONTH_NAMES, BN_MONTH_NAMES), 1)
+                      if en != 'may' and {en, en + 'e', en + 'er'} & set(tokens) or normalize(bn) in tokens
+                      or en != 'may' and {normalize(bn + end) for end in ('ে', 'ের', 'র', 'তে')} & set(tokens)), None)
         parsed.window = f'm{month}' if month else None
-    parsed.overdue = any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
+        recent = RECENT.search(text.translate(BANGLA_DIGITS))
+        if recent and 1 <= int(recent[1] or recent[2]) <= 366:
+            parsed.window = f'd{int(recent[1] or recent[2])}'
+    parsed.overdue = has_phrase(normalized, 'মেয়াদ পার') or any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
         or has_phrase(normalized, 'past due')
     parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke')
     parsed.question = bool(QUESTION.search(text))
