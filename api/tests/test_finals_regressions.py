@@ -203,3 +203,16 @@ def test_bangla_overdue_question_and_clean_descriptions():
     asked = understand.parse('কোন বিলগুলোর মেয়াদ পার হয়ে গেছে?')
     assert asked.topic == 'payables' and asked.overdue
     assert voice_batch.FILLER.sub(' ', '২০০০ টাকার বিক্রি').split() == ['২০০০', 'বিক্রি']
+
+
+def test_a_silent_model_is_not_blamed_on_the_question(world, monkeypatch):  # noqa: F811
+    from api.app.chat import llm
+    from api.app.chat.brain import Context
+    c, path = world
+    member = signup(c, 'silent_model')
+    monkeypatch.setattr(llm, 'reply', lambda *a, **k: (None, None))
+    with sqlite3.connect(path) as db:
+        db.row_factory = sqlite3.Row
+        ctx = Context(channel='web', chat_hash='x' * 64, business=member['business_id'], user=member['user_id'])
+        reply = brain.ask_llm(db, ctx, 'Tell me something about penguins', 'en')
+    assert not reply.understood and 'not answering just now' in reply.text
