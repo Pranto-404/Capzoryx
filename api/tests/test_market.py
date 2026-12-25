@@ -222,3 +222,13 @@ def test_interrupted_research_stops_spinning(world, net, monkeypatch):  # noqa: 
     assert research['status'] == 'failed' and 'interrupted' in research['reason']
     again = c.post(BASE + '/research', json={})
     assert again.status_code == 202 and c.get(BASE).json()['research']['status'] == 'done'
+
+
+def test_the_search_tools_own_marks_never_reach_the_owner():
+    """Seen on the live Research page on 26 Dec 2026."""
+    body = {'candidates': [{'content': {'parts': [{'text': 'FINDING: A serving costs Tk 220-330 【10†L46-L48】【13†L1-L2】.'}]}, 'groundingMetadata': {
+        'groundingChunks': [{'web': {'uri': 'https://food.example', 'title': 'food.example - viewing lines [0 - 203] of 203'}}],
+        'groundingSupports': [{'segment': {'text': 'A serving costs Tk 220-330 【10†L46-L48】'}, 'groundingChunkIndices': [0]}]}}]}
+    found = market.parse_research(body)
+    assert found['findings'][0] == {'text': 'A serving costs Tk 220-330.', 'sources': [{'title': 'food.example', 'url': 'https://food.example'}]}
+    assert found['sources'][0]['title'] == 'food.example'

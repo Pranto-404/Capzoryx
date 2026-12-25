@@ -406,6 +406,18 @@ def call_research(prompt):
     raise RuntimeError('; '.join(errors) or 'no research service configured')
 
 
+LEFTOVER = re.compile(r'\s*【[^】]*】|\s*-\s*viewing lines \[.*$')
+
+
+def tidy(node):
+    """Drop the search tool's own marks (【13†L30-L33】, "viewing lines [0 - 203]"). Notes saved before this rule have them too."""
+    if isinstance(node, dict):
+        return {k: tidy(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [tidy(v) for v in node]
+    return LEFTOVER.sub('', node) if isinstance(node, str) else node
+
+
 def parse_research(body):
     candidate = (body.get('candidates') or [{}])[0]
     text = ''.join(p.get('text', '') for p in (candidate.get('content') or {}).get('parts', []))
@@ -446,8 +458,8 @@ def parse_research(body):
                     continue
                 prices.append(dict(indicator=target if isinstance(target, str) else None, item=target if isinstance(target, int) else None,
                                    value_minor=value, observed_on=day, sources=sources(line)))
-    return dict(findings=findings[:8], competitors=competitors[:8], prices=prices,
-                sources=[c for c in chunks if c['url']][:12], searches=meta.get('webSearchQueries', [])[:6])
+    return tidy(dict(findings=findings[:8], competitors=competitors[:8], prices=prices,
+                     sources=[c for c in chunks if c['url']][:12], searches=meta.get('webSearchQueries', [])[:6]))
 
 
 def run_research(identity, business):
@@ -506,7 +518,7 @@ def research_view(db, business):
     if row[2]:
         key = customer_key(db, business)
         if key and key_tag(key) == row[3]:
-            result = json.loads(unseal(key, row[2], row[0] + '/research'))
+            result = tidy(json.loads(unseal(key, row[2], row[0] + '/research')))
     status, reason = row[1], row[4]
     if status == 'running' and sec.now() - row[5] > STALE_RUN:  # the server restarted mid-search: say so instead of spinning
         status, reason = 'failed', 'Research was interrupted. It will try again automatically, or you can start it again now.'
