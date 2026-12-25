@@ -179,9 +179,20 @@ def test_discount_and_delivery_explain_the_total(photo):
              dict(name='Speaker', quantity='1', rate='2499', discount='500', amount='1499')]
     bill = dict(kind='invoice', vendor='Rakesh Enterprises', invoice_number='BIL-00160', date='2020-06-11', due_date='2020-07-11', currency='BDT', confidence=.98,
                 total='29996', discount='2000', delivery='499', line_items=lines)
-    assert photo(bill, bill)['warnings'] == []
+    assert photo(bill, bill)['warnings'] == ['This bill is more than six months old. Please check the year.']
     assert any('do not add up' in w for w in photo({**bill, 'total': '29906'}, {**bill, 'total': '29906'})['warnings'])
     assert assist._line_is_wrong(dict(quantity='2', rate='3200', amount='2600')) and assist._line_is_wrong(dict(quantity='1', rate='100', discount='5', amount='190'))
+
+
+def test_a_bill_number_or_date_read_two_ways_is_flagged(photo):
+    """Live on 26 Dec 2026 memo 306 of 2026 came back as 376 of 2025, marked clear, because only the totals were compared."""
+    bill = dict(hasan('8700', '6400'), invoice_number='৩০৬', date='2026-12-21')
+    for odd in (dict(invoice_number='৩৭৬'), dict(date='2025-12-21'), dict(date='2026-12-24')):
+        draft = photo(bill, {**bill, **odd})
+        assert any('different bill number or date' in w for w in draft['warnings']) and draft['confidence'] <= 0.5
+    assert photo(bill, {**bill, 'invoice_number': 'Memo 306', 'due_date': None})['warnings'] == []
+    old = {**bill, 'date': '2025-12-21', 'due_date': '2026-01-05'}
+    assert any('check the year' in w for w in photo(old, old)['warnings'])
 
 
 def test_a_subtotal_does_not_pass_for_the_total(photo):

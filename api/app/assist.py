@@ -207,6 +207,7 @@ def normalize_draft(raw, workspace_currency, today):
         if due is None or due < when:
             due = when + timedelta(days=30)
             warnings.append('No due date was found; 30 days after the bill date was used.')
+        if (today - when).days > 180:warnings.append('This bill is more than six months old. Please check the year.')
         number = _text(raw.get('invoice_number'), 80) or ('INV-' + when.strftime('%Y%m%d'))
         if not _text(raw.get('invoice_number'), 80):warnings.append('No invoice number was found; one was made up from the date. Please check.')
         draft.update(effective_on=when.isoformat(), due_on=due.isoformat(), vendor_id=slug, invoice_number=number)
@@ -382,6 +383,13 @@ def _best(first, others):
     return min(readings, key=lambda x: (-votes.count(_photo_total(x)), len(_scan_issues(x)))), True
 
 
+def _details_differ(a, b, currency):
+    """Did two readers see another bill number or date? "Memo 519" and "519" are the same number; a date that only one of them saw does not count."""
+    one, two = (re.sub(r'[^0-9a-z]', '', str(x.get('invoice_number') or '').translate(BANGLA_DIGITS).lower()) for x in (a, b))
+    dates = [(_iso(x.get('date')), _iso(x.get('due_date'))) for x in (_day_first(a, currency), _day_first(b, currency))]
+    return bool(one and two and one not in two and two not in one) or any(x and y and x != y for x, y in zip(*dates))
+
+
 def _still_due(raw):
     """What is left to pay on a part-paid bill, or None. Worked out here from the written figures, never by the model."""
     total, paid, left = _photo_total(raw), _money(raw.get('paid_part')), _money(raw.get('still_due'))
@@ -534,6 +542,7 @@ def scan(body: ScanBody, actor=Depends(principal), db=Depends(db_connection)):
         except ProviderError:
             pass
     remaining = _scan_issues(final)
+    unsure = opinion is not None and any(_details_differ(final, x, ws_currency) for x in (first, opinion))
     final = _day_first(final, ws_currency)
     if 'total' in final and 'amount' not in final:final = dict(final, amount=final.get('total'))
     due = _still_due(final) if final.get('kind') == 'invoice' else None
@@ -550,6 +559,7 @@ def scan(body: ScanBody, actor=Depends(principal), db=Depends(db_connection)):
         elif readers and opinion is None and not _sums_hold(final):extra.append('Only one AI could read this photo. Please check the amount against your photo.')
         if {'LINE_DOES_NOT_MULTIPLY', 'TOTAL_NOT_AS_PRINTED'} & set(remaining) and not extra:extra.append('A figure on this bill may be misread. Please check the amount against your photo.')
         if 'ITEMS_DO_NOT_ADD_UP' in remaining:extra.append('The items on the bill do not add up to the total. Please check the amount against your photo.')
+        if unsure:extra.append('Two AI readers saw a different bill number or date. Please check them against your photo.')
         if 'POOR_LEGIBILITY' in remaining:extra.append('The photo is hard to read. A sharper, well-lit photo gives better results.')
         if 'LOW_CONFIDENCE' in remaining and not extra:extra.append('Please double-check these details against your photo.')
         if due is not None:draft['warnings'] = ['Part of this bill is already paid, so only what is still due is filled in.', *draft['warnings']]

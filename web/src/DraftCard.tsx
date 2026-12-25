@@ -15,6 +15,9 @@ export const DRAFT_WARNINGS=[
   T('Two AI readers saw different totals on this photo. Please check the amount against your photo.'),T('Only one AI could read this photo. Please check the amount against your photo.'),
   T('A figure on this bill may be misread. Please check the amount against your photo.'),T('The items on the bill do not add up to the total. Please check the amount against your photo.'),
   T('Part of this bill is already paid, so only what is still due is filled in.'),T('The photo is hard to read. A sharper, well-lit photo gives better results.'),T('Please double-check these details against your photo.'),
+  T('Two AI readers saw a different bill number or date. Please check them against your photo.'),T('This bill is more than six months old. Please check the year.'),
+  T('The bill date was in the future, so today was used.'),T('No due date was found; 30 days after the bill date was used.'),
+  T('No invoice number was found; one was made up from the date. Please check.'),T('The date is in the future, so this is saved as scheduled.'),
   T('This money has not come in yet, so it is saved as expected.'),T('The date is in the future, so this is saved as planned.'),
 ];
 
