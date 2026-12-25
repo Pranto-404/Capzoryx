@@ -139,20 +139,22 @@ def capability(positions, grow, goals):
     """An explained score. Areas without data are listed, lower the confidence, and never count as zero."""
     areas = []
 
-    def add(key, label, weight, score, why, missing=''):
-        areas.append(dict(key=key, label=label, weight=weight, score=None if score is None else clamp(round(score)), why=why, missing=missing))
+    def add(key, label, weight, score, why, missing='', **values):
+        # `why` keeps its {gaps} so that the page can say it in the reader's language.
+        areas.append(dict(key=key, label=label, weight=weight, score=None if score is None else clamp(round(score)), why=why, values=values, missing=missing))
     margin = grow['cash_margin_bp']
     if margin is None and goals.get('monthly_revenue_minor') and goals.get('monthly_expenses_minor') is not None:
         margin = pct_bp(goals['monthly_revenue_minor'] - goals['monthly_expenses_minor'], goals['monthly_revenue_minor'])
-        source = 'from the monthly figures in your profile'
+        source = 'Cash margin {pct}% from the monthly figures in your profile.'
     else:
-        source = 'from last month\'s recorded cash'
+        source = 'Cash margin {pct}% from last month’s recorded cash.'
     add('financial', 'Financial health', 25, None if margin is None else margin / 25,
-        f'Cash margin {margin / 100:.1f}% {source}.' if margin is not None else '', '' if margin is not None else 'Record sales and expenses, or add monthly figures in your profile.')
+        source if margin is not None else '', '' if margin is not None else 'Record sales and expenses, or add monthly figures in your profile.',
+        pct=f'{(margin or 0) / 100:.1f}')
     priced = [p for p in positions if p['status'] != 'incomplete']
     if priced:
         avg = sum(p['margin_bp'] or 0 for p in priced) / len(priced)
-        add('pricing', 'Product pricing', 15, avg / 40, f'Average margin over cost {avg / 100:.1f}% across {len(priced)} product(s).')
+        add('pricing', 'Product pricing', 15, avg / 40, 'Average margin over cost {pct}% across {n} products.', pct=f'{avg / 100:.1f}', n=len(priced))
     else:
         add('pricing', 'Product pricing', 15, None, '', 'Add purchase cost and a selling price or market price to products.')
     exposed = [p for p in priced if p.get('exposure_minor')]
@@ -160,18 +162,18 @@ def capability(positions, grow, goals):
         total = sum(p['exposure_minor'] for p in exposed)
         risky = sum(p['exposure_minor'] for p in exposed if p['status'] in ('loss', 'thin'))
         share = pct_bp(risky, total) or 0
-        add('risk', 'Risk control', 20, 100 - share / 100, f'{share / 100:.0f}% of stock value is at or near break-even.')
+        add('risk', 'Risk control', 20, 100 - share / 100, '{pct}% of stock value is at or near break-even.', pct=f'{share / 100:.0f}')
     else:
         add('risk', 'Risk control', 20, None, '', 'Add stock quantities with costs so exposure can be measured.')
     mom = grow['mom']['pct_bp']
     add('growth', 'Sales growth', 15, None if mom is None else 50 + mom / 40,
-        f'Income changed {mom / 100:+.1f}% versus the month before.' if mom is not None else '', grow['mom']['reason'] if mom is None else '')
-    for key, label, weight, need in (('inventory', 'Stock turnover', 10, 'Needs sales per product, which is not recorded yet.'),
+        'Income changed {pct}% versus the month before.' if mom is not None else '', grow['mom']['reason'] if mom is None else '', pct=f'{(mom or 0) / 100:+.1f}')
+    for key, label, weight, need in (('inventory', 'Stock turnover', 10, 'Not part of this score yet. The Stock page shows how fast each item sells.'),
                                      ('marketing', 'Marketing results', 5, 'Needs marketing spend and results.'),
-                                     ('retention', 'Customer retention', 5, 'Needs repeat-customer records.'),
+                                     ('retention', 'Customer retention', 5, 'Not part of this score yet.'),
                                      ('scalability', 'Room to grow', 5, 'Needs a few months of history.' if grow['months_recorded'] < 3 else '')):
         if key == 'scalability' and grow['months_recorded'] >= 3:
-            add(key, label, weight, (grow['cash_margin_bp'] or 0) / 25, f'{grow["months_recorded"]} months of records.')
+            add(key, label, weight, (grow['cash_margin_bp'] or 0) / 25, '{n} months of records.', n=grow['months_recorded'])
         else:
             add(key, label, weight, None, '', need)
     scored = [a for a in areas if a['score'] is not None]

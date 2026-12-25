@@ -88,6 +88,8 @@ def test_stock_days_left_use_the_shops_own_pace_and_refill_is_checked_on_the_for
     assert row['name'] == 'Cotton' and row['days_left'] == 20 and not row['measured']
     made(post(c, f'/items/{item}/sell', quantity_milli=40_000, amount_minor=600_000))
     assert balance(c) == 600_000 and code(post(c, f'/items/{item}/sell', quantity_milli=60_001)) == 'NOT_ENOUGH_STOCK'
+    for asked, told in (('how much stock do I have?', 'Cotton: 60 m'), ('স্টকে কত মাল আছে?', 'Cotton: ৬০ m')):
+        assert told in c.post('/api/chat/message', json={'text': asked}).json()['text']
     age_stock(path, 9)
     row = c.get(BASE).json()['items'][0]
     assert row['measured'] and row['pace_milli'] == 4_000 and row['days_left'] == 15  # 40 m in ten days

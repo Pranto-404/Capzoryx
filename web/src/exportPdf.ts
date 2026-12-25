@@ -60,7 +60,8 @@ export async function buildPdf(data:ReportData):Promise<Blob>{
   const drawn=new Map<string,Drawing|null>();
   const table=(head:string[],body:string[][],opts:{right?:number[]}={})=>{
     autoTable(doc,{startY:y,head:[head],body:body.length?body:[[{content:'Nothing to show yet.',colSpan:head.length,styles:{textColor:[110,120,135],fontStyle:'italic'}} as never]],margin:{left:M,right:M},theme:'striped',styles:{font:'helvetica',fontSize:9,cellPadding:5},headStyles:{fillColor:NAVY,textColor:255},alternateRowStyles:{fillColor:[243,246,250]},columnStyles:Object.fromEntries((opts.right||[]).map(i=>[i,{halign:'right'}])),
-      didParseCell:({cell,section})=>{
+      didParseCell:({cell,section,column})=>{
+        if(section==='head'&&opts.right?.includes(column.index))cell.styles.halign='right';  // a heading stands over its figures
         const text=typeof cell.raw==='string'?cell.raw:'';if(section!=='body'||!needsDrawing(text))return;
         if(!drawn.has(text))drawn.set(text,draw(text,9,'#1e2837',170,3));
         const picture=drawn.get(text);if(!picture)return;

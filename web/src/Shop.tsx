@@ -3,6 +3,7 @@ import {ApiError} from './api';
 import {useCurrency} from './Currency';
 import {formatDate,shortDate,todayIso} from './format';
 import {Icon} from './Icon';
+import {plainAmount} from './digits';
 import {t,T} from './i18n';
 import {calm,CountUp,Dialog,Listen,useVoice} from './kit';
 import type {Tab} from './nav';
@@ -112,7 +113,7 @@ const OTHER=[[500,'#7d5a86'],[200,'#9c7333'],[100,'#3d6a9e'],[50,'#a2573d'],[20,
 /** Tap notes to build an amount, or type it. */
 export function AmountPad({value,onChange,disabled}:{value:string;onChange:(v:string)=>void;disabled?:boolean}){
   const {currency,digits}=useCurrency();
-  const sum=Number(value.replaceAll(',',''))||0;
+  const sum=Number(plainAmount(value).replaceAll(',',''))||0;
   return <div className="lv-pad"><div className="lv-pad-sum"><label>{t('Amount')} ({currency})<input inputMode="decimal" autoComplete="off" value={value} disabled={disabled} placeholder="0" onChange={e=>onChange(e.target.value)}/></label>
       {value&&<button type="button" className="link" disabled={disabled} onClick={()=>onChange('')}>{t('Clear amount')}</button>}</div>
     <div className="lv-notes" role="group" aria-label={t('Tap notes to add them up')}>{(currency==='BDT'||currency==='INR'?TAKA:OTHER).map(([note,hue])=><button key={note} type="button" className="lv-note" disabled={disabled} style={{'--note':hue} as CSSProperties} onClick={()=>onChange(String(Number((sum+note).toFixed(digits))))}>{note.toLocaleString(locale())}</button>)}</div></div>;
@@ -253,6 +254,7 @@ export function Goals(props:ShopProps){
       <div className="lv-bar-act"><Listen voice={voice} text={t('Tap a box, then tap the notes you can spare. The box fills up.')}/><HowItWorks flow="goals"/><button type="button" className={data.goals.length?'secondary':undefined} onClick={()=>setAdding(true)}><Icon name="plus"/>{t('New box')}</button></div>
     </div>
     {error&&!adding&&<p className="error" role="alert">{error}</p>}{voice.ask}
+    {m.free_minor<0&&m.set_aside_minor>0&&<p className="notice">{t('Your boxes hold {amount} more than the cash in your books. Take some out until they match.',{amount:nativeMoney(-m.free_minor)})}</p>}
     {goal?<>
       <div className="lv-boxes" role="group" aria-label={t('Goal boxes')}>{data.goals.map(g=>{const f=Math.min(1,g.saved_minor/g.target_minor);return <button key={g.id} type="button" className="lv-box" aria-pressed={g.id===goal.id} onClick={()=>{setId(g.id);setAmount('');}} style={{'--f':f} as CSSProperties}>
         <span className="lv-glass" aria-hidden="true"><i/><b>{percent(g.saved_minor,g.target_minor)}%</b></span><strong>{g.name}</strong><small>{nativeMoney(g.saved_minor)} / {nativeMoney(g.target_minor)}</small></button>;})}</div>

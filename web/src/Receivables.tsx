@@ -65,6 +65,12 @@ export function Receivables({request,onSaved}:Props){
     finally{lock.current=false;setBusy(false);}
   }
 
+  function owedAmount(typed:string){
+    const minor=parseMinor(typed);
+    if(minor<=0)throw new Error(t('Amount must be greater than zero.'));
+    return minor;
+  }
+
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const data=new FormData(e.currentTarget);
@@ -76,9 +82,9 @@ export function Receivables({request,onSaved}:Props){
         void mutate('/workspace/customers',{name:value('name'),phone:digits||null},t('Customer saved.'));
       }else if(mode==='debt'){
         void mutate('/workspace/receivables',{customer_id:value('customer'),number:value('number')||null,currency,
-          amount_minor:parseMinor(asciiDigits(value('amount'))),issued_on:value('issued'),due_on:value('due')},t('Receivable saved.'));
+          amount_minor:owedAmount(value('amount')),issued_on:value('issued'),due_on:value('due')},t('Receivable saved.'));
       }else if(mode==='collect'&&selected){
-        void mutate('/workspace/receivables/'+selected.id+'/settlements',{amount_minor:parseMinor(asciiDigits(value('amount'))),
+        void mutate('/workspace/receivables/'+selected.id+'/settlements',{amount_minor:owedAmount(value('amount')),
           received_on:value('received')},t('Receipt recorded.'));
       }
     }catch(e){setError(e instanceof Error?e.message:t('Check your input.'));}

@@ -95,6 +95,16 @@ def test_only_the_owner_runs_payroll(world):  # noqa: F811
     assert c.get(BASE + '/me').json() == {'employments': [], 'employee_only': False, 'simulation_only': True}
 
 
+def test_nobody_is_owed_a_salary_from_before_they_joined(world):  # noqa: F811
+    c, _ = world
+    signup(c, 'payroll_joiner')
+    c.post(BASE + '/employees', json={'name': 'Nila Roy', 'designation': 'Helper', 'salary_minor': 900_000, 'joined_on': '2026-06-15'}).raise_for_status()
+    before, first = (c.get(f'{BASE}?period={month}').json()['summary'] for month in ('2026-05', '2026-06'))
+    assert before['due_this_period_minor'] == before['unpaid_count'] == 0 and first['due_this_period_minor'] == 900_000
+    assert c.post(BASE + '/salaries', json={'period': '2026-05'}).json()['paid'] == 0
+    assert c.post(BASE + '/salaries', json={'period': '2026-06'}).json()['total_minor'] == 900_000
+
+
 def test_people_who_left_are_not_paid(world):  # noqa: F811
     c, _ = world
     signup(c, 'payroll_owner3')

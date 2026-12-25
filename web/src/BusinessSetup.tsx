@@ -1,3 +1,4 @@
+import {plainAmount} from './digits';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {money} from './api';
 import {t,T} from './i18n';
@@ -23,7 +24,7 @@ const CHANNEL_LABEL:Record<string,string>={shop:T('Shop or showroom'),facebook:T
 const GOAL_LABEL:Record<string,string>={profit:T('Increase profit'),sales:T('Grow sales'),costs:T('Reduce costs'),compete:T('Compete better'),new_markets:T('Reach new markets'),inventory:T('Manage stock better'),protect_capital:T('Protect capital from price swings'),retention:T('Keep customers coming back'),grow_lean:T('Grow without much new investment')};
 const MONEY_FIELDS:[string,string][]=[['monthly_revenue_minor',T('Monthly sales')],['monthly_expenses_minor',T('Monthly expenses')],['monthly_profit_minor',T('Monthly profit')],['working_capital_minor',T('Working capital now')],['inventory_value_minor',T('Stock value now')],['investment_minor',T('Starting investment')],['growth_budget_minor',T('Budget for growth')]];
 
-const toMinor=(v:string)=>{const n=Number(v.replace(/,/g,''));return v.trim()&&Number.isFinite(n)?Math.round(n*100):null;};
+const toMinor=(v:string)=>{const n=Number(plainAmount(v).replace(/,/g,''));return v.trim()&&Number.isFinite(n)?Math.round(n*100):null;};
 const fromMinor=(v:unknown)=>typeof v==='number'?String(v/100):'';
 const list=(v:string)=>v.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
 const joined=(v:unknown)=>Array.isArray(v)?v.join(', '):'';

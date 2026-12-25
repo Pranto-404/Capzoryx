@@ -1085,6 +1085,10 @@ def _customer(part):
         if plain in _NOT_A_NAME or plain[0].isdigit() or plain in _SMALL or plain in _HUNDREDS or plain in FRACTIONS or plain in HALF_MORE or ON_CREDIT.search(plain):
             break
         name.append(word)
+    else:
+        plain = ''
+    if name and plain in ('কাছে', 'kache', 'kachhe'):  # "করিমের কাছে ৮০০ টাকা পাব": the customer is করিম
+        name[-1] = re.sub(r'(?<=.{2})(?:[য\u09df]\u09bc?ের|ের|(?<=[\u09be-\u09cc])র|(?<=[a-z]{3})er|(?<=[a-z]{2}a)r)$', '', name[-1], flags=re.I)
     return ' '.join(name)[:60]
 
 

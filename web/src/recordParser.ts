@@ -1,11 +1,11 @@
 import type {Draft} from './types';
 import type {Model,TaggedFields} from './hisabTagger';
 import {readNote} from './noteReader';
+import {asciiDigits} from './digits';
 
 /** Reads a sentence such as "I paid Rahman 5k for freight yesterday" into a draft record. Everything here is a
  *  suggestion shown to the user for confirmation; nothing is saved until the owner presses Save. */
-const BN='০১২৩৪৫৬৭৮৯';
-export const asciiDigits=(s:string)=>s.replace(/[০-৯]/g,c=>String(BN.indexOf(c)));
+export {asciiDigits};
 const IN=/\b(?:received|receive|got paid|got|earned|earn|sold|sale|sales|collected|collect|deposit(?:ed)?|income|came in|(?:gives?|gave|pays?|paid|sends?|sent|returned|transferred) (?:me|us)|pailam|peyechi|pelam|peyesi|nilam)\b|পেয়েছি|পেলাম|বিক্রি|আয়|জমা|গ্রহণ/i;
 const TAKEN=/\b(?:niyechi|niyechhi|niyesi|nilam)\b|নিয়েছি|নিয়েছি|নিলাম/i;
 const FROM_SOURCE=/\b(?:from|theke)\b|থেকে/i;

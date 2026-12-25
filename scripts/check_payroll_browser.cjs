@@ -65,7 +65,8 @@ async function openPage(page,name){
       await form.getByRole('button',{name:'Add employee'}).click();
       await owner.getByText(`${name} added.`).waitFor();
     }
-    await owner.getByRole('button',{name:/Pay 2 salaries/}).click();
+    await owner.getByRole('button',{name:/Pay 2 salaries/}).click(); // asks first, with the total and what is left
+    await owner.getByRole('button',{name:/^Yes, record/}).click();
     await owner.getByText(/Paid 2 salaries for/).waitFor();
     assert.ok(await owner.getByRole('button',{name:'All salaries paid'}).isDisabled());
 

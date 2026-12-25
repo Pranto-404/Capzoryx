@@ -118,6 +118,11 @@ def add_employee(db, owner, name, designation, salary_minor, joined_on):
     return identity
 
 
+def works_in(employee, period):
+    """Still employed, and already here in that month: nobody is owed a salary from before they joined."""
+    return employee['status'] == 'active' and employee['joined_on'][:7] <= period
+
+
 def employee_or_404(db, business, identity):
     found = next((e for e in employees(db, business) if e['id'] == identity), None)
     if not found:
@@ -133,7 +138,7 @@ def overview(period: str | None = None, actor=Depends(principal), db=Depends(db_
         team = employees(db, owner.business_id)
         history = payments(db, 'business_id=?', (owner.business_id,))
         paid_salary = {p['employee_id'] for p in history if p['period'] == month and p['kind'] == 'salary'}
-        active = [e for e in team if e['status'] == 'active']
+        active = [e for e in team if works_in(e, month)]
         this_month = [p for p in history if p['period'] == month]
         year = month[:4]
         return dict(period=month, currency=currency_of(db, owner.business_id), employees=team, payments=history,
@@ -296,7 +301,7 @@ def pay_salaries(body: PayRun, actor=Depends(principal), db=Depends(db_connectio
     with owner_transaction(db, actor) as owner:
         done = {r[0] for r in db.execute("SELECT employee_id FROM payroll_payments WHERE business_id=? AND period=? AND kind='salary'",
                                          (owner.business_id, body.period))}
-        chosen = [e for e in employees(db, owner.business_id) if e['status'] == 'active' and e['id'] not in done
+        chosen = [e for e in employees(db, owner.business_id) if works_in(e, body.period) and e['id'] not in done
                   and (not body.employee_ids or e['id'] in body.employee_ids)]
         for employee in chosen:
             record_payment(db, owner, employee, body.period, 'salary', employee['salary_minor'], paid_on)

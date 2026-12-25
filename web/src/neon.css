@@ -326,6 +326,7 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
   .phone-cards tr { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
   .phone-cards td { padding: 5px 0; border: 0; text-align: start; white-space: normal; }
   .phone-cards td[data-label] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .outlook-table :is(th, td) { padding-inline: 4px; font-size: 12.5px; white-space: nowrap; }
   .phone-cards td[data-label]::before { content: attr(data-label); color: var(--muted); }
 }
 
@@ -441,3 +442,6 @@ button > span > .ui-icon:only-child { display: block; } button > span:has(> .ui-
 :root[data-theme] .chat-chip { min-height: 46px; }
 @media (max-width: 760px) { :root[data-theme] .metric-source { min-height: 40px; } }
 @media (min-width: 761px) { :root[data-theme] .shell > aside .identity select, :root[data-theme] .shell > aside .identity > button.secondary { height: 42px; min-height: 42px; margin: 0; } }
+
+/* Bangla letters join up; spacing them out breaks words. */
+:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }

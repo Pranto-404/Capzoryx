@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from 'react';
 import {useCurrency} from './Currency';
-import {formatDate,prettyVendor,shortDate,todayIso} from './format';
+import {formatDate,noteText,prettyVendor,shortDate,todayIso} from './format';
 import {Icon} from './Icon';
 import {t} from './i18n';
 import {CountUp,Listen,useVoice} from './kit';
@@ -16,7 +16,7 @@ function moves(forecast:Forecast,events:CashEvent[],invoices:Invoice[]):Move[]{
   const planned=events.filter(e=>e.status==='scheduled'),open=invoices.filter(i=>i.status==='open');
   return forecast.days.flatMap(day=>{
     const known:Move[]=[
-      ...planned.filter(e=>e.effective_on===day.date&&!e.invoice_id).map(e=>({date:day.date,amount:e.direction==='inflow'?e.amount_minor:-e.amount_minor,label:e.note||(e.direction==='inflow'?t('Planned money in'):t('Planned cost')),icon:e.direction==='inflow'?'down':'up'})),
+      ...planned.filter(e=>e.effective_on===day.date&&!e.invoice_id).map(e=>({date:day.date,amount:e.direction==='inflow'?e.amount_minor:-e.amount_minor,label:noteText(e.note||'')||(e.direction==='inflow'?t('Planned money in'):t('Planned cost')),icon:e.direction==='inflow'?'down':'up'})),
       ...open.filter(i=>i.due_on===day.date).map(i=>({date:day.date,amount:-i.amount_minor,label:prettyVendor(i.vendor_id),icon:'Invoices'})),
     ];
     const rest=day.inflow_minor-known.filter(m=>m.amount>0).reduce((n,m)=>n+m.amount,0);

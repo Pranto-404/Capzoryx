@@ -26,7 +26,7 @@ const messages:Record<string,string> = {
   QUOTE_DATE_AFTER_SNAPSHOT:T('The quote date cannot be later than your records snapshot date.'),
   QUOTE_TERMS_INVALID:T('These quote terms cannot be repaid as entered. Check the rate, term and installments.'),
   OWNER_OR_APPROVER_REQUIRED:T('Only the owner or approver can run financing analysis.'),
-  SNAPSHOT_DATE_CHANGED_REFRESH_REQUIRED:T('Your records changed. Refresh data and try again.'),
+  SNAPSHOT_DATE_CHANGED_REFRESH_REQUIRED:T('Your records changed just now. The latest ones are loaded: please press the button again.'),
 };
 export class ApiError extends Error {
   constructor(public code: string, public status: number, message = (messages[code] ? t(messages[code]) : '') || (friendly[code] ? t(friendly[code]) : '') || code.replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase()) + '.', public providerStatus?:number) { super(message); }
@@ -84,8 +84,8 @@ const friendly: Record<string,string> = {
   SHOP_NOT_SHARED:T('The owner no longer shares this shop.'),
   REAUTHENTICATION_REQUIRED:T('Enter your password or your sign-in code to continue.'),
   COLLECTION_TASK_ALREADY_OPEN:T('You already have a collection task for this customer.'),
-  DATA_CHANGED_REFRESH_REQUIRED:T('Your records changed. Refresh data and try again.'),
-  SOURCE_CHANGED:T('Your records changed. Refresh data and try again.'),
+  DATA_CHANGED_REFRESH_REQUIRED:T('Your records changed just now. The latest ones are loaded: please press the button again.'),
+  SOURCE_CHANGED:T('Your records changed just now. The latest ones are loaded: please press the button again.'),
   FORECAST_CHANGED_REQUEST_NEW_PLAN:T('Your records changed. Ask for a new plan.'),
   CORRECTION_UNCHANGED:T('Nothing has changed yet. Edit the entry first.'),
   DECISION_ALREADY_FINAL:T('This was already decided. Refresh the page.'),

@@ -44,14 +44,14 @@ The first users are shop owners, wholesalers and small manufacturers who sell on
 
 ## Business model
 
-The owner's app stays free. These options are to be tested in a pilot. No price has been set.
+The owner's app stays free. Organisations that serve small shops pay for a desk where shops, with their owner's consent, share a cash summary. The desk is live at [/partner](/partner) and has a [sample](/lender#sample). It is free during the pilot. No price has been agreed with anyone.
 
 | Who could pay | For what | What we must check first |
 | --- | --- | --- |
-| NGOs and microfinance institutions | A view of consenting shops that are heading for a gap | Whether field officers use it every week |
-| Distributors | One view of dues across their shops | Whether shops agree to link |
-| Banks and wallet apps | Cash planning for their merchants | Data rules, and who owns the customer |
-| Lenders | A referral when a passport leads to a loan | Bangladesh Bank rules. A fee would never change how loans are ranked |
+| Banks, finance companies, microfinance institutions | One link to send to applicants, one desk of the shops that agreed, a team with roles and a log of who looked | Whether loan officers open it every week |
+| SME foundations and training programmes | The same desk, to see whose cash is about to run short | Whether owners agree to share |
+
+Never for sale: shop data, a place in a list, or a credit decision. The need, the price we plan to test, the risks and what would prove us wrong are in [Business model](https://github.com/Pranto-404/Capzoryx/blob/main/docs/BUSINESS_MODEL.md).
 
 ## Traction
 
@@ -107,6 +107,7 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | Loan comparison on true yearly cost, Murabaha included | Live | `api/app/services/financing.py` |
 | Cash-flow passport with QR check | Live | `api/app/passport.py` |
 | Lender credit view: one link opens a report to read and print; also over MCP and REST. [Lender desk](/lender#sample): many shops side by side, with a check of which can carry a given loan | Live | `web/src/LenderView.tsx`, `web/src/lenderDesk.ts`, `api/app/lender_access.py`, `api/app/services/credit.py` |
+| Sign-in for banks and SME foundations: a request link, the owner's yes, a desk with a team and an access log | Live | `api/app/organisations.py`, `web/src/PartnerPage.tsx` |
 | Guide search with cited answers | Live | `api/app/knowledge/` |
 | Research mode: a detailed answer from the books, the guide and the web, with its sources | Live | `api/app/chat/research.py` |
 | "What if Karim pays 10 days late?" | Live | `api/app/chat/links.py` |
@@ -157,6 +158,7 @@ The API has about 190 routes under `/api`. Machine-readable API docs are switche
 | Staff | Invitation and role | Record or approve, as the role allows |
 | AI client of the owner | `czr_` token, 90 days, read only | Cash balance, forecast, open supplier bills |
 | Lender | `czl_` key, 1 to 90 days, read only, views chosen by the owner | Credit profile, monthly totals, obligations, record check |
+| Organisation | Its own sign-in at `/partner`, two-step sign-in if its admin asks for it | The same summary, only for shops whose owner said yes, until the owner stops it |
 | Anyone with a passport QR | No sign-in | Check that one signed summary is genuine and not withdrawn |
 
 ## MCP server
@@ -364,12 +366,13 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 | --- | --- |
 | Next | Pilot with 10 to 15 shops; a test set written by people outside the team |
 | After that | Order inbox from shared chats, with courier cash on delivery in the forecast |
-| Later | Call and SMS line for basic phones; supplier link; partner view for consenting shops |
+| Later | Call and SMS line for basic phones; supplier link |
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 26 Dec 2026 | Banks and SME foundations get their own sign-in; untidy handwritten bills are read better; fixes from a security test and a full audit |
 | 25 Dec 2026 | Assistant tested with 414 hard questions and corrected; sums, bill order and false claims answered by code; pages open faster |
 | 14 Dec 2026 | Opens on the logo and loads faster; tidier phone layout; the last English labels translated to Bangla |
 | 13 Dec 2026 | New layout with Today first and the rest under More; shop counter, stock, goal boxes and month review; one shared reader for payment notes |

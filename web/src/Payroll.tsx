@@ -1,6 +1,8 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {money} from './api';
 import {formatDate} from './format';
+import {Dialog} from './kit';
+import {typedMinor} from './money';
 import {t} from './i18n';
 
 type Request=<T,>(path:string,body?:unknown)=>Promise<T>;
@@ -10,11 +12,11 @@ type Overview={period:string;currency:string;employees:Employee[];payments:Payme
   summary:{active:number;monthly_salary_minor:number;paid_this_period_minor:number;due_this_period_minor:number;unpaid_count:number;year_to_date_minor:number}};
 type Form='add'|'bonus'|null;
 
-const toMinor=(value:string)=>Math.round(Number(value.replace(/,/g,''))*100);
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const monthName=(period:string)=>new Date(period+'-01T00:00:00').toLocaleDateString(document.documentElement.lang||undefined,{month:'long',year:'numeric'});
 
 /** Payroll for the workspace owner: employees, monthly salaries, bonuses and private invite links. */
-export default function Payroll({request,onChanged}:{request:Request;onChanged:()=>void}){
+export default function Payroll({request,onChanged,balance}:{request:Request;onChanged:()=>void;balance:number|null}){
   const [data,setData]=useState<Overview|null>(null);
   const [period,setPeriod]=useState('');
   const [form,setForm]=useState<Form>(null);
@@ -23,7 +25,9 @@ export default function Payroll({request,onChanged}:{request:Request;onChanged:(
   const [error,setError]=useState('');
   const [links,setLinks]=useState<Record<string,string>>({});
   const [filter,setFilter]=useState('');
-  const load=async(p=period)=>{const next=await request<Overview>('/payroll'+(p?'?period='+p:''));setData(next);setPeriod(next.period);};
+  const [confirming,setConfirming]=useState(false);
+  const chosen=useRef('');  // the month on screen; a value kept in an older render would jump back to the month before
+  const load=async()=>{const next=await request<Overview>('/payroll'+(chosen.current?'?period='+chosen.current:''));setData(next);setPeriod(next.period);};
   useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:t('Request failed.')));},[]);// eslint-disable-line react-hooks/exhaustive-deps
   async function run(action:()=>Promise<string|void>){
     setBusy(true);setError('');setMessage('');
@@ -39,11 +43,9 @@ export default function Payroll({request,onChanged}:{request:Request;onChanged:(
   const history=data.payments.filter(p=>!filter||p.employee_id===filter).slice(0,60);
   return <div className="payroll">
     <section className="payroll-top">
-      <label className="payroll-month">{t('Month')}<input type="month" value={period} onChange={e=>{if(e.target.value)void run(()=>load(e.target.value));}}/></label>
+      <label className="payroll-month">{t('Month')}<input type="month" value={period} onChange={e=>{if(e.target.value){chosen.current=e.target.value;setPeriod(e.target.value);void run(async()=>{});}}}/></label>
       <div className="payroll-actions">
-        {!!data.employees.length&&<><button disabled={busy||!s.unpaid_count} onClick={()=>void run(async()=>{
-          const r=await request<{paid:number;total_minor:number}>('/payroll/salaries',{period});onChanged();
-          return t('Paid {count} salaries for {month}: {total}.',{count:r.paid,month:monthName(period),total:m(r.total_minor)});})}>
+        {!!data.employees.length&&<><button disabled={busy||!s.unpaid_count} onClick={()=>setConfirming(true)}>
           {s.unpaid_count?t('Pay {count} salaries · {total}',{count:s.unpaid_count,total:m(s.due_this_period_minor)}):t('All salaries paid')}</button>
         <button className="secondary" disabled={busy||!s.active} onClick={()=>setForm(form==='bonus'?null:'bonus')}>{t('Give a bonus')}</button></>}
         <button className="secondary" disabled={busy} onClick={()=>setForm(form==='add'?null:'add')}>{t('Add employee')}</button>
@@ -55,6 +57,15 @@ export default function Payroll({request,onChanged}:{request:Request;onChanged:(
       <article className="metric"><p>{t('Paid in {month}',{month:monthName(period)})}</p><strong>{m(s.paid_this_period_minor)}</strong></article>
       <article className="metric"><p>{t('Still to pay')}</p><strong>{m(s.due_this_period_minor)}</strong></article>
     </section>
+    <Dialog open={confirming} onClose={()=>setConfirming(false)} title={t('Pay salaries for {month}?',{month:monthName(period)})}>
+      <p>{t('{count} people, {total} in all. It is recorded as cash spent today. Pay the people yourself first: Capzoryx sends no money.',{count:s.unpaid_count,total:m(s.due_this_period_minor)})}</p>
+      {balance!==null&&<p className={balance<s.due_this_period_minor?'notice':'muted'}>{balance<s.due_this_period_minor?t('Your books hold only {amount}. After this they will show less than zero.',{amount:m(balance)}):t('Left in your books after this: {amount}',{amount:m(balance-s.due_this_period_minor)})}</p>}
+      <p className="muted">{t('Salary payments cannot be edited afterwards.')}</p>
+      <div className="actions"><button disabled={busy} onClick={()=>{setConfirming(false);void run(async()=>{
+        const r=await request<{paid:number;total_minor:number}>('/payroll/salaries',{period});onChanged();
+        return t('Paid {count} salaries for {month}: {total}.',{count:r.paid,month:monthName(period),total:m(r.total_minor)});});}}>{t('Yes, record {total}',{total:m(s.due_this_period_minor)})}</button>
+        <button className="secondary" onClick={()=>setConfirming(false)}>{t('Not now')}</button></div>
+    </Dialog>
     {form==='add'&&<AddEmployee busy={busy} currency={c} onSubmit={body=>void run(async()=>{await request('/payroll/employees',body);setForm(null);return t('{name} added.',{name:body.name});})}/>}
     {form==='bonus'&&<GiveBonus busy={busy} currency={c} employees={data.employees.filter(e=>e.status==='active')} month={monthName(period)}
       onSubmit={body=>void run(async()=>{const r=await request<{paid:number;total_minor:number}>('/payroll/bonus',{...body,period});setForm(null);onChanged();
@@ -64,13 +75,13 @@ export default function Payroll({request,onChanged}:{request:Request;onChanged:(
     <section className="panel">
       <h2>{t('Employees')}</h2>
       {!data.employees.length?<p className="muted">{t('Add your first employee to start paying salaries and sharing payslips.')}</p>:
-      <div className="table-wrap"><table className="payroll-table"><thead><tr><th>{t('Employee')}</th><th>{t('Salary')}</th><th>{monthName(period)}</th><th>{t('This year')}</th><th>{t('Payslip access')}</th><th/></tr></thead>
+      <div className="table-wrap"><table className="payroll-table phone-cards"><thead><tr><th>{t('Employee')}</th><th>{t('Salary')}</th><th>{monthName(period)}</th><th>{t('This year')}</th><th>{t('Payslip access')}</th><th/></tr></thead>
         <tbody>{data.employees.map(e=><tr key={e.id} className={e.status==='left'?'left':undefined}>
           <td><b>{e.name}</b><small>{e.designation||'—'}{e.status==='left'&&' · '+t('Left')}</small></td>
-          <td className="amount">{m(e.salary_minor)}</td>
-          <td>{paidThisMonth.has(e.id)?<span className="pill paid">{t('Paid')}</span>:e.status==='active'?<span className="pill due">{t('Due')}</span>:'—'}</td>
-          <td className="amount">{m(yearTotal(e.id))}</td>
-          <td>{e.username?<span className="pill joined">@{e.username}</span>:links[e.id]?<InviteBox link={links[e.id]} name={e.name}/>:
+          <td className="amount" data-label={t('Salary')}>{m(e.salary_minor)}</td>
+          <td data-label={monthName(period)}>{paidThisMonth.has(e.id)?<span className="pill paid">{t('Paid')}</span>:e.status==='active'?<span className="pill due">{t('Due')}</span>:'—'}</td>
+          <td className="amount" data-label={t('This year')}>{m(yearTotal(e.id))}</td>
+          <td data-label={t('Payslip access')}>{e.username?<span className="pill joined">@{e.username}</span>:links[e.id]?<InviteBox link={links[e.id]} name={e.name}/>:
             <button className="secondary small-button" disabled={busy} onClick={()=>void run(async()=>{
               const r=await request<{link:string}>(`/payroll/employees/${e.id}/invite`,{});setLinks(l=>({...l,[e.id]:r.link}));})}>{e.invited?t('New invite link'):t('Invite link')}</button>}</td>
           <td><button className="ghost small-button" disabled={busy} onClick={()=>void run(async()=>{await request(`/payroll/employees/${e.id}/status`,{active:e.status!=='active'});})}>{e.status==='active'?t('Mark as left'):t('Rehire')}</button></td>
@@ -83,7 +94,7 @@ export default function Payroll({request,onChanged}:{request:Request;onChanged:(
       <div className="table-wrap"><table><thead><tr><th>{t('Month')}</th><th>{t('Employee')}</th><th>{t('Type')}</th><th>{t('Amount')}</th><th>{t('Paid on')}</th></tr></thead>
         <tbody>{history.map(p=><tr key={p.id}><td>{monthName(p.period)}</td><td>{names[p.employee_id]||'—'}</td>
           <td>{p.kind==='salary'?t('Salary'):t('Bonus')}{p.note&&<small>{p.note}</small>}</td><td className="amount">{m(p.amount_minor)}</td><td>{formatDate(p.paid_on)}</td></tr>)}</tbody></table></div>}
-      <p className="muted small-print">{t('Every payment is also recorded as cash spent in your books. Payroll history cannot be edited.')}</p>
+      <p className="muted small-print">{t('Every payment is also recorded as cash spent in your books. Payroll history cannot be edited.')} {t('Salaries you have not paid yet are not in the cash outlook. To see them there, add them as a planned cost.')}</p>
     </section>
   </div>;
 }
@@ -100,8 +111,8 @@ function InviteBox({link,name}:{link:string;name:string}){
 
 function AddEmployee({busy,currency,onSubmit}:{busy:boolean;currency:string;onSubmit:(body:{name:string;designation:string;salary_minor:number;joined_on:string})=>void}){
   const [name,setName]=useState('');const [designation,setDesignation]=useState('');const [salary,setSalary]=useState('');
-  const [joined,setJoined]=useState(new Date().toISOString().slice(0,10));
-  const amount=toMinor(salary);
+  const [joined,setJoined]=useState(today);
+  const amount=typedMinor(salary,currency);
   return <form className="panel payroll-form" onSubmit={e=>{e.preventDefault();if(name.trim()&&amount>0)onSubmit({name:name.trim(),designation:designation.trim(),salary_minor:amount,joined_on:joined});}}>
     <h2>{t('Add employee')}</h2>
     <div className="form-row">
@@ -117,7 +128,7 @@ function AddEmployee({busy,currency,onSubmit}:{busy:boolean;currency:string;onSu
 function GiveBonus({busy,currency,employees,month,onSubmit}:{busy:boolean;currency:string;employees:Employee[];month:string;onSubmit:(body:{request_id:string;amount_minor:number;note:string;employee_ids:string[]})=>void}){
   const [requestId]=useState(()=>crypto.randomUUID()); // one id per opened form, so pressing twice or retrying pays once
   const [amount,setAmount]=useState('');const [note,setNote]=useState('');const [chosen,setChosen]=useState<string[]>([]);
-  const value=toMinor(amount);
+  const value=typedMinor(amount,currency);
   const toggle=(id:string)=>setChosen(c=>c.includes(id)?c.filter(x=>x!==id):[...c,id]);
   return <form className="panel payroll-form" onSubmit={e=>{e.preventDefault();if(value>0)onSubmit({request_id:requestId,amount_minor:value,note:note.trim(),employee_ids:chosen});}}>
     <h2>{t('Give a bonus for {month}',{month})}</h2>
