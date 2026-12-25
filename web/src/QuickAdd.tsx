@@ -89,7 +89,7 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
         <div className="actions"><button id="capture-photo" disabled={busy!==''} onClick={()=>file.current?.click()}>{busy==='photo'?t('Reading your photo…'):t('Take a photo')}</button><button className="secondary" disabled={busy!==''} onClick={()=>gallery.current?.click()}>{t('Choose from gallery')}</button></div>
         {photoText&&<details><summary>{t('Text read from the photo')}</summary><p>{photoText}</p></details>}
         {preview&&busy==='photo'&&<img className="scan-preview" src={preview} alt={t('Your photo being read')}/>}
-        {photoOnline&&!draft&&busy===''&&<div className="notice small" role="status"><p>{t('This phone could not find the total. Read the photo with a free online AI instead? The photo is sent to Groq or Google, which may keep it; nothing is saved until you check it.')}</p>
+        {photoOnline&&!draft&&busy===''&&<div className="notice small" role="status"><p>{t('This phone could not find the total. Read the photo with a free online AI instead? The photo is sent to Groq and Google, which may keep it; nothing is saved until you check it.')}</p>
           <div className="actions"><button onClick={()=>void readOnline()}>{t('Read online')}</button><button className="secondary" onClick={()=>{setPhotoOnline(false);setError(t('Enter the record by typing it below.'));}}>{t('No, I will type it')}</button></div></div>}
       </div>
       <div className="quick-box">

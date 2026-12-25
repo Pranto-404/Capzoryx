@@ -35,7 +35,7 @@ LANGUAGES = {
     'el': ('Greek', 'Ελληνικά', False), 'sw': ('Swahili', 'Kiswahili', False), 'fil': ('Filipino', 'Filipino', False),
 }
 _READY = {}  # finished languages, kept in memory until the next start
-BATCH = 80  # 1,868 strings fit in 24 model calls, well inside the 30-call translation budget
+BATCH = 90  # 2,403 strings fit in 27 model calls, inside the 30-call translation budget
 STALL_SECONDS = 300  # after a translation attempt that gained nothing (or failed), leave the cloud model alone for a while
 GOOGLE_BATCH = 100
 GOOGLE_URL = 'https://translation.googleapis.com/language/translate/v2'
@@ -95,7 +95,7 @@ def _translate_batch(db, language, batch):
         {'role': 'system', 'content': f'You translate short user-interface text for a small-business finance web app from English to {language}. '
          'Use natural, concise wording a shopkeeper understands. Keep the brand name Capzoryx Copilot, the abbreviations PDF, 2FA, OCR, and every {placeholder} exactly as written. '
          'Do not add notes. Return only a JSON object mapping each item number (as a string) to its translation.'},
-        {'role': 'user', 'content': listing}], db=db, business_id='system:translations', data_class='ui_text', max_tokens=6000, schema={'type':'object'})
+        {'role': 'user', 'content': listing}], db=db, business_id='system:translations', data_class='ui_text', max_tokens=6750, schema={'type':'object'})
     data = cloud.parse_json_object(reply)
     found = {}
     for i, text in enumerate(batch):

@@ -41,6 +41,13 @@ Found on the live site after that release, and fixed the same day:
   also when one question holds two sums.
 - Some Bangla advice showed an empty "(সূত্র)" mark. It is gone.
 
+Found on the live site on 26 December 2026:
+
+- **A drawn Bangla bill for 8,700 was read as 4,900**, marked clear and without a warning. A second service (Google) now reads the photo by
+  itself, code multiplies each line's quantity and price, and the owner is asked to check when the readers differ or only one answered.
+- **Six computer-voice notes:** every amount, name and date was right except one: "পাঁচশ" sounded like "পাঁচ" to all three speech models. The
+  app left that entry for the owner to check. Said as "পাঁচশো", it was right in two voices.
+
 Tests: `test_assistant_sums.py`, `test_bill_photo.py`. Not tested: real phones, real people speaking, and real shop owners.
 
 ## 14 December 2026: security and AI-safety review

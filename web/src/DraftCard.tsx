@@ -10,6 +10,10 @@ import {T,t} from './i18n';
 export const DRAFT_WARNINGS=[
   T('Please confirm the date: kal can mean yesterday or tomorrow.'),T('No due date was given, so 30 days after the bill date was used.'),T('Add the supplier name before saving.'),
   T('No invoice number was given; one was made up from the date. Please check.'),T('Check the direction: it could be money in or money out.'),
+  // From the bill photo reader on the server (assist.py).
+  T('Two AI readers saw different totals on this photo. Please check the amount against your photo.'),T('Only one AI could read this photo. Please check the amount against your photo.'),
+  T('A figure on this bill may be misread. Please check the amount against your photo.'),T('The items on the bill do not add up to the total. Please check the amount against your photo.'),
+  T('The photo is hard to read. A sharper, well-lit photo gives better results.'),T('Please double-check these details against your photo.'),
   T('This money has not come in yet, so it is saved as expected.'),T('The date is in the future, so this is saved as planned.'),
 ];
 

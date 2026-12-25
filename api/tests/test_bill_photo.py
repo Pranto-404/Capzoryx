@@ -2,6 +2,7 @@
 import json
 
 import httpx
+import pytest
 
 from api.app import assist
 from api.app.chat import llm
@@ -38,7 +39,68 @@ def test_free_vision_reads_a_bill_only_with_consent(world, monkeypatch):  # noqa
     assert read.status_code == 200, read.text
     draft = read.json()['draft']
     assert draft['ok'] and draft['amount_minor'] == 1_250_000 and draft['kind'] == 'invoice'
-    assert sent[0] == 'qwen/qwen3.8-27b'
+    assert 'qwen/qwen3.8-27b' in sent
+
+
+HASAN = dict(kind='invoice', vendor='মেসার্স হাসান ট্রেডার্স', invoice_number='৪৫২', date='2026-12-22', due_date='2027-01-05', currency='BDT', confidence=0.95, legibility='good')
+
+
+def hasan(total, rice, text=None, rates=True):
+    lines = [('মিনিকেট চাল', '2', '3200', rice), ('সয়াবিন তেল', '5', '190', '950'), ('মসুর ডাল', '10', '135', '1350')]
+    items = [dict(name=n, amount=a, **(dict(quantity=q, rate=r) if rates else {})) for n, q, r, a in lines]
+    return dict(HASAN, total=total, total_text=text, line_items=items)
+
+
+@pytest.fixture
+def photo(world, monkeypatch):  # noqa: F811
+    """A shop whose photo is read by Groq and by Google; returns the draft for the two readings given. None means that service is down."""
+    client, _ = world
+    signup(client, 'two_readers')
+    assert client.post('/api/account/profile', json={'smart_assist': True}).status_code == 200
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'gsk_test')
+    monkeypatch.setenv('CAPZORYX_CHAT_GEMINI_KEY', 'gm_test')
+    llm._cooldown.clear()
+
+    def read(groq, gemini):
+        def handle(request):
+            reading = groq if json.loads(request.content)['model'].startswith('qwen') else gemini
+            if reading is None:
+                return httpx.Response(503, json={})
+            return httpx.Response(200, json={'choices': [{'message': {'content': json.dumps(reading)}}]})
+        monkeypatch.setattr(assist, 'VISION_TRANSPORT', httpx.MockTransport(handle))
+        answer = client.post('/api/assist/scan', json={'image': PNG, 'free_vision_consent': True})
+        assert answer.status_code == 200, answer.text
+        return answer.json()['draft']
+    return read
+
+
+def test_a_misread_line_that_still_adds_up_is_caught(photo):
+    """Live on 26 Dec 2026: a bill for 8,700 came back as 4,900, marked clear and without a warning."""
+    wrong, right = hasan('4900', '2600'), hasan('8700', '6400', '৮,৭০০')
+    assert 'ITEMS_DO_NOT_ADD_UP' not in assist._scan_issues(wrong) and 'LINE_DOES_NOT_MULTIPLY' in assist._scan_issues(wrong)
+    for first, second in ((wrong, right), (right, wrong)):
+        draft = photo(first, second)
+        assert draft['amount_minor'] == 870_000 and draft['checked_twice'] and draft['warnings'] == []
+
+
+def test_readers_that_disagree_or_stand_alone_ask_the_owner_to_check(photo):
+    plain = dict(rates=False)
+    draft = photo(hasan('4900', '2600', **plain), hasan('8700', '6400', **plain))
+    assert any('different totals' in w for w in draft['warnings']) and draft['confidence'] <= 0.5
+    draft = photo(hasan('4900', '2600', **plain), None)
+    assert any('Only one AI' in w for w in draft['warnings']) and draft['confidence'] <= 0.5
+    draft = photo(None, hasan('8700', '6400', **plain))  # Groq down: Google is then the only reader, not its own second opinion
+    assert draft['amount_minor'] == 870_000 and any('Only one AI' in w for w in draft['warnings'])
+
+
+def test_readers_that_agree_need_no_warning(photo):
+    draft = photo(hasan('8700', '6400', rates=False), hasan('8700', '6400', rates=False))
+    assert draft['amount_minor'] == 870_000 and draft['warnings'] == [] and draft['checked_twice'] and draft['confidence'] == 0.95
+
+
+def test_a_total_that_is_not_the_printed_one_is_noticed():
+    assert 'TOTAL_NOT_AS_PRINTED' in assist._scan_issues(hasan('4900', '6400', '৮,৭০০'))
+    assert assist.SUM_ISSUES.isdisjoint(assist._scan_issues(hasan('8700', '6400', '৳ ৮,৭০০')))
 
 
 def test_a_retired_photo_model_does_not_stop_the_next_one(monkeypatch):
