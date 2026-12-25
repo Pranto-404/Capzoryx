@@ -41,6 +41,8 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
   const owner=session.role==='owner';const canAddRecords=owner||session.role==='bookkeeper';const smart=!!profile?.smart_assist&&cloudAvailable;
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;stopSpeaking();};},[]);
   useEffect(()=>{if(visible)input.current?.focus();else{stopSpeaking();setReading(null);}},[visible]);
+  // The box is locked while an answer is on its way, which drops the cursor. Put it back, but not on a phone, where the keyboard would cover the answer.
+  useEffect(()=>{if(!busy&&visible&&document.activeElement===document.body&&matchMedia('(pointer: fine)').matches)input.current?.focus({preventScroll:true});},[busy]);
   useEffect(()=>{
     // A long answer is read from its top, so show the question and the start of the reply, not its last line.
     const box=log.current,last=box?.querySelector<HTMLElement>('.chat-message:last-of-type');
@@ -142,7 +144,6 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
       if(current()){
         pending.current=false;setBusy(false);setSearching(false);
         if(mode==='voice')log.current?.scrollIntoView({block:'nearest'});
-        else input.current?.focus();
       }
     }
   }

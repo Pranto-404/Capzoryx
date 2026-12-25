@@ -83,6 +83,8 @@ def test_goal_boxes_set_money_aside_without_touching_the_books(world):  # noqa: 
 def test_stock_days_left_use_the_shops_own_pace_and_refill_is_checked_on_the_forecast(world):  # noqa: F811
     c, path = world
     signup(c, 'stock_owner')
+    for asked, told in (('how much stock do I have?', 'Your Stock page is empty'), ('amar stock koto ache?', 'Stock page-e ekhono kichu nei'), ('আমার কত স্টক আছে?', 'স্টক পেজে এখনো কিছু নেই')):
+        assert told in c.post('/api/chat/message', json={'text': asked}).json()['text']
     item = made(post(c, '/items', name='Cotton', unit='m', full_milli=100_000, left_milli=100_000, cost_minor=10_000, price_minor=15_000, per_day_milli=5_000))
     row = c.get(BASE).json()['items'][0]
     assert row['name'] == 'Cotton' and row['days_left'] == 20 and not row['measured']

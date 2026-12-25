@@ -546,7 +546,7 @@ WHOLE_SHELF = re.compile(r'\b(?:how much|what|koto|kto|ki ki)\b.{0,14}\b(?:stock
 NOT_COUNT = re.compile(r'\b(?:worth|value|cost\w*|price\w*|dam|taka\w*|kinbo|kena|buy|order|sold|bikri|sell)\b|দাম|টাকা|কিনব|কেনা|বিক্রি|বেচ', re.I)
 
 
-def shelf(db, ctx, ds, text, lang):
+def shelf(db, ctx, ds, text, lang, saved):
     """"How much stock do I have?" with no item named: what the Stock page counts, the lowest first."""
     from api.app import shop
     from api.app.chat.brain import count
@@ -558,7 +558,11 @@ def shelf(db, ctx, ds, text, lang):
     finally:
         db.row_factory = plain
     if not rows:
-        return None
+        if saved:
+            return None
+        return {'en': 'Your Stock page is empty. Add an item there with how much is left, and I can tell you what you have.',
+                'bl': 'Apnar Stock page-e ekhono kichu nei. Koto baki ache likhe ekta item add korun, tarpor ami bolte parbo.',
+                'bn': 'আপনার স্টক পেজে এখনো কিছু নেই। কতটুকু আছে লিখে একটি পণ্য যোগ করুন, তারপর আমি বলতে পারব।'}[lang]
     n = lambda milli: count(format((Decimal(milli) / 1000).normalize(), 'f'), lang)  # noqa: E731
     lines = [f"• {r['name']}: {n(r['left_milli'])} {r['unit']}" + ('' if r['days_left'] is None else
              {'en': ', about {} days', 'bl': ', pray {} din', 'bn': ', প্রায় {} দিন'}[lang].format(count(r['days_left'], lang))) for r in rows[:8]]
@@ -580,7 +584,7 @@ def product(db, ctx, ds, text, p, lang, m):
     if len(who) > 1 and STOCK.search(text) and not GAIN.search(text) and all(saved[k].get('quantity') is not None for k in who):
         rows = [(saved[k]['name'], count(format(Decimal(saved[k]['quantity']).normalize(), 'f'), lang)) for k in who]
         return {'en': 'Your books show: ', 'bl': 'Khatay ache: ', 'bn': 'খাতায় আছে: '}[lang] + ', '.join(f'{name} {q}' + {'en': '', 'bl': ' ta', 'bn': 'টি'}[lang] for name, q in rows) + {'en': '.', 'bl': '.', 'bn': '।'}[lang]
-    if not who and (told := shelf(db, ctx, ds, text, lang)):
+    if not who and (told := shelf(db, ctx, ds, text, lang, saved)):
         return told
     if len(who) != 1:
         everything = GAIN.search(text) and STOCK_ALL.search(text)
