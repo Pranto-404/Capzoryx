@@ -259,7 +259,8 @@ SPENT = re.compile(r'\b(?:paid|pay|spent|spend|bought|buy|gave|given|give|dilam|
 PURCHASE = re.compile(r'(?:৳\s*\d+(?:[.,]\d+)*|টাকা)\s+দিয়ে(?:ই)?\s+|'
                       r'\b(?:paid for|bought|spent on)\b', re.I)
 REQUESTED = re.compile(r'ধার\s+চে(?:য়ে|ই)ছিল|টাকা\s+চে(?:য়ে|ই)ছিল|'
-                       r'\b(?:asked (?:me )?(?:for|to lend)|wanted to borrow|dhar cheyechilo)\b', re.I)
+                       r'টাকা\s+(?:চে(?:য়ে|য়ে)ছেন?|চাইছে|চাইসে|চাচ্ছে)(?![\u0980-\u09ff])|'
+                       r'\b(?:asked (?:me )?(?:for|to lend)|wanted to borrow|dhar cheyechilo|cheyechilo|cheyeche|cheyechen|chaise|chaiche|chacche|chaitese)\b', re.I)
 BALANCE = re.compile(r'আমার কাছে.{0,80}টাকা (?:আছে|ছিল)|হাতে.{0,60}টাকা (?:আছে|ছিল)|'
                      r'\b(?:cash on hand|balance|had left|taka ase|taka ache)\b', re.I)
 # "Rahim 5000 taka dey nai", "দেইনি", "pai nai", "didn't pay": nothing moved.

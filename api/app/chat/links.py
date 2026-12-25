@@ -13,11 +13,11 @@ from api.app.services.finance import invoice_key, project_cashflow
 from api.app.services.receivables import ExpectedReceipt
 
 LATE = re.compile(r'\b(?:late|later|delay|delays|delayed|deri|derite|pichay|pore dey|pore dile)\b|দেরি|দেরী|পরে দেয়|পরে দেয়|পেছায়', re.I)
-NEVER = re.compile(r"\b(?:(?:does not|doesn't|doesnt|did not|didn't|never|not) pay|no payment|na dey|na dile|taka na|dibe na|deyni)\b|না দেয়|না দেয়|না দিলে|দেবে না|দিবে না", re.I)
+NEVER = re.compile(r"\b(?:(?:does not|doesn't|doesnt|did not|didn't|never|not) pays?|no payment|na dey|na dile|taka na|dibe na|deyni)\b|(?<![ঀ-৿])(?:না দেয়|না দেয়|না দিলে)|দেবে না|দিবে না", re.I)
 IF = re.compile(r'\b(?:what if|if|what happens|jodi|hole|dile|dey|korle|ki hobe)\b|যদি|কী হবে|কি হবে|দিলে|করলে|না দেয়|না দেয়', re.I)
 ABOUT = re.compile(r'\b(?:tell me about|about|details?|history|status|somporke|bepare|byapare|sathe|khobor|hisab|account|lenden)\b'
                    r'|সম্পর্কে|ব্যাপারে|সাথে|লেনদেন|হিসাব|অবস্থা|খবর', re.I)
-HABIT = re.compile(r'\b(?:on time|in time|usually pays?|pays? late|payment habit|reliable|trust|somoy moto|shomoy moto|thik moto|thik somoy\w*|koto din deri|deri kore|time e taka|time moto|(?:more|extra|give|on) credit|aro baki|baki dib\w*|risky)\b'
+HABIT = re.compile(r'\b(?:on time|in time|usually pays?|pays? late|payment habit|reliable|trust|somoy moto|shomoy moto|thik moto|thik somoy\w*|koto din deri|deri kore|time e taka|time moto|usually (?:late|early|on time)|always late|(?:more|extra|give|on|another)(?: [\w,]+){0,3} credit|aro baki|baki dib\w*|risky)\b'
                    r'|সময়মতো|সময় মতো|সময়মতো|ঠিক মতো|কত দিন দেরি|দেরি করে|আরও? বাকি|বাকিতে? (?:দিব|দেব)', re.I)
 # A name alone is not enough: "the weather in Dhaka" is not about the supplier Dhaka Power.
 MONEY = re.compile(r'\b(?:pay\w*|paid|delay\w*|bills?|invoices?|owes?|dues?|credit|order|taka|tk|lakh|hajar|dile|dibe|dibo|dey|baki|pabo|pabe)\b'
@@ -35,20 +35,42 @@ def wants(text):
 
 
 # Bangla and Latin spellings of one name share their consonants: করিম and Karim are both "krm".
-SOUNDS = dict(zip('কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহড়ঢ়য়ৎংঃ', ['k', 'k', 'g', 'g', 'n', 'c', 'c', 'j', 'j', 'n', 't', 't', 'd', 'd', 'n', 't', 't', 'd', 'd', 'n',
-                  'p', 'p', 'b', 'b', 'm', 'j', 'r', 'l', 's', 's', 's', 'h', 'r', 'r', 'y', 't', 'n', 'h']))
+SOUNDS = dict(zip('কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহৱৎংঃ', ['k', 'k', 'g', 'g', 'n', 'c', 'c', 'j', 'j', 'n', 't', 't', 'd', 'd', 'n', 't', 't', 'd', 'd', 'n',
+                  'p', 'p', 'b', 'b', 'm', 'j', 'r', 'l', 's', 's', 's', 'h', 'y', 't', 'n', 'h']))
+# These three letters are stored as one character or as a letter with a dot below it. Both ways must sound the same.
+DOTTED = (('\u09a1\u09bc', 'র'), ('\u09dc', 'র'), ('\u09a2\u09bc', 'র'), ('\u09dd', 'র'), ('\u09af\u09bc', 'ৱ'), ('\u09df', 'ৱ'))
+
+
+def undotted(word):
+    for a, b in DOTTED:
+        word = word.replace(a, b)
+    return word
+
+
 LATIN = (('sh', 's'), ('ch', 'c'), ('kh', 'k'), ('gh', 'g'), ('ph', 'p'), ('bh', 'b'), ('th', 't'), ('dh', 'd'), ('jh', 'j'), ('ng', 'n'), ('f', 'p'), ('v', 'b'), ('z', 'j'), ('q', 'k'), ('w', ''), ('x', 'ks'))
 
 
 def sounds(word):
     """The consonants of a word in one alphabet, so a name typed in Bangla finds the same name saved in English."""
     if '\u0980' <= word[:1] <= '\u09ff':
-        out = ''.join(SOUNDS.get(c, '') for c in word)
+        out = ''.join(SOUNDS.get(c, '') for c in undotted(word))
     else:
         for a, b in LATIN:
             word = word.replace(a, b)
         out = ''.join(c for c in word if c in 'kgncjtdpbmrlshy')
     return re.sub(r'(.)\1+', r'\1', out)
+
+
+VOWELS = dict(zip('অআইঈউঊএঐওঔািীুূেৈোৌ', ['o', 'a', 'i', 'i', 'u', 'u', 'e', 'oi', 'o', 'ou', 'a', 'i', 'i', 'u', 'u', 'e', 'oi', 'o', 'ou']))
+
+
+def spoken(word):
+    """A word as it sounds in Latin letters, vowels included: শাড়ি and Saree are both "sari"."""
+    if '\u0980' <= word[:1] <= '\u09ff':
+        return ''.join(SOUNDS.get(c, '') or VOWELS.get(c, '') for c in undotted(word))
+    for a, b in (('ee', 'i'), ('oo', 'u'), ('aa', 'a'), *LATIN):
+        word = word.replace(a, b)
+    return word
 
 
 def same_name(said, saved):
@@ -57,11 +79,13 @@ def same_name(said, saved):
     if bangla(said) == bangla(saved):
         return False
     a, b = sounds(said), sounds(saved)
+    if len(b) == 2:  # শাড়িতে, Saree: too few consonants, so the vowels must agree as well
+        return a[:2] == b and spoken(said) in (spoken(saved), *(spoken(saved) + end for end in ('te', 'r', 'ke', 'ta', 'tar', 'gulo')))
     return len(b) >= 3 and (a == b or a in (b + 'r', b + 'k'))  # করিমের, করিমকে
 
 
-def find_name(text, names):
-    """The one known name this message mentions. Two equally good matches give None, so nobody is guessed."""
+def matches(text, names):
+    """[(share of the name said, words said, key)] for every known name this message mentions, best first."""
     words = normalize(text).split()
     scored = []
     for key, name in names.items():
@@ -69,10 +93,24 @@ def find_name(text, names):
         hit = [w for w in parts if any(w == x or x.startswith(w) and len(x) - len(w) <= 2 and len(w) >= 4 or near(x, w) or same_name(x, w) for x in words)]
         if hit and hit[0] == parts[0]:
             scored.append((len(hit) / len(parts), len(hit), key))
-    scored.sort(reverse=True)
+    return sorted(scored, key=lambda s: s[:2], reverse=True)
+
+
+def find_name(text, names):
+    """The one known name this message mentions. Two equally good matches give None, so nobody is guessed."""
+    scored = matches(text, names)
     if not scored or (len(scored) > 1 and scored[0][:2] == scored[1][:2]):
         return None
     return scored[0][2]
+
+
+def named(text, names):
+    """Every known name a message mentions, in the order they are saved. Names that share a first word give the closer one, or none."""
+    groups = {}
+    for share, said, key in matches(text, names):
+        groups.setdefault(normalize(names[key]).split()[0], []).append((share, said, key))
+    sure = {g[0][2] for g in groups.values() if len(g) == 1 or g[0][:2] != g[1][:2]}
+    return [key for key in names if key in sure]
 
 
 def open_bills(ds):

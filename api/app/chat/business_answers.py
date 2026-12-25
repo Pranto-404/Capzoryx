@@ -15,7 +15,7 @@ INTENTS = (
     ('market', re.compile(r'\b(market|bajar|bazar)\b|বাজার', re.I)),
     ('risk', re.compile(r'\b(alerts?|risks?|jhuki|jhuki ache|danger|sotorkota)\b|ঝুঁকি|সতর্ক', re.I)),
     ('products', re.compile(r'\b(products?|ponno|ponyo|item|items)\b|পণ্য|প্রোডাক্ট', re.I)),
-    ('profile', re.compile(r'\b(my business|amar business|amar byabsa|amar bebsa|about my business|business sombondhe|ki business|kon business)\b|আমার ব্যবসা|কী ব্যবসা|কি ব্যবসা', re.I)),
+    ('profile', re.compile(r'\b((?<!sink )(?<!hurt )(?<!ruin )(?<!kill )(?<!harm )my business|amar business|amar byabsa|amar bebsa|about my business|business sombondhe|ki business|kon business)\b|আমার ব্যবসা|কী ব্যবসা|কি ব্যবসা', re.I)),
 )
 HEAD = {
     'profile': {'en': 'Your business', 'bl': 'Apnar business', 'bn': 'আপনার ব্যবসা'},

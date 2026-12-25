@@ -1,6 +1,8 @@
 # Free AI keys for chat
 
-Chat tries Capzoryx's own model first, then each free API below whose key is set on Render
+Most questions about the owner's own figures are answered by code from the books, with no model. For the rest, Capzoryx's
+own model is asked first when the question wants a figure, and after the free APIs below when it asks for advice. Without the
+owner's permission for cloud answers, the own model is always first. A free API is used only if its key is set on Render
 (capzoryx-staging-api → Environment). When the own model answers, the first free API that responds rewrites the
 reply into one voice; the rewrite may not add an amount, so figures always come from the books. Owner figures are
 sent to these APIs only when the owner allows cloud answers.

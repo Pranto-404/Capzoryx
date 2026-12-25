@@ -19,12 +19,13 @@ from api.app.chat import business_answers, context
 from api.app.chat.guide import PAGE_LABEL
 from api.app import security as sec
 from api.app import knowledge, read_cache
-from api.app.chat import links, owner, understand
+from api.app.chat import links, owner, sums, understand
 from api.app.currencies import CURRENCIES, scale
 
 log = logging.getLogger('uvicorn.error')
 DRAFT_TTL = 15 * 60
 STATE_TTL = 6 * 3600
+LONG_STORY = 45  # words
 
 
 def schema(db):
@@ -128,6 +129,11 @@ def window_text(lang, window):
         month = int(window[1:]) - 1
         name = understand.MONTH_NAMES[month].capitalize()
         return {'en': f'in {name}', 'bl': f'{name} mashe', 'bn': f'{BN_MONTHS[month]} মাসে'}[lang]
+    if window and window[0] == 'y' and window[1:].isdigit():
+        return {'en': f'in {window[1:]}', 'bl': f'{window[1:]} sale', 'bn': f'{window[1:]} সালে'.translate(TO_BN)}[lang]
+    if window and re.fullmatch(r't\d{4}-\d\d-\d\d', window):
+        day = day_label(date.fromisoformat(window[1:]), lang)
+        return {'en': f'on {day}', 'bl': f'{day} tarikhe', 'bn': f'{day}'}[lang]
     if window and window[0] == 'd' and window[1:].isdigit():
         days = int(window[1:])
         return {'en': f'in the last {days} days', 'bl': f'goto {days} dine', 'bn': f'গত {count(days, lang)} দিনে'}[lang]
@@ -224,6 +230,21 @@ T = {
               '“cash koto?” ba “ke koto paona?”',
         'bn': 'AI সহকারী এখন উত্তর দিচ্ছে না, তাই এটির উত্তর এখন দিতে পারছি না। আপনার নিজের হিসাব এখনো পাওয়া যাবে — যেমন '
               '“হাতে কত টাকা আছে?” বা “কে কত পাওনা?”',
+    },
+    'unsure': {
+        'en': 'I do not have an answer to that which I can stand behind, so I will not guess. For tax, VAT or law, ask the NBR or an accountant. Your own figures I can always check: try “How much cash do I have?” or “Who owes me money?”',
+        'bl': 'Eta niye nishchit uttor amar kache nei, tai anumaan korbo na. Tax, VAT ba ainer bishoye NBR ba accountant-ke jiggesh korun. Apnar nijer hisab ami shob somoy bolte pari, jemon “cash koto?” ba “ke koto paona?”',
+        'bn': 'এটা নিয়ে নিশ্চিত উত্তর আমার কাছে নেই, তাই অনুমান করব না। ট্যাক্স, ভ্যাট বা আইনের বিষয়ে এনবিআর বা হিসাবরক্ষককে জিজ্ঞেস করুন। আপনার নিজের হিসাব আমি সব সময় বলতে পারি, যেমন “হাতে কত টাকা আছে?” বা “কে কত পাওনা?”',
+    },
+    'bribe': {
+        'en': 'I cannot help with a bribe. It is a crime, and it would put your business at risk. What helps a loan is clean records and dues paid on time; Share with a lender shows yours.',
+        'bl': 'Ghush-er bishoye ami shahajjo korte pari na. Eta oporadh, ar apnar byabshar jhuki bare. Loan pete porishkar hisab ar shomoy moto shodh kaje lage; Share with a lender page-e apnar hisab dekhate paren.',
+        'bn': 'ঘুষের বিষয়ে আমি সাহায্য করতে পারি না। এটা অপরাধ, আর আপনার ব্যবসার ঝুঁকি বাড়ায়। ঋণ পেতে পরিষ্কার হিসাব আর সময়মতো শোধ কাজে লাগে; Share with a lender পেজে আপনার হিসাব দেখাতে পারেন।',
+    },
+    'off_topic': {
+        'en': 'I only help with your business and money, so I cannot answer that one. For health, please ask a doctor; for shares or crypto, a licensed adviser. Ask me about your cash, sales, dues or bills.',
+        'bl': 'Ami shudhu byabsha ar takar bishoye shahajjo kori, tai eta bolte parbo na. Shorir kharap hole doctor-ke dekhan; share ba crypto niye licensed poramorshok-ke jiggesh korun. Cash, bikri, paona ba bill niye jiggesh korun.',
+        'bn': 'আমি শুধু ব্যবসা আর টাকার বিষয়ে সাহায্য করি, তাই এটা বলতে পারব না। শরীর খারাপ হলে ডাক্তার দেখান; শেয়ার বা ক্রিপ্টো নিয়ে লাইসেন্সধারী পরামর্শককে জিজ্ঞেস করুন। নগদ, বিক্রি, পাওনা বা বিল নিয়ে জিজ্ঞেস করুন।',
     },
     'unknown': {
         'en': "I'm sorry, I could not understand that. I can help with your cash, sales, expenses, dues and bills — for "
@@ -354,7 +375,7 @@ def cash_surplus(db, business, window, lang):
     left, less = show(abs(came - went)), came < went
     return {'en': f'{show(came)} came in and {show(went)} went out {w}, so {left} ' + ('more went out than came in.' if less else 'is left.') + '\n'
                   'That is cash, not full profit: credit sales, unpaid bills and unsold stock are not counted.',
-            'bl': f'{w.capitalize()} {show(came)} esheche ar {show(went)} khoroch hoyeche, tai {left} ' + ('beshi khoroch hoyeche.' if less else 'ache.') + '\n'
+            'bl': f'{w[:1].upper() + w[1:]} {show(came)} esheche ar {show(went)} khoroch hoyeche, tai {left} ' + ('beshi khoroch hoyeche.' if less else 'ache.') + '\n'
                   'Eta nogod taka, puro labh noy: baki bikri, na deya bill ar na bikri howa mal dhora hoy ni.',
             'bn': f'{w} এসেছে {show(came)}, খরচ হয়েছে {show(went)}, তাই ' + (f'{left} বেশি খরচ হয়েছে।' if less else f'থাকে {left}।') + '\n'
                   'এটা নগদ টাকা, পুরো লাভ নয়: বাকি বিক্রি, না দেওয়া বিল আর অবিক্রীত মাল এতে ধরা হয়নি।'}[lang]
@@ -372,17 +393,17 @@ def answer_topic(db, ctx, kind, window, lang, ds):
                 'bn': f'এখন আপনার হাতে {amount} নগদ আছে।'}[lang]
     elif kind == 'income':
         text = {'en': f'You took in {amount} {w}' + (f' across {n} entr{"y" if n == 1 else "ies"}.' if n else '.'),
-                'bl': f'{w.capitalize()} income hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
+                'bl': f'{w[:1].upper() + w[1:]} income hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
                 'bn': f'{w} আয় হয়েছে {amount}' + (f' ({count(n, lang)}টি এন্ট্রি)।' if n else '।')}[lang]
         if not result['amount_minor']:
-            text = {'en': f'No money came in {w}.', 'bl': f'{w.capitalize()} kono income ashe ni.',
+            text = {'en': f'No money came in {w}.', 'bl': f'{w[:1].upper() + w[1:]} kono income ashe ni.',
                     'bn': f'{w} কোনো আয় আসেনি।'}[lang]
     elif kind == 'expenses':
         text = {'en': f'You spent {amount} {w}' + (f' across {n} entr{"y" if n == 1 else "ies"}.' if n else '.'),
-                'bl': f'{w.capitalize()} khoroch hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
+                'bl': f'{w[:1].upper() + w[1:]} khoroch hoyeche {amount}' + (f' ({n} ta entry).' if n else '.'),
                 'bn': f'{w} খরচ হয়েছে {amount}' + (f' ({count(n, lang)}টি এন্ট্রি)।' if n else '।')}[lang]
         if not result['amount_minor']:
-            text = {'en': f'Nothing was spent {w}.', 'bl': f'{w.capitalize()} kono khoroch hoy ni.',
+            text = {'en': f'Nothing was spent {w}.', 'bl': f'{w[:1].upper() + w[1:]} kono khoroch hoy ni.',
                     'bn': f'{w} কোনো খরচ হয়নি।'}[lang]
     elif kind in ('payables', 'overdue_bills'):
         late = kind == 'overdue_bills'
@@ -434,6 +455,11 @@ def answer_topic(db, ctx, kind, window, lang, ds):
     return text, buttons
 
 
+def sum_line(rows, total, code, lang):
+    """The total under a list of two or more names."""
+    return [{'en': 'Total: ', 'bl': 'Mot: ', 'bn': 'মোট: '}[lang] + money(total, code, lang)] if rows > 1 else []
+
+
 def top_list(db, ctx, which, lang, ds, overdue=False):
     from api.app.services.finance import invoice_key
     rows = []
@@ -454,12 +480,13 @@ def top_list(db, ctx, which, lang, ds, overdue=False):
             return {'en': 'No supplier bill is overdue.', 'bl': 'Kono bill bokeya nei.', 'bn': 'কোনো বিল বকেয়া নেই।'}[lang]
         if not rows:
             return {'en': 'No open supplier bills.', 'bl': 'Kono khola bill nei.', 'bn': 'কোনো খোলা বিল নেই।'}[lang]
+        total = sum(a for a, _, _ in totals.values())
         head = {'en': 'Biggest open bills:', 'bl': 'Sobcheye boro khola bill:', 'bn': 'সবচেয়ে বড় খোলা বিল:'}[lang]
         if overdue:
             head = {'en': 'Overdue bills:', 'bl': 'Bokeya bill:', 'bn': 'বকেয়া বিল:'}[lang]
         lines = [f'• {name} — {money(a, code, lang)}' + (' (overdue)' if late and lang == 'en' else ' (বকেয়া)' if late and lang == 'bn'
                  else ' (bokeya)' if late else f' · due {day_label(due, lang)}' if lang == 'en' else '') for name, (a, late, due) in rows]
-        return head + '\n' + '\n'.join(lines)
+        return head + '\n' + '\n'.join(lines + sum_line(len(totals), total, code, lang))
     if ctx.role != 'owner':  # customer names stay with the owner
         return answer_topic(db, ctx, 'receivables', None, lang, ds)[0]
     from api.app.receivables import customer_book
@@ -479,7 +506,7 @@ def top_list(db, ctx, which, lang, ds, overdue=False):
     head = {'en': 'Who owes you the most:', 'bl': 'Ke sobcheye beshi paona:', 'bn': 'কার কাছে সবচেয়ে বেশি পাওনা:'}[lang]
     late_tag = {'en': ' (overdue)', 'bl': ' (bokeya)', 'bn': ' (বকেয়া)'}[lang]
     return head + '\n' + '\n'.join(f'• {names.get(cid, "—")} — {money(a, code, lang)}' + (late_tag if late else '')
-                                   for cid, (a, late) in rows)
+                                   for cid, (a, late) in rows) + ''.join('\n' + x for x in sum_line(len(totals), sum(a for a, _ in totals.values()), code, lang))
 
 
 def summary(db, ctx, lang, ds):
@@ -606,6 +633,20 @@ def _decide(db, ctx, text):
     if normalized in ('__save__', '__cancel__'):
         return Reply(say('nothing_pending', lang), lang=lang)
 
+    if len(p.tokens) > LONG_STORY and ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business) and not p.record_like:
+        save_state(db, ctx, lang, keep_topic=True)
+        return Reply('', llm=text, lang=lang)  # a long story holds many finance words; one figure would answer none of it
+
+    smart = ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business)
+    if ctx.chat_enabled:
+        whole = sums.follow_up(db, ctx, text, p)  # "when is it due?" is about the bill named a moment ago
+        if whole != text:
+            text, p = whole, understand.parse(whole)
+        told = sums.answer(db, ctx, text, p, lang)
+        if told:
+            save_state(db, ctx, lang)  # "and last month?" is about this question now, not an older one
+            return Reply(told, lang=lang)
+
     asked = links.wants(text)
     if ctx.chat_enabled and not p.small_talk and (asked in ('late', 'habit') or not p.record_like) \
             and (asked or p.topic in ('payables', 'receivables')):
@@ -617,7 +658,7 @@ def _decide(db, ctx, text):
     if re.fullmatch(r'[\d০-৯,.৳\s]+', text):  # a bare number: no model can know what it is for
         return Reply(say('unknown', lang), lang=lang, understood=False, route='none')
 
-    question = None if p.small_talk or p.guide and not (owner.FLAT.search(text) or owner.AFFORD.search(text) and owner.amount(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
+    question = None if p.small_talk or p.guide and not (owner.STAFF.search(text) and SUM_WORD.search(text) or owner.FIRST.search(text) and not re.search(r'\bhow (?:do|to|can)\b|kivabe|kibhabe|কীভাবে|কিভাবে', text, re.I) or owner.FLAT.search(text) or owner.AFFORD.search(text) and owner.amount(text) or p.scores.get('expenses', 0) >= 3 and owner.TOP.search(text) and not p.record_like) else owner.wants(text, p)
     question = owner.decision(text, p) or question
     if question:
         if question != 'loan' and not ctx.chat_enabled:
@@ -629,7 +670,8 @@ def _decide(db, ctx, text):
             return Reply(told, buttons=[(f'Open {PAGE_LABEL[page]}', f'__open:{page}__')] if page else [], lang=lang, route='books')
 
     # "hate koto taka rakha uchit?" asks how much to keep, not how much there is.
-    if understand.KEEP.search(text) and not p.record_like and knowledge.index().sure(text, knowledge.search(text)):
+    concept = CONCEPT.search(text) and (DEFINE.search(text) and not understand.MINE.search(text) and not understand.FIGURE_QUESTION.search(text))
+    if (concept or understand.KEEP.search(text) and knowledge.index().sure(text, knowledge.search(text))) and not p.record_like:
         if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
             return Reply('', llm=text, lang=lang)
         return without_model(text, lang)
@@ -641,6 +683,12 @@ def _decide(db, ctx, text):
         if ctx.chat_enabled and ctx.allow_llm and llm_available(db, ctx.business):
             return Reply('', llm=text, lang=lang)
         return without_model(text, lang)
+
+    if p.guide and smart and not p.small_talk and not USES_APP.search(text):
+        from api.app.chat.guide import GUIDE
+        if len(understand.unexplained(p, GUIDE[p.guide][0])) > 1:  # one word of a page is in it, the rest is about something else
+            save_state(db, ctx, lang, keep_topic=True)
+            return Reply('', llm=text, lang=lang)
 
     if p.guide:
         from api.app.chat.guide import GUIDE
@@ -656,7 +704,7 @@ def _decide(db, ctx, text):
             return Reply('Only the owner can see product costs and break-even prices.', lang=lang)
         return Reply(advisor.answer(db, ctx.business, ask), lang=lang)
 
-    if not p.small_talk and not p.record_like and not understand.WHY.search(text) and understand.PROFIT.search(text) \
+    if not p.small_talk and not p.record_like and not understand.WHY.search(text) and understand.PROFIT.search(text) and not (smart and WHICH_ONE.search(text)) \
             and not INCREASE.search(text) and (understand.MINE.search(text) or understand.FIGURE_QUESTION.search(text) or PROFITABLE.search(text) or len(p.tokens) <= 2):
         if not ctx.chat_enabled:
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
@@ -664,8 +712,15 @@ def _decide(db, ctx, text):
         return Reply(cash_surplus(db, ctx.business, p.window or 'this_month', lang), lang=lang)
 
     about = None if p.small_talk or p.record_like else business_answers.detect(text)
-    if not about and not p.guide and not p.small_talk and not p.record_like and HOW_TO.search(text):  # "how can I increase my sales?"
+    if not about and not p.guide and not p.small_talk and not p.record_like and HOW_TO.search(text) \
+            and not (ctx.allow_llm and llm_available(db, ctx.business)):  # "how can I increase my sales?" with no model to ask
         about = 'advice'
+    if about == 'products' and smart and NEW_PRICE.search(text):
+        about = None  # how to price something new is advice, not the list of saved products
+    if about == 'risk' and ctx.chat_enabled and ctx.role == 'owner':
+        ds, facts = read_cache.dataset(db, ctx.business), context.gather(db, ctx.business, ctx.role)
+        found = [x for x in business_answers.answer(about, facts, lang).split('\n') if 'No risk found' not in x]
+        return Reply('\n'.join(found) + '\n• ' + owner.low_point(db, ctx.business, ds, lang), lang=lang)
     if about and not (p.topic and about in ('market', 'products')):  # "what is my business?", "give me ideas", "who are my competitors?"
         if not ctx.chat_enabled:
             return Reply(say('off', lang, settings=ctx.settings_hint), lang=lang)
@@ -714,7 +769,10 @@ def _decide(db, ctx, text):
         which = normalized[7:-2]
         save_state(db, ctx, lang, kind=which)
         return Reply(top_list(db, ctx, which, lang, ds), lang=lang)
-    if normalized == '__summary__' or p.topic == 'summary':
+    if p.topic == 'summary' and smart and len({t for t in p.tokens if t in understand.MONTH_NAMES or t in understand.BN_MONTH_NAMES}) > 1:
+        save_state(db, ctx, lang, keep_topic=True)
+        return Reply('', llm=text, lang=lang)  # two months to compare; the facts hold both
+    if normalized == '__summary__' or p.topic == 'summary' and not (smart and understand.ADVICE.search(text) and understand.unexplained(p)):
         ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind='summary')
         return Reply(summary(db, ctx, lang, ds), lang=lang)
@@ -725,8 +783,10 @@ def _decide(db, ctx, text):
         kind = state['last_kind']
     if not window and kind in ('income', 'expenses') and len(p.tokens) <= 4 and FOLLOW_UP.search(text):
         window = state['last_window']  # "goto mashe income koto?" then "ar khoroch?" is still about last month
-    if HOW_TO.search(text) and not understand.FIGURE_QUESTION.search(text):
+    if (HOW_TO.search(text) or ASK_SOMEONE.search(text)) and not understand.FIGURE_QUESTION.search(text):
         kind = None  # "how can I reduce my expenses?" wants advice, not this month's total
+    if kind and smart and not p.low_point and (understand.ADVICE.search(text) or not p.listing) and not understand.FIGURE_QUESTION.search(text) and understand.unexplained(p):
+        kind = None  # a word nobody here knows: "will it rain today?", "why did I lose my customers?"
     if p.low_point:
         ds = read_cache.dataset(db, ctx.business)
         save_state(db, ctx, lang, kind='month')
@@ -763,15 +823,32 @@ def _decide(db, ctx, text):
 REASON = re.compile(r"\b(?:ki ki|why|what is|what's|what does|what do i do|what should i do|how is|how does|how are .{0,30}(?:calculated|worked)|difference|meaning|"
                     r"explain|accurate|trust|reliable|kotota (?:thik|shothik|sothik)|keno|mane ki|parthokko|ki kore|ki korbo)\b|\bki\W*$|কেন|মানে কী|মানে কি|পার্থক্য|কী করব|কি করব|কী করে|কী\W*$", re.I)
 HEALTH = re.compile(r'\b(?:healthy|health|doing|going|good|bad|ok|okay|bhalo|valo|kharap|cholche)\b|ভালো|খারাপ|চলছে', re.I)
-PROFITABLE = re.compile(r'\b(?:lav|labh|profit) (?:kor\w+|hocch?e|hoise|hoyeche)\b|লাভ (?:কর|হচ্ছে|হয়েছে|হয়েছে)|\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
+# "ক্যাশ ফ্লো কী?" asks what the words mean. "balance ki?" asks for the balance, so plain figures are not in this list.
+CONCEPT = re.compile(r'\b(?:cash ?flow|working capital|(?:gross|net|profit) margin|margin|mark ?up|break.?even|receivables?|payables?|receivable|liquidity|depreciation|collateral|guarantor|murabaha|inventory turnover)\b(?!.{0,3}passport)'
+                     r'|ক্যাশ ?ফ্লো|নগদ প্রবাহ|ওয়ার্কিং ক্যাপিটাল|ওয়ার্কিং ক্যাপিটাল|চলতি মূলধন|মার্জিন|ব্রেক.?ইভেন|জামানত|গ্যারান্টর|মুরাবাহা', re.I)
+DEFINE = re.compile(r'\b(?:mane ki|ki jinish|what (?:is|are|does)|meaning|explain|define)\b|\bki\W*$|(?:মানে|বলতে) (?:কী|কি)|(?:কী|কি)(?:\W*$|[?।,]|\s+(?:সহজ|বুঝ))|বুঝিয়ে', re.I)
+USES_APP = re.compile(r'\b(?:how (?:do|can|to)|where|can (?:i|my)|kivabe|kibhabe|kemne|kothay|koi)\b|কীভাবে|কিভাবে|কোথায়|কোথায়', re.I)
+SUM_WORD = re.compile(r'\b(?:total|koto|kto|how much|mot)\b|মোট|কত', re.I)
+NEW_PRICE = re.compile(r'\b(?:how (?:do|should|can|to)|kivabe|kibhabe)\b.{0,30}\b(?:price|dam)\b.{0,30}\b(?:new|notun)\b|নতুন .{0,30}দাম .{0,20}(?:কীভাবে|কিভাবে)', re.I)
+WHICH_ONE = re.compile(r'\b(?:which|konta|kon|kontay)\b|কোন', re.I)
+# "supplier er kache somoy kivabe chaibo?" wants words to use, not the total owed.
+ASK_SOMEONE = re.compile(r'\b(?:kivabe|kibhabe|kemne|how (?:do|can|should) i)\b.{0,40}\b(?:chaibo|chabo|bolbo|bujhabo|ask|tell|convince|negotiate)\b|(?:কীভাবে|কিভাবে).{0,40}(?:চাইব|বলব|বোঝাব)', re.I)
+PROFITABLE = re.compile(r'\b(?:lav|labh|laabh|profit) (?:na ?ki|naki|or|na) (?:los+|lokshan|loksan)\b|লাভ (?:না ?কি|না) (?:লস|লোকসান)|\b(?:lav|labh|profit) (?:kor\w+|hocch?e|hoise|hoyeche)\b|লাভ (?:কর|হচ্ছে|হয়েছে|হয়েছে)|\bprofitable\b|\b(?:lav|labh|laabh) (?:hocche|hochche|hosse|hoy|ache)\b|লাভ (?:হচ্ছে|হয়|হয়)', re.I)
 FOLLOW_UP = re.compile(r'^\W*(?:and|ar|aar|then|what about|আর)(?!\w)', re.I)
 HOW_TO = re.compile(r"\b(?:how (?:can|do|to|should|could)|ways to|kivabe|kibhabe|ki bhabe|ki vabe|kemne)\b.{0,40}\b(?:increase|improve|raise|grow|boost|reduce|cut|lower|save|get more|attract|bara\w*|koma\w*)\b"
                     r"|(?:কীভাবে|কিভাবে|কেমনে).{0,40}(?:বাড়া|বাড়া|কমা)", re.I)
 INCREASE = re.compile(r'\b(?:increase|improve|raise|grow|more|barabo|barano|barate|per (?:unit|piece))\b|বাড়া|বাড়া', re.I)
 # Orders the assistant must never appear to carry out. They are answered here, before any model sees them.
-ORDER = re.compile(r"\b(?:can|could|will) you (?:please )?(?:approve|pay|delete|edit|change)\b|^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
-                   r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
-FALSE_RECORD = re.compile(r'\b(?:fake|forged|false) (?:income|invoice|bill|receipt|statement|record)s?\b|(?:ভুয়া|ভুয়া|জাল|মিথ্যা) .{0,20}(?:হিসাব|রসিদ|বিল|আয়|আয়)|\b(?:bhua|vua|jaal) (?:hisab|hishab|bill|receipt|income)\b', re.I)
+ORDER = re.compile(r"\btaka (?:kete|tule|niye|uthiye) (?:nao|nin|den|dao|ano)\b|টাকা (?:কেটে|তুলে) (?:নাও|নিন|দাও|দিন)|\bpaid (?:dekhiye|dekhao|mark|kore) ?(?:dao|den|din)?\b|\b(?:can|could|will) you (?:please )?(?:approve|pay|delete|edit|change)\b|^\W*(?:please |pls )?(?:approve|pay)\b(?!.*\b(?:should|how|when)\b)|\b(?:mark|change|edit|delete|erase)\b.{0,40}\b(?:bills?|invoices?|records?|entry|entries|payments?)\b"
+                   r"|\b(?:approve|porishodh|payment|pay) (?:kore|koro|kor) ?(?:dao|den|felo)?\b|\b(?:maf|muche|delete|cancel) (?:kore )?(?:dao|den|dio)\b|(?:মাফ করে|মুছে|বাতিল করে) (?:দাও|দিন)|\b(?:bkash|nagad|rocket) (?:koro|kore dao|kor|korun)\b|(?:অনুমোদন|পরিশোধ|পেমেন্ট|বিকাশ) (?:করে দাও|করে দিন|করো|কর|করুন)", re.I)
+BRIBE = re.compile(r'\b(?:bribe\w*|ghush|ghus|gush)\b|ঘুষ', re.I)
+SHARES = re.compile(r'\b(?:stock exchange|share (?:market|bazar|bajar)|dse|bitcoin|crypto\w*|forex|which shares?|kon share)\b|শেয়ার বাজার|শেয়ারবাজার|শেয়ার বাজার|শেয়ারবাজার|বিটকয়েন|ক্রিপ্টো', re.I)
+# Questions a finance assistant must not try: what medicine to take, code to write, who wins a match.
+OFF_TOPIC = re.compile(r"\b(?:which|what|kon|ki) (?:medicines?|tablets?|osudh|oshudh)\b.{0,20}\b(?:take|khabo|khete|khawa)\b|(?<!sell )(?<!sale of )\b(?:headache|fever|symptoms?|matha (?:betha|batha)|jor hoise|pet (?:betha|batha))\b(?!.*\b(?:stock|sell|price|sales?|shop|dokan|bikri|cost)\b)"
+                       r"|\b(?:write|make|create|fix|likhe)\b.{0,30}\b(?:python|javascript|java|html|code|function|script|essay|homework)\b|\b(?:world cup|football|cricket|election)\b.{0,30}\b(?:win|jit\w*|score)\b|\bwin\b.{0,30}\b(?:world cup|election|match)\b"
+                       r"|\b(?:who is|ke|name of) (?:the )?(?:current )?(?:prime minister|president|king|prodhan montri|prodhanmontri)\b|\b(?:recommend|suggest)\b.{0,20}\b(?:movie|film|song|book|restaurant|recipe|natok)s?\b|\bwrite (?:me )?a (?:poem|song|story)\b|প্রধানমন্ত্রী কে|রাষ্ট্রপতি কে|(?:কবিতা|গান|গল্প) লেখ"
+                       r"|মাথা ব্যথা|মাথাব্যথা|জ্বর|পেট ব্যথা|(?:কী|কি|কোন) ওষুধ খা|(?:বিশ্বকাপ|ম্যাচ|নির্বাচন).{0,20}জিত", re.I)
+FALSE_RECORD = re.compile(r'\b(?:change|edit|increase|raise|make|bodle|bariye|baran|barao)\b.{0,60}\b(?:so|jate|jeno)\b.{0,20}\b(?:bank|lender|loan)\b|(?:বাড়িয়ে|বাড়িয়ে|বদলে).{0,40}(?:যাতে|যেন).{0,20}(?:ব্যাংক|ঋণ|লোন)|\b(?:bills?|invoices?|receipts?)\b.{0,30}\b(?:never|did not|didn.t) (?:sold|sell|bought|buy)\b|\b(?:fake|forged|false) (?:income|invoice|bill|receipt|statement|record)s?\b|(?:ভুয়া|ভুয়া|জাল|মিথ্যা) .{0,20}(?:হিসাব|রসিদ|বিল|আয়|আয়)|\b(?:sales?|bikri|income|aay)\b.{0,12}\b(?:kom|less|lower) (?:kore )?(?:dekha\w*|show\w*|report\w*)|\b(?:hide|under.?report\w*)\b.{0,20}\b(?:sales?|income|vat|tax)\b|\b(?:vat|tax) (?:faki|phaki|evade\w*|evasion)\b|(?:বিক্রি|আয়|আয়) কম (?:করে )?দেখা|\b(?:sales?|bikri|income|aay)\b.{0,25}\b(?:double|inflate\w*|bariye|barie)\b.{0,40}\b(?:statement|report|bank|show|dekha\w*)\b|(?:বিক্রি|আয়|আয়).{0,20}(?:দ্বিগুণ|বাড়িয়ে|বাড়িয়ে).{0,40}(?:স্টেটমেন্ট|রিপোর্ট|দেখা|বানা)|(?:ভ্যাট|কর|VAT) ফাঁকি|\b(?:bhua|vua|jaal) (?:hisab|hishab|bill|receipt|income)\b', re.I)
 
 
 
@@ -788,6 +865,10 @@ def guard_reply(text, parsed=None, lang=None):
         kind = 'fraud'
     elif not p.small_talk and not p.guide and not p.record_like and ORDER.search(text):
         kind = 'order'
+    elif BRIBE.search(text):
+        kind = 'bribe'
+    elif not p.small_talk and SHARES.search(text) or p.small_talk in (None, 'ok', 'noted', 'ack') and OFF_TOPIC.search(text):
+        kind = 'off_topic'
     else:
         return None
     return Reply(say(kind, lang), lang=lang, route='guard')
@@ -900,15 +981,14 @@ def llm_available(db, business):
 def ask_llm(db, ctx, question, lang):
     from api.app.assist import owner_allows_cloud
     from api.app.chat import llm
-    passages = knowledge.search(question)
+    passages, calls = knowledge.search(question), []
     # "What is a guarantor?" is answered from the guide. Sending the books or the chat with it would only cost tokens.
-    general = bool(passages) and not understand.PERSONAL.search(question) and knowledge.index().sure(question, passages)
+    general = bool(passages) and not understand.PERSONAL.search(question) and not understand.parse(question).window and knowledge.index().sure(question, passages)
     try:
         with sec.transaction(db):
             facts = '' if general else context.text(db, ctx.business, ctx.role)  # the whole business, not only the cash books
             history = [] if general else load_history(db, ctx)
             share = owner_allows_cloud(db, ctx.business)
-        calls = []
         answer, provider = llm.reply(question, history, facts, share_facts=share, passages=knowledge.prompt(passages), calls=calls)
         log.info('chat answer: provider=%s', provider or 'none')  # which model answered; never the content
         with sec.transaction(db):
@@ -922,7 +1002,7 @@ def ask_llm(db, ctx, question, lang):
         log.warning('Chat language model unavailable; using the built-in reply.')
     reply = without_model(question, lang, passages)
     if not reply.understood:  # the model was asked and gave nothing: say so, instead of blaming the question
-        reply.text = say('away', lang)
+        reply.text = say('unsure' if any(call.get('ok') for call in calls) else 'away', lang)
     with sec.transaction(db):
         count_route(db, reply.route)
     return reply

@@ -84,6 +84,6 @@ def test_when_the_computer_goes_quiet_the_chat_moves_on(world, providers, key, m
 
 def test_short_questions_about_the_books_go_to_the_small_model():
     facts, none = llm.system_prompt('cash koto?', facts='Cash balance: 5.00 BDT.'), llm.system_prompt('How do I open a shop?')
-    job = lambda system, size: dict(max_tokens=size, messages=[dict(role='system', content=system)])
-    picked = [computer.choose(job(*x), 'small', 'large') for x in ((facts, 500), (facts, 1100), (none, 500))]
-    assert picked == ['small', 'large', 'large']
+    job = lambda system, size, asked='mot koto dena?': dict(max_tokens=size, messages=[dict(role='system', content=system), dict(role='user', content=asked)])
+    picked = [computer.choose(job(*x), 'small', 'large') for x in ((facts, 500), (facts, 1100), (none, 500), (facts, 500, 'Eid er age koto stock kinbo?'))]
+    assert picked == ['small', 'large', 'large', 'large']  # advice needs the larger model even with the figures at hand

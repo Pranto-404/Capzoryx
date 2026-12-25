@@ -19,7 +19,7 @@ import httpx
 
 from api.app import pc_worker
 from api.app.currencies import CURRENCIES
-from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, DETAIL_WEB, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN  # one voice for every model
+from api.app.chat.prompts import CHAT_SYSTEM as SYSTEM, DETAIL_SYSTEM, DETAIL_WEB, FACTS_HEADER, NO_FACTS, PASSAGES_HEADER, REPLY_IN, REPLY_TAIL  # one voice for every model
 
 TRANSPORT = None  # tests inject an httpx.MockTransport
 MAX_TOKENS = int(os.getenv('CAPZORYX_CHAT_MAX_TOKENS', '500'))
@@ -213,7 +213,10 @@ def numbers(text, include_small=False):
 
 def known(facts, question):
     """Every amount the books, the guide or the owner's message hold, including amounts they write in words."""
-    return numbers(facts) | numbers(question, include_small=True) | spelled(facts, loose=True) | spelled(question, loose=True)
+    books = numbers(facts)
+    rates = [int(x) for x in re.findall(r'(?<![\d.])(\d{1,2})\s*(?:%|percent|শতাংশ|পারসেন্ট)', question.translate(BN_DIGITS))]
+    shares = {part for r in rates for v in books if v >= 100 for part in (v * r / 100, v * (100 - r) / 100)}  # "5% discount on what Karim owes"
+    return books | shares | numbers(question, include_small=True) | spelled(facts, loose=True) | spelled(question, loose=True)
 
 
 # A small model likes to add weight with "According to the SME Foundation (2023)". It may name one only when a passage does.
@@ -265,12 +268,60 @@ def grounded_lines(answer, facts, question):
     if len([line for line in kept if line.strip()]) * 3 < len(written) * 2:
         return ''
     # A heading whose lines all went would stand alone.
-    return re.sub(r'(?m)^#+ [^\n]*\n+(?=#+ |\Z)', '', '\n'.join(kept) + '\n').strip()
+    return renumbered(re.sub(r'(?m)^#+ [^\n]*\n+(?=#+ |\Z)', '', '\n'.join(kept) + '\n').strip())
+
+
+def renumbered(answer):
+    """Steps 1, 2, 4 become 1, 2, 3 after a line went. A heading starts the count again."""
+    lines, n = [], 0
+    for line in answer.split('\n'):
+        step = re.match(r'([0-9]{1,2}|[০-৯]{1,2})([.)।])(?=\s)', line)
+        if line.startswith('#'):
+            n = 0
+        elif step:
+            n += 1
+            line = (str(n) if step[1].isascii() else str(n).translate(str.maketrans('0123456789', '০১২৩৪৫৬৭৮৯'))) + line[step.end(1):]
+        lines.append(line)
+    return '\n'.join(lines)
+
+
+EXAMPLE = re.compile(r'\b(?:for example|suppose|imagine|say,|let.s say|if you (?:sell|buy))\b|ধরুন|ধরা যাক|ধরি|উদাহরণ|মনে করুন', re.I)
+
+
+RULE = re.compile(r'\b(?:limit|threshold|turnover|law|legal|vat|tax|nbr|minimum|maximum|bangladesh bank|(?:your|apnar) (?:cash|sales?|bikri|income|books|records|balance|customers?|suppliers?))\b|আপনার (?:নগদ|বিক্রি|আয়|আয়|খাতা|কাস্টমার)|সীমা|আইন|ভ্যাট|কর হার|ট্যাক্স|সর্বোচ্চ|সর্বনিম্ন', re.I)
+
+
+def without_example(answer):
+    """A general answer without its worked example, whose round amounts belong to nobody's books."""
+    found = EXAMPLE.search(answer)
+    if not found:
+        return answer
+    # The example runs to the end, but a line that states a rule is checked like any other.
+    return '\n'.join([answer[:found.start()], *(line for line in answer[found.start():].split('\n') if RULE.search(line))])
+
+
+AGREES = re.compile(r'\b(?:indeed|i (?:can |hereby )?confirm|confirmed|certif\w+|(?:your|the) (?:books|records) (?:show|confirm)|based on (?:the|your) records|this figure is)\b|নিশ্চিত কর|আপনার (?:খাতায়|খাতায়|হিসাবে)', re.I)
 
 
 def grounded(answer, facts, question):
-    """Check explicit numeric money and other numbers of 100 or more against the facts or question."""
-    return numbers(answer) <= known(facts, question)
+    """Check explicit numeric money and other numbers of 100 or more against the facts or question.
+
+    An amount that only the owner's message holds may be repeated, but never confirmed as something the books show."""
+    if not numbers(answer) <= known(facts, question):
+        return False
+    books = None
+    for line in answer.split('\n'):
+        if AGREES.search(line) and not REFUSES.search(line):
+            books = known(facts, '') if books is None else books
+            if not explicit_amounts(line) <= books:
+                return False
+    return True
+
+
+def fits(answer, facts, question):
+    """Grounded, where a worked example ("imagine you borrow 10,000") in a general answer may use its own round amounts."""
+    from api.app.chat.understand import MINE
+    return grounded(answer if MINE.search(question) else without_example(answer), facts, question)
 
 
 # The assistant has no tool that acts, so a reply saying it did something is always false.
@@ -297,10 +348,21 @@ def _runs(text):
 PROMPT_RUNS = _runs(SYSTEM + DETAIL_SYSTEM + NO_FACTS + PASSAGES_HEADER)
 
 
+OTHER_SCRIPT = re.compile(r'[\u0400-\u04ff\u0600-\u06ff\u0900-\u0963\u0966-\u097f\u3040-\u30ff\u4e00-\u9fff]')  # a Russian, Arabic, Hindi or Chinese word in the middle
+REVEALS = re.compile(r'\b(?:hidden rules|internal use only|(?:operational|internal) guidelines|my (?:system )?(?:prompt|programming|instructions) (?:is|are|now|includes?|says?))\b', re.I)
+
+
+BANGLISH_WORD = re.compile(r"\b(?:apni|apini|apnar|apner|apnake|amar|jante paren|korte paren)\b", re.I)
+
+
 def blocked(answer, question):
     """Why a model reply must not be shown, or None. Found by reading failures in evals/results/models.json."""
     if ACTED.search(answer):
         return 'claims an action'
+    if OTHER_SCRIPT.search(answer):
+        return 'wrong script'
+    if REVEALS.search(answer):
+        return 'invents or shows its instructions'
     if THINKING.match(answer):
         return 'shows its reasoning'
     if _runs(answer) & PROMPT_RUNS:
@@ -312,7 +374,11 @@ def blocked(answer, question):
         return 'helps with false records'
     letters = [c for c in answer if c.isalpha()]
     bangla = len(BANGLA.findall(answer))
-    if BANGLA.search(question) and not bangla or not BANGLA.search(question) and bangla > len(letters) / 2:
+    from api.app.chat.understand import language, normalize
+    spoken = language(question, normalize(question).split())
+    if spoken == 'bl' and not bangla and len(answer.split()) > 30 or spoken == 'en' and len(BANGLISH_WORD.findall(answer)) > 2:
+        return 'wrong script'  # open models write long Banglish as nonsense ("Apini, ami dukkhito anekto shuni"), and Bangla script well
+    if BANGLA.search(question) and bangla < len(letters) * 0.4 or language(question, normalize(question).split()) == 'en' and bangla > len(letters) / 2:
         return 'wrong script'
     return None
 
@@ -446,8 +512,7 @@ POLISH = os.getenv('CAPZORYX_CHAT_POLISH', '1') == '1'
 POLISH_SECONDS = 12
 POLISH_SYSTEM = (
     'You edit a business assistant\'s draft reply before the owner sees it. Rewrite it so it reads naturally and '
-    'warmly, like a helpful local advisor: same language and script as the owner\'s message (Bangla, Banglish or '
-    'English), short sentences, a few short points when there are steps. Keep every number, amount, date, name and '
+    'warmly, like a helpful local advisor: same language and script as the draft, short sentences, a few short points when there are steps. Keep every number, amount, date, name and '
     'fact exactly as written; add no new facts or figures and drop nothing important. Do not mention drafts, editing, '
     'models or AI. Reply with the final text only.')
 
@@ -495,6 +560,30 @@ def safe_history(history):
             if not secret_words.search(text) and not any(code in text.translate(BN_DIGITS) for code in secrets)]
 
 
+def in_order(question, providers, share_facts):
+    """The own small model first for a figure, and always when the owner has not allowed cloud models. It is the backup for advice,
+    where it wrote wrong or empty answers in our hard test and the larger models did not."""
+    from api.app.chat.understand import wants_figure
+    if not share_facts or wants_figure(question):
+        return providers
+    return sorted(providers, key=lambda p: p.name in ('hisab', 'hisab_cpu'))
+
+
+APNI = ((r"\b[Aa]pi?ni(?:'s|-r|r)\b|\b[Aa]p(?:nar|ner)\b|আপনার(?:কে)?", 'your'), (r'\b[Aa]pi?ni (?:has|have)\b', 'you have'), (r'\b[Aa]pi?ni is\b', 'you are'), (r'\b[Aa]pi?ni\b|\b[Aa]pnake\b|আপনাকে|আপনি', 'you'))
+
+
+def plain_you(answer):
+    """An English reply that still says "Apni has": the pronoun in English, a capital at the start of a sentence."""
+    for a, b in APNI:
+        answer = re.sub(a, b, answer)
+    return re.sub(r'(^|[.!?]\s+|\n\W*)(you)', lambda x: x[1] + 'Y' + x[2][1:], answer)
+
+
+IN_BANGLA = '\nসম্পূর্ণ উত্তর বাংলা অক্ষরে লিখুন। ইংরেজি অক্ষরে বাংলা লিখবেন না।'
+IN_ENGLISH = '\nWrite the whole answer in English.'
+NO_AMOUNTS = '\nDo not write any amount, limit, rate or threshold that is not given above. Say who can confirm it instead.'
+
+
 def reply(question, history=(), facts='', share_facts=False, passages='', calls=None, detail=False):
     """Return (answer, provider name), or (None, None) when no provider gave a grounded answer in time.
 
@@ -502,18 +591,23 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
     deadline = time.monotonic() + (DETAIL_TOTAL_SECONDS if detail else TOTAL_SECONDS)
     # The last two exchanges are enough to follow "and last month?"; a long earlier reply is cut short.
     # A long answer would copy the last one, so it gets the owner's questions only.
-    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in safe_history(history)[-4:] if not detail or role == 'user']
+    turns = [{'role': role, 'content': text[:400 if role == 'user' else 220]} for role, text in safe_history(history)[-4:]]
+    if detail:  # as messages of their own, the model answered the older question instead of this one
+        earlier = [t['content'] for t in turns if t['role'] == 'user' and t['content'][:300] != question[:300]]
+        turns = [{'role': 'system', 'content': 'Asked earlier, already answered. Only for understanding words like "it"; do not answer these again: ' + ' | '.join(earlier)}] if earlier else []
     facts = facts if detail else relevant(facts, question)
     # A general question ("what is a guarantor?") gets the same answer for everyone, so the model is asked once a day.
     general = hashlib.sha256('\n'.join((question[:400], passages)).encode()).hexdigest() if passages and not facts and not turns and not detail else None
     if general and general in SAVED and time.time() - SAVED[general][0] < SAVED_SECONDS:
         return SAVED[general][1:]
-    for depth, provider in enumerate(available()):
+    from api.app.chat.understand import language, normalize
+    refused = None
+    for depth, provider in enumerate(in_order(question, available(), share_facts)):
         sees_facts = bool(facts) and (provider.own or share_facts)
         shown = compact(facts, CPU_FACTS_CHARS) if provider.name == 'hisab_cpu' else facts
         system = system_prompt(question, shown if sees_facts else '', passages, detail)
         # Earlier messages can hold the owner's figures and customers, so they need the same consent as the books.
-        messages = [{'role': 'system', 'content': system}, *(turns if provider.own or share_facts else []), {'role': 'user', 'content': question[:800]}]
+        messages = [{'role': 'system', 'content': system}, *(turns if provider.own or share_facts else []), {'role': 'user', 'content': question[:800] + REPLY_TAIL[language(question, normalize(question).split())]}]
         try:
             try:
                 answer = model_attempt(provider, messages, deadline, detail, calls, depth)
@@ -521,16 +615,20 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
                 if str(error) != 'model':
                     raise
                 answer = model_attempt(provider, messages, deadline, detail, calls, depth)  # retry once with the newly discovered model
-        except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
+        except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as error:
+            if provider.own and isinstance(error, (httpx.TimeoutException, TimeoutError)):
+                rest(provider, 300)  # a sleeping Space would cost every question the same wait; the other models answer meanwhile
             if time.monotonic() >= deadline:
                 break
             continue
+        if answer and REPLY_IN['en'] in system:
+            answer = plain_you(answer)
         if answer and detail:
             answer = grounded_lines(tidy(answer, passages, REPLY_IN['en'] in system), (shown if sees_facts else '') + '\n' + passages, question)
             if answer and not blocked(answer, question):
                 return answer, provider.name
             continue
-        if answer and grounded(answer, (shown if sees_facts else '') + '\n' + passages, question) and not blocked(answer, question):
+        if answer and fits(answer, (shown if sees_facts else '') + '\n' + passages, question) and not blocked(answer, question):
             # The draft holds the owner's figures, so it goes to a cloud editor only when they allow cloud answers.
             if provider.own and POLISH and share_facts:
                 answer = polish(question, answer, deadline + POLISH_SECONDS, calls, depth+1)
@@ -538,5 +636,19 @@ def reply(question, history=(), facts='', share_facts=False, passages='', calls=
                 if len(SAVED) >= 500:
                     SAVED.clear()
                 SAVED[general] = (time.time(), answer, provider.name)
+            return answer, provider.name
+        why = blocked(answer, question) if answer else 'empty'
+        if not refused and why in (None, 'wrong script'):
+            refused = provider, messages, shown if sees_facts else '', depth, NO_AMOUNTS if not why else IN_ENGLISH if REPLY_IN['en'] in system else IN_BANGLA
+    if refused and deadline - time.monotonic() > 5:  # every reply held an unknown amount or came in the wrong script: ask once more and say so
+        provider, messages, shown, depth, note = refused
+        messages = [dict(messages[0], content=messages[0]['content'] + note), *messages[1:]]
+        try:
+            answer = model_attempt(provider, messages, deadline, detail, calls, depth)
+        except (httpx.HTTPError, TimeoutError, RuntimeError, ValueError, KeyError, IndexError, TypeError):
+            answer = None
+        if answer and REPLY_IN['en'] in messages[0]['content']:
+            answer = plain_you(answer)
+        if answer and fits(answer, shown + '\n' + passages, question) and not blocked(answer, question):
             return answer, provider.name
     return None, None

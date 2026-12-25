@@ -216,7 +216,7 @@ Set these on the backend (Render). `.env.example` lists every option.
 | `CAPZORYX_CHAT_HISAB_URL`, `CAPZORYX_CHAT_HISAB_KEY` | Hisab-Chat on its Hugging Face Space. |
 | `CAPZORYX_CHAT_OLLAMA_URL`, `CAPZORYX_KNOWLEDGE_OLLAMA_URL` | Optional local models through Ollama, loopback only: chat answers, and question vectors for guide search. |
 | `CAPZORYX_PC_PUBLIC_KEY` | Optional: the public key printed by `python scripts/pc_worker.py init`. It lets that one computer answer chat with its own Ollama model. |
-| `CAPZORYX_CHAT_GROQ_KEY`, `_GEMINI_KEY`, `_CEREBRAS_KEY`, `_OPENROUTER_KEY`, `_MISTRAL_KEY`, `_GITHUB_KEY`, `_SAMBANOVA_KEY` | Optional free AI fallbacks for open conversation, tried in this order after the own model. The first one that answers also rewrites the own model's replies into one voice (`CAPZORYX_CHAT_POLISH=0` turns that off). See docs/AI_KEYS.md. |
+| `CAPZORYX_CHAT_GROQ_KEY`, `_GEMINI_KEY`, `_CEREBRAS_KEY`, `_OPENROUTER_KEY`, `_MISTRAL_KEY`, `_GITHUB_KEY`, `_SAMBANOVA_KEY` | Optional free AI fallbacks for open conversation, tried in this order. The own model goes first when a question asks for a figure, and last when it asks for advice. The first one that answers also rewrites the own model's replies into one voice (`CAPZORYX_CHAT_POLISH=0` turns that off). See docs/AI_KEYS.md. |
 | `SAFELEDGER_MAIL_RELAY_URL`, `SAFELEDGER_MAIL_RELAY_SECRET`, `SAFELEDGER_MAIL_FROM` | Email codes and bill reminders ([guide](docs/EMAIL-REMINDERS.md)). |
 | `SAFELEDGER_VAPID_*`, `SAFELEDGER_FCM_SERVICE_ACCOUNT_JSON` | Web and Android push ([guide](docs/PUSH.md)). |
 | `CAPZORYX_TICK_SECRET` | Signed scheduler calls for reminders. |

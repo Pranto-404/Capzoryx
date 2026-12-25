@@ -1,5 +1,6 @@
 """Read-only, deterministic ledger questions with dated source citations."""
 import json
+import re
 import unicodedata
 from datetime import date, timedelta
 from hashlib import sha256
@@ -125,6 +126,10 @@ def window_days(window, opening):
         month=int(window[1:])
         start=first.replace(month=month,year=first.year-(month>first.month))
         return start,min(today,(start+timedelta(days=31)).replace(day=1)-timedelta(days=1))
+    if window and window[0]=='y' and window[1:].isdigit():  # "y2025" is that calendar year
+        return date(int(window[1:]),1,1),min(today,date(int(window[1:]),12,31))
+    if window and re.fullmatch(r't\d{4}-\d\d-\d\d',window):  # one day
+        return (date.fromisoformat(window[1:]),)*2
     if window and window[0]=='d' and window[1:].isdigit():  # "d7" is today and the six days before it
         return today-timedelta(days=int(window[1:])-1),today
     return {'last_year':(date(today.year-1,1,1),date(today.year-1,12,31)),'today':(today,today),'yesterday':(today-timedelta(days=1),)*2,'this_week':(week,today),

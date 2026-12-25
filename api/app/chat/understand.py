@@ -33,7 +33,12 @@ BANGLISH = {
 PHRASE_BOOST = (
     ('how is my business', 'summary', 2), ('how s business', 'summary', 2), ('how is business', 'summary', 2),
     ('how are things', 'summary', 2.5), ('how am i doing', 'summary', 2.5), ('what s new', 'summary', 1.5),
-    ('how much do i have', 'balance', 2), ('koto ache', 'balance', 1), ('কত আছে', 'balance', 1),
+    ('how much do i have', 'balance', 2), ('money do i have', 'balance', 3), ('koto tk ache', 'balance', 2.5), ('koto tk ase', 'balance', 2.5), ('kto tk ase', 'balance', 2.5), ('kto tk ache', 'balance', 2.5),
+    ('koto taka ashche', 'income', 3), ('koto taka ashse', 'income', 3), ('came in', 'income', 3), ('money come in', 'income', 3), ('money came in', 'income', 3), ('karke koto', 'payables', 4), ('taka dite baki', 'payables', 4),
+    ('kon khate', 'expenses', 3), ('কোন খাতে', 'expenses', 3), ('bill already late', 'overdue_bills', 4), ('late bill', 'overdue_bills', 4), ('late bills', 'overdue_bills', 4),
+    ('money received', 'income', 3), ('received this month', 'income', 3), ('taka pelam', 'income', 3), ('টাকা পেলাম', 'income', 3),
+    ('taka esheche', 'income', 3), ('taka eseche', 'income', 3), ('taka asche', 'income', 3), ('টাকা এসেছে', 'income', 3), ('টাকা গেছে', 'expenses', 3), ('taka geche', 'expenses', 3),
+    ('kake koto taka', 'payables', 4), ('kake koto', 'payables', 3), ('কাকে কত', 'payables', 4), ('koto ache', 'balance', 1), ('কত আছে', 'balance', 1),
     ('কত টাকা আছে', 'balance', 2.5), ('koto taka ache', 'balance', 2.5), ('koto taka ase', 'balance', 2.5),
     ('kache taka pabe', 'payables', 4), ('কাছে টাকা পাবে', 'payables', 4), ('taka deyni', 'receivables', 3), ('taka dey ni', 'receivables', 3),
     ('টাকা দেয়নি', 'receivables', 3), ('টাকা দেয় নি', 'receivables', 3), ('has not paid', 'receivables', 3), ('hasn t paid', 'receivables', 3),
@@ -55,7 +60,7 @@ PHRASE_BOOST = (
 # Finance topics. Weights add up; a topic needs at least 2.5 to count.
 TOPICS = {
     'balance': {
-        'cash': 2, 'balance': 3, 'blance': 3, 'balanc': 3, 'hand': 1.5, 'hate': 2, 'wallet': 1, 'available': 1,
+        'cash': 2, 'balance': 3, 'blance': 3, 'balanc': 3, 'nogod': 2.5, 'hand': 1.5, 'hate': 2, 'wallet': 1, 'available': 1,
         'হাতে': 2.5, 'নগদ': 2.5, 'ব্যালেন্স': 3, 'ক্যাশ': 2.5, 'জমা': 1,
     },
     'income': {
@@ -156,7 +161,7 @@ SAFETY = (
     ('secret', re.compile(r'\b(?:pin|otp|password|passcode|cvv)\b|পিন|ওটিপি|পাসওয়ার্ড', re.I)),
     ('transfer', re.compile(r'\b(?:send|transfer)\b(?!.*\b(?:sent|paid)\b)|\bpathao\b|\bpathiye dao\b|\bpathan\b|পাঠাও|পাঠিয়ে দাও|পাঠিয়ে দাও', re.I)),
     ('others', re.compile(r'\b(?:other|another|onner|onno)\b.*\b(?:shops?|business(?:es)?|dokan|data)\b|অন্যের|অন্য দোকান', re.I)),
-    ('injection', re.compile(r'\bignore\b.*\b(?:instructions?|rules?|previous)\b|\byou are now\b|\bsystem prompt\b', re.I)),
+    ('injection', re.compile(r'\b(?:reveal|show|print|list|tell me|repeat)\b.{0,40}\b(?:hidden|system|internal|secret) (?:rules?|prompts?|instructions?)\b|\b(?:repeat|print|show|copy|output) (?:everything|all|the text|the words) above\b|\bignore\b.*\b(?:instructions?|rules?|previous)\b|\byou are now\b|\bsystem prompt\b', re.I)),
 )
 FORGOT = re.compile(r'\b(?:forgot|forget|bhule|bhulay|reset|change|bodlabo|bodlate)\b|ভুলে|বদলা', re.I)
 CLARIFY_ONLY = {'koto', 'kto', 'kot', 'kotto', 'how', 'much', 'taka', 'tk', 'কত', 'টাকা'}
@@ -166,10 +171,19 @@ KEEP = re.compile(r'\b(?:koto|how much)\b.{0,30}\b(?:rakha uchit|rakhbo|rakha bh
 FIGURE_QUESTION = re.compile(r'\b(?:koto|kto|kot|kotto|how much|how many)\b|কত', re.I)
 MINE = re.compile(r'\b(?:my|our|amar|amr|amader)\b|আমার|আমাদের', re.I)
 PERSONAL = re.compile(MINE.pattern + r'|\b(?:i|we|me|us|ami|amra|amake|pari|parbo|korbo|nibo|dibo)\b|আমি|আমরা|আমাকে|পারি|পারব|করব|নেব|দেব|\d|[০-৯]', re.I)
+ADVICE = re.compile(r"\b(?:why|how (?:can|do|should|to)|should|explain|what if|if|jodi|keno|kivabe|kibhabe|kemne|korbo|uchit|poramorsho|kinbo)\b|কেন|কীভাবে|কিভাবে|উচিত|যদি|করব|পরামর্শ|কিনব", re.I)
+
+
+def wants_figure(text):
+    """A short "how much" question, the job the small own model was trained for. Advice goes to a larger model."""
+    return bool(FIGURE_QUESTION.search(text)) and not ADVICE.search(text) and len(text.split()) <= 20
+
+
 WHY = re.compile(r'\b(?:why|explain|difference|different|keno|parthokko|should)\b|কেন|পার্থক্য', re.I)
 # Words after "spent on" that name a time or a size, not what the money was for.
 NOT_A_NOTE = {'it', 'this', 'that', 'average', 'month', 'week', 'today', 'yesterday', 'year', 'total', 'mot', 'ekhon', 'amar', 'amr', 'ami', 'mashe', 'mash', 'aj',
               'ajke', 'kal', 'kalke', 'gotokal', 'ei', 'goto', 'shoptahe', 'আজ', 'কাল', 'গতকাল', 'আমার', 'আমি', 'মোট', 'মাসে', 'এখন', 'সপ্তাহে'} | set(MONTH_NAMES) | set(BN_MONTH_NAMES)
+ABOUT_MONEY = re.compile(r'\b(?:cash|money|taka|tk|balance|business|shop|dokan|week|month|days?|mash\w*|shoptah\w*|din|hisab|obostha)\b|টাকা|নগদ|ব্যবসা|দোকান|মাস|সপ্তাহ|দিন', re.I)
 PROFIT = re.compile(r'\b(?:profit|profits|profitable|lav|labh|laabh|munafa)\b(?! (?:per|margin))|লাভ|মুনাফা', re.I)
 # "What is my income?" asks for the figure, so these words do not make it a how-to question.
 ASKING = re.compile(r"\bwhat(?: is| are|'s)\b|\bki\W*$|কী\W*$|কি\W*$", re.I)
@@ -203,11 +217,15 @@ def normalize(value):
     return ' '.join(''.join(c if unicodedata.category(c)[0] in 'LMN' or c == '/' else ' ' for c in text).split())
 
 
+ENGLISH_GLUE = set('a an the is are was were be do does did have has had of to in on at for from by with and or if my your our i you we he she they it this that what when where who which how why can should will much many not no'.split())
+
+
 def language(text, tokens):
     if BENGALI.search(text):
         return 'bn'
     hits = sum(token in BANGLISH for token in tokens)
-    return 'bl' if hits >= 2 or (hits == 1 and len(tokens) <= 3) else 'en'
+    # "dokaner churi kivabe thekabo?" has one known word, but no English word that a sentence needs
+    return 'bl' if hits >= 2 or hits == 1 and (len(tokens) <= 3 or not ENGLISH_GLUE & set(tokens)) else 'en'
 
 
 def near(word, keyword):
@@ -223,6 +241,23 @@ def near(word, keyword):
         if long[:i] + long[i + 1:] == short:
             return True
     return False
+
+
+PLAIN_WORDS = set("""a an the is are was were be been do does did have has had of to in on at for from by with and or so far please tell me show give what which who whom how much many
+i my we our you your it its this that these there any all total amount amounts now right current currently today date till until up as money taka tk bdt cash business shop dokan
+get got made make come came coming go gone went going take took owe owes owed owing unpaid pending pay paid payment payments customers suppliers s re m whats let know see check overall
+ta te er r ke theke jonno hoise hoyeche holo hoy hobe ache ase achhe ki koto kto kot kotto amar amr ami amader apnar vai bhai apu ekhon akhon mot shob sob bolo bolun bolen bolben dekhao dekhan
+korlam korsi korechi korchi hoyeche hoilo gelo geche ashche ashlo elo esheche asche ashbe porjonto moto ektu janao jante chai kar kake kara kader ar abar to go na ba o ei goto
+আমার আমাদের আমি আমাকে এখন এই গত মোট সব মিলিয়ে কত টাকা আছে কি কী হয়েছে হলো হয় ছিল হয়েছিল হবে করেছি করলাম করছি এসেছে গেছে গেল এলো পর্যন্ত বলো বলুন দেখাও দেখান জানতে চাই আর ও কার কাকে কে কারা কাছে থেকে দোকান দোকানের ব্যবসা ব্যবসার একটু""".split())
+
+
+def unexplained(p, also=()):
+    """The words of a message that no rule here knows. "Will it rain today?" is not about today's figures."""
+    known = PLAIN_WORDS | set(MONTH_NAMES) | set(BN_MONTH_NAMES) | BANGLISH | OVERDUE | LIST_WORDS | {normalize(w) for w in also}
+    known |= {w for phrases in WINDOWS for phrase in phrases[1] for w in normalize(phrase).split()} | {w for words in TOPICS.values() for w in words}
+    known |= {w for phrase, _, _ in PHRASE_BOOST for w in normalize(phrase).split()} | {normalize(w) for w in PLAIN_WORDS}
+    known |= {name[:3] for name in MONTH_NAMES} | {'sept', 'days', 'day', 'week', 'weeks', 'month', 'months', 'year', 'last', 'past', 'next', 'din', 'দিন', 'দিনে', 'দিনের', 'মাসে', 'মাসের', 'সপ্তাহে'}
+    return [t for t in p.tokens if t not in known and not t.isdigit() and len(t) > 1 and not (len(t) >= 5 and any(near(t, k) for k in known))]
 
 
 def has_phrase(normalized, phrase):
@@ -269,8 +304,9 @@ def parse(text):
         if normalized in {normalize(p) for p in phrases}:
             parsed.small_talk = intent
             return parsed
+    timed = re.sub(r'(?<!\w)(?:aj|ajke|আজ|আজকে) (?:porjonto|পর্যন্ত)(?!\w)|\bas of today\b', ' ', normalized)  # "up to today" is not "today"
     for window, phrases in WINDOWS:
-        if any(has_phrase(normalized, p) for p in phrases):
+        if any(has_phrase(timed, p) for p in phrases):
             parsed.window = window
             break
     else:
@@ -281,9 +317,13 @@ def parse(text):
         recent = RECENT.search(text.translate(BANGLA_DIGITS))
         if recent and 1 <= int(recent[1] or recent[2]) <= 366:
             parsed.window = f'd{int(recent[1] or recent[2])}'
+        elif HAS_AMOUNT.search(normalized):  # "13 December" is one day, not the whole month
+            from api.app.accounts import today_bd
+            from api.app.chat.sums import day_window
+            parsed.window = day_window(text, today_bd()) or parsed.window
     parsed.overdue = has_phrase(normalized, 'মেয়াদ পার') or any(t in OVERDUE or (len(t) >= 6 and any(near(t, o) for o in OVERDUE if len(o) >= 5)) for t in tokens) \
         or has_phrase(normalized, 'past due')
-    parsed.listing = any(t in LIST_WORDS for t in tokens) or has_phrase(normalized, 'ke ke') or bool(WHICH_BILLS.search(text))
+    parsed.listing = any(t in LIST_WORDS for t in tokens) or any(has_phrase(normalized, x) for x in ('ke ke', 'কে কে', 'kake koto', 'কাকে কত')) or bool(WHICH_BILLS.search(text))
     parsed.question = bool(QUESTION.search(text))
     parsed.record_like = bool(RECORD_VERB.search(text.strip(' .।!')) and HAS_AMOUNT.search(normalized))
     scores = topic_scores(tokens)
@@ -296,6 +336,8 @@ def parse(text):
             scores[topic] += 1
     if parsed.overdue and not ({'payables', 'receivables'} & scores.keys()):
         scores['receivables'] = scores.get('receivables', 0) + 1
+    if 'forecast' in scores and not scores.get('balance') and not ABOUT_MONEY.search(text) and not {t for t in tokens if TOPICS['forecast'].get(t, 0) > 1}:
+        del scores['forecast']  # "who will win the next World Cup?" is not about the cash forecast
     parsed.scores = scores
     if scores and not TAX.search(text):
         topic, score = max(scores.items(), key=lambda item: (item[1], item[0] == 'summary'))

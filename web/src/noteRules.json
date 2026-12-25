@@ -604,7 +604,7 @@
  "rules": [
   [
    "skip",
-   " (?:nai|নাই|নি|don t|didn t|did not|never|not paid|dey na|dei na|pai na|deini|dini|paini|hoini|দেয়নি|দেইনি|দিইনি|দিনি|পাইনি|পায়নি|হয়নি|koto|কত|how|what|who|should|cheyechilo|চেয়েছিল|চাইছিল|asked|wanted|borrow|return|ferot|ফেরত|dhar|ধার|কি|ki|if|jodi|যদি|advance) "
+   " (?:nai|নাই|নি|don t|didn t|did not|never|not paid|dey na|dei na|pai na|deini|dini|paini|hoini|দেয়নি|দেইনি|দিইনি|দিনি|পাইনি|পায়নি|হয়নি|koto|কত|how|what|who|should|cheyechilo|cheyeche|cheyechen|chaise|chaiche|chacche|chaitese|চেয়েছিল|চেয়েছে|চেয়েছেন|চাইছিল|চাইছে|চাইসে|চাচ্ছে|asked|wanted|borrow|return|ferot|ফেরত|dhar|ধার|কি|ki|if|jodi|যদি|advance) "
   ],
   [
    "skip",

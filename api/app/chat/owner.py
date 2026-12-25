@@ -25,7 +25,7 @@ FIRST = re.compile(r'\b(?:bill|bills|supplier|suppliers|pay|whom)\b.{0,25}\b(?:f
                    r'|কোন বিল.{0,12}(?:আগে|প্রথমে)|কাকে আগে|কার বিল আগে', re.I)
 DUE_SOON = re.compile(r'\b(?:bills?|payments?|dues?)\b.{0,25}\b(?:this week|next week|next 7 days|coming week|soon|ei shoptah\w*|ei saptah\w*)\b|\bupcoming bills?\b|\bsamne\w* .{0,10}bill|(?:এই সপ্তাহে|সামনে).{0,20}বিল', re.I)
 COMPARE = re.compile(r'\b(?:compare|comparison|versus|vs|tulona|tulonay|better than|worse than|more than last)\b|তুলনা|চেয়ে (?:ভালো|খারাপ|বেশি|কম)', re.I)
-TOP = re.compile(r'\b(?:biggest|largest|most|highest|top|where|kothay|kothai|kon khate|kise|sobcheye|shobcheye|breakdown|category|categories)\b|সবচেয়ে|সবচেয়ে|কোথায়|কোথায়|কোন খাতে|কিসে', re.I)
+TOP = re.compile(r'\b(?:biggest|largest|most|highest|top|where|kothay|kothai|(?:kon|kun) khate|kise|sobcheye|shobcheye|breakdown|category|categories)\b|সবচেয়ে|সবচেয়ে|কোথায়|কোথায়|কোন খাতে|কিসে', re.I)
 ON = re.compile(r'\b(?:spend|spent|expense|expenses|cost|costs|paid)\b.{0,25}?\b(?:on|for)\s+(?:the |my )?([a-z][a-z ]{2,30}?)(?:\s+(?:this|last|in|so far|today|yesterday)\b|\W*$)', re.I)
 SPENT_IN = re.compile(r'^\W*(?:(?:ei|goto|aj|ajke) ?(?:mash|mashe|shoptah\w*)? )?([a-zঀ-৿]{3,20})\s*(?:er jonno|e|te|এ|তে|র জন্য)?\s+(?:koto|কত)\s+(?:taka |টাকা )?(?:khoroch|khorch|খরচ)', re.I)
 
@@ -34,7 +34,7 @@ STAFF_ASK = re.compile(r'\b(?:who|list|how many|how much|koto|total|unpaid|baki|
 RUNWAY = re.compile(r'\b(?:how (?:long|many (?:days|weeks|months))|koto ?din)\b.{0,40}\b(?:last|survive|run|cholbe|cholte|tikbo|tikbe)\b|\brunway\b'
                     r'|\b(?:no|without|zero) sales\b|\bbikri (?:bondho|na) (?:hole|thakle|hoile)\b|কত ?দিন.{0,20}(?:চলবে|চলতে|টিকব)|বিক্রি (?:বন্ধ|না) হলে', re.I)
 CALL = re.compile(r'\b(?:which|kon) customers?\b.{0,30}\b(?:risk\w*|jhuki\w*)\b|\b(?:who|whom|which customer)\b.{0,25}\b(?:call|chase|remind|phone|follow up)\b|\b(?:kake|kon customer)\b.{0,20}\b(?:phone|call|tagada)\b'
-                  r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)'
+                  r'|(?:কাকে|কোন কাস্টমার).{0,20}(?:ফোন|কল|তাগাদা)|(?:কার কাছে|কাকে).{0,20}আগে.{0,12}(?:টাকা )?চাই|\bkar kache\b.{0,14}\b(?:age|prothome)\b.{0,14}\bcha\w+\b'
                   r'|\b(?:who|which customers?)\b.{0,20}\bpays? late\b|\b(?:ke|kon customer)\b.{0,20}\bderi(?:te)? (?:kore|dey|dei|de)\b|(?:^|\s)(?:কে|কারা|কোন কাস্টমার).{0,20}দেরি(?:তে)? (?:করে|দেয়|দেয়)', re.I)
 CAUSE = re.compile(r'\b(?:why|keno|reason)\b|কেন', re.I)
 MOVED = re.compile(r'\b(?:cash|taka|balance|money|expenses?|khoroch|spending|costs?)\b.{0,30}\b(?:down|low|less|lower|drop\w*|fall\w*|fell|up|more|high\w*|increase\w*|kom\w*|beshi|bar\w*)\b'
@@ -163,7 +163,7 @@ def amount(text):
 def note_word(text):
     found = ON.search(text) or SPENT_IN.search(text)
     word = normalize(found[1]) if found else ''
-    return '' if set(word.split()) & understand.NOT_A_NOTE else word
+    return '' if any(w in understand.NOT_A_NOTE or re.sub('(?:ের|ে|er|e)$', '', w) in understand.NOT_A_NOTE for w in word.split()) else word
 
 
 def reserve_of(db, business):
