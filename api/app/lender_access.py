@@ -53,37 +53,39 @@ class Empty(Contract):
     pass
 
 
+def issue(db, owner, name, purpose, scopes, days):
+    """Record one grant for the owner's workspace. Call inside the owner's transaction."""
+    now = sec.now()
+    sec.budget(db, 'lender-grant:' + owner.user_id, 10)
+    live = db.execute('SELECT COUNT(*) FROM lender_grants WHERE business_id=? AND revoked_at IS NULL AND expires_at>?',
+                      (owner.business_id, now)).fetchone()[0]
+    if live >= LIVE_LIMIT:
+        sec.fail(409, 'LENDER_GRANT_LIMIT_REACHED')
+    token = PREFIX + secrets.token_urlsafe(32)
+    identity, scopes, expires = uuid.uuid4().hex, sorted(set(scopes)), now + days * 86400
+    db.execute('INSERT INTO lender_grants VALUES (?,?,?,?,?,?,?,?,?,NULL,0)',
+               (identity, owner.business_id, name, purpose, hashlib.sha256(token.encode()).hexdigest(),
+                json.dumps(scopes), owner.user_id, now, expires))
+    sec.audit(db, owner, identity, 'LENDER_ACCESS_GRANTED', dict(lender=name, scopes=scopes, days=days))
+    return dict(id=identity, token=token, scopes=scopes, expires_at=expires, simulation_only=True)
+
+
 @router.post('/workspace/lender-grants', status_code=201)
 def create_grant(body: Grant, actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db, actor) as owner:
-        now = sec.now()
-        sec.budget(db, 'lender-grant:' + owner.user_id, 10)
-        live = db.execute('SELECT COUNT(*) FROM lender_grants WHERE business_id=? AND revoked_at IS NULL AND expires_at>?',
-                          (owner.business_id, now)).fetchone()[0]
-        if live >= LIVE_LIMIT:
-            sec.fail(409, 'LENDER_GRANT_LIMIT_REACHED')
-        token = PREFIX + secrets.token_urlsafe(32)
-        identity = uuid.uuid4().hex
-        scopes = sorted(set(body.scopes))
-        db.execute('INSERT INTO lender_grants VALUES (?,?,?,?,?,?,?,?,?,NULL,0)',
-                   (identity, owner.business_id, body.lender_name.strip(), body.purpose.strip(),
-                    hashlib.sha256(token.encode()).hexdigest(), json.dumps(scopes), owner.user_id, now,
-                    now + body.days * 86400))
-        sec.audit(db, owner, identity, 'LENDER_ACCESS_GRANTED',
-                  dict(lender=body.lender_name.strip(), scopes=scopes, days=body.days))
-    return dict(id=identity, token=token, scopes=scopes, expires_at=now + body.days * 86400, simulation_only=True)
+        return issue(db, owner, body.lender_name.strip(), body.purpose.strip(), body.scopes, body.days)
 
 
 @router.get('/workspace/lender-grants')
 def list_grants(actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db, actor) as owner:
         rows = db.execute("""SELECT g.id,g.lender_name,g.purpose,g.scopes,g.created_at,g.expires_at,g.revoked_at,
-                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),g.reads
-                             FROM lender_grants g WHERE g.business_id=? ORDER BY g.created_at DESC,g.id LIMIT 50""",
+                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),g.reads,s.status
+                             FROM lender_grants g LEFT JOIN lender_org_shops s ON s.grant_id=g.id WHERE g.business_id=? ORDER BY g.created_at DESC,g.id LIMIT 50""",
                           (owner.business_id,)).fetchall()
     return dict(grants=[dict(id=i, lender_name=name, purpose=purpose, scopes=json.loads(scopes), created_at=created,
-                             expires_at=expires, revoked_at=revoked, last_read_at=last, reads=reads)
-                        for i, name, purpose, scopes, created, expires, revoked, last, reads in rows],
+                             expires_at=expires, revoked_at=revoked, last_read_at=last, reads=reads, status=status)
+                        for i, name, purpose, scopes, created, expires, revoked, last, reads, status in rows],
                 simulation_only=True)
 
 
@@ -114,15 +116,20 @@ def revoke_user(db, user_id):
 
 
 def authenticate(db, digest):
-    """Grant for a token hash, or 401. The owner who granted it must still own an open personal workspace."""
-    row = db.execute("""SELECT g.id,g.business_id,g.scopes,g.lender_name,g.expires_at FROM lender_grants g
+    """Grant for a token hash, or 401."""
+    return live_grant(db, 'token_hash', digest) or sec.fail(401, 'INVALID_OR_EXPIRED_LENDER_TOKEN')
+
+
+def live_grant(db, column, value):
+    """An open grant, or None. The owner who granted it must still own an open personal workspace."""
+    row = db.execute(f"""SELECT g.id,g.business_id,g.scopes,g.lender_name,g.expires_at FROM lender_grants g
                         JOIN security_users u ON u.user_id=g.created_by AND u.business_id=g.business_id
                         JOIN workspace_meta w ON w.business_id=g.business_id
-                        WHERE g.token_hash=? AND g.revoked_at IS NULL AND g.expires_at>?
+                        WHERE g.{column}=? AND g.revoked_at IS NULL AND g.expires_at>?
                         AND u.role='owner' AND u.active=1 AND w.kind='personal' AND w.archived_at IS NULL""",
-                     (digest, sec.now())).fetchone()
+                     (value, sec.now())).fetchone()  # column is one of our own two names, never input
     if row is None:
-        sec.fail(401, 'INVALID_OR_EXPIRED_LENDER_TOKEN')
+        return None
     sec.budget(db, 'lender-token:' + row[0], 60)
     return dict(id=row[0], business=row[1], scopes=set(json.loads(row[2])), lender=row[3], expires_at=row[4])
 
@@ -165,6 +172,14 @@ def tools_for(grant):
     return {name: desc for name, (scope, desc) in TOOLS.items() if scope in grant['scopes']}
 
 
+def report(db, grant, channel):
+    """Every view the owner allowed, in one answer, noted where the owner can see it."""
+    facts, _ = read_cache.books(db, grant['business'])
+    out = {tool: answer(facts, tool) for tool in TOOLS if TOOLS[tool][0] in grant['scopes']}
+    note_read(db, grant, ','.join(sorted(out)), channel)
+    return dict(scopes=sorted(grant['scopes']), access_expires_at=grant['expires_at'], **out)
+
+
 @router.get('/lender/v1/profile')
 def rest_profile(request: Request, db=Depends(db_connection)):
     """The same view for systems that do not speak MCP, such as a loan origination system."""
@@ -172,8 +187,4 @@ def rest_profile(request: Request, db=Depends(db_connection)):
     _, digest = credential_hash(db, request, prefixes=(PREFIX,))
     db.execute('BEGIN IMMEDIATE')
     with db:
-        grant = authenticate(db, digest)
-        facts, _ = read_cache.books(db, grant['business'])
-        out = {tool: answer(facts, tool) for tool in TOOLS if TOOLS[tool][0] in grant['scopes']}
-        note_read(db, grant, ','.join(sorted(out)), 'rest')
-    return dict(scopes=sorted(grant['scopes']), access_expires_at=grant['expires_at'], **out)
+        return report(db, authenticate(db, digest), 'rest')

@@ -375,7 +375,7 @@ main.welcome>.welcome-story>.scroll-cue{order:8;align-self:flex-start;margin-top
 }
 /* Hero extras: glass card with gradient edge, trust line, floating chips with parallax */
 .auth-card{position:relative;background:color-mix(in srgb,var(--surface) 86%,transparent)!important;backdrop-filter:blur(14px);box-shadow:0 30px 80px #00000055,0 0 0 1px #ffffff0d inset}
-.auth-card::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#64d192aa,transparent 35%,transparent 65%,#40c17daa);-webkit-mask:linear-gradient(#000000 0 0) content-box,linear-gradient(#000000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.auth-card::before{content:"";position:absolute;inset:-1px;height:auto;border-radius:inherit;padding:1px;background:linear-gradient(140deg,#64d192aa,transparent 35%,transparent 65%,#40c17daa);-webkit-mask:linear-gradient(#000000 0 0) content-box,linear-gradient(#000000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .card-trust{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:12.5px;color:var(--muted)}
 .card-trust li{display:inline-flex;align-items:center;gap:6px}.card-trust .ui-icon{width:15px;height:15px;color:#389a65}
 .auth-card button.full-width{position:relative;overflow:hidden}

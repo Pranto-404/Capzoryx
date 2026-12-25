@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {apiFetch} from './apiBase';
 import {currencyDigits} from './api';
 import {formatDate,formatTime} from './format';
@@ -36,12 +36,15 @@ async function load(key:string):Promise<Report>{
 }
 const currencyOf=(r:Report)=>(r.credit_profile||r.monthly_cash_flow||r.obligations||r.verification)?.currency??'BDT';
 
-export default function LenderView(){
+/** A signed-in organisation's desk: its shops come from the server, so there are no keys to paste or keep. */
+export type OrganisationDesk={shops:{id:string;name:string}[];load:(id:string)=>Promise<Report>;label:(id:string)=>string;control:(id:string)=>ReactNode;bar:ReactNode;head:ReactNode;foot:ReactNode};
+
+export default function LenderView({organisation:org}:{organisation?:OrganisationDesk}){
   const {code}=useI18n();
   // /lender#sample opens the made-up desk, for anyone who wants to see it without a key.
-  const [demo]=useState(()=>location.hash==='#sample');const [first]=useState(readKey);
+  const [demo]=useState(()=>!org&&location.hash==='#sample');const [first]=useState(()=>org?'':readKey());
   useEffect(()=>{if(location.hash)history.replaceState(null,'',location.pathname);},[]);
-  const [shops,setShops]=useState<Shop[]>(()=>{if(demo)return madeUp();const saved=readSaved();return first&&!saved.some(s=>s.key===first)?[{id:first,key:first,name:t('Shop {n}',{n:saved.length+1})},...saved]:saved;});
+  const [shops,setShops]=useState<Shop[]>(()=>{if(org)return org.shops.map(({id,name})=>({id,name}));if(demo)return madeUp();const saved=readSaved();return first&&!saved.some(s=>s.key===first)?[{id:first,key:first,name:t('Shop {n}',{n:saved.length+1})},...saved]:saved;});
   const [open,setOpen]=useState(first);const [sample,setSample]=useState(demo);
   const [keep,setKeep]=useState(()=>readSaved().length>0);
   const [typed,setTyped]=useState('');const [name,setName]=useState('');const [error,setError]=useState('');
@@ -49,12 +52,12 @@ export default function LenderView(){
   const [only,setOnly]=useState<Verdict|''>('');
   const asked=useRef(new Set<string>()),top=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
-    for(const s of shops)if(s.key&&!asked.current.has(s.key)){
-      asked.current.add(s.key);
-      load(s.key).then(report=>setShops(all=>all.map(x=>x.id===s.id?{...x,report,error:undefined}:x)),(e:Error)=>setShops(all=>all.map(x=>x.id===s.id?{...x,error:e.message}:x)));
+    for(const s of shops)if((s.key||org)&&!asked.current.has(s.id)){
+      asked.current.add(s.id);
+      (org?org.load(s.id):load(s.key!)).then(report=>setShops(all=>all.map(x=>x.id===s.id?{...x,report,error:undefined}:x)),(e:Error)=>setShops(all=>all.map(x=>x.id===s.id?{...x,error:e.message}:x)));
     }
   },[shops]);
-  useEffect(()=>{try{const mine=shops.filter(s=>s.key);if(sample)return;if(keep&&mine.length)localStorage.setItem(SAVED,JSON.stringify(mine.map(s=>({key:s.key,name:s.name}))));else localStorage.removeItem(SAVED);}catch{/* the list still works in this tab */}},[keep,shops,sample]);
+  useEffect(()=>{try{const mine=shops.filter(s=>s.key);if(sample||org)return;if(keep&&mine.length)localStorage.setItem(SAVED,JSON.stringify(mine.map(s=>({key:s.key,name:s.name}))));else localStorage.removeItem(SAVED);}catch{/* the list still works in this tab */}},[keep,shops,sample,org]);
   function add(e:FormEvent){
     e.preventDefault();const key=typed.trim().replace(/^.*#/,'');
     if(!KEY.test(key)){setError(t('That is not a Capzoryx lender key. It starts with czl_.'));return;}
@@ -65,7 +68,7 @@ export default function LenderView(){
     setSample(false);
   }
   const show=(id:string)=>{setOpen(id);requestAnimationFrame(()=>{scrollTo({top:0,behavior:'instant'});top.current?.focus({preventScroll:true});});};
-  const forget=(s:Shop)=>{if(s.key)asked.current.delete(s.key);setShops(all=>all.filter(x=>x.id!==s.id));if(open===s.id)setOpen('');};
+  const forget=(s:Shop)=>{asked.current.delete(s.id);setShops(all=>all.filter(x=>x.id!==s.id));if(open===s.id)setOpen('');};
 
   const num=(v:string)=>/^\d+(\.\d+)?$/.test(v.trim())?Number(v):NaN;
   const loan:Loan={principal_minor:Math.round(num(amount)*100),rate:num(rate),months:num(months)};
@@ -92,12 +95,12 @@ export default function LenderView(){
     <button>{t('Add shop')}</button></form>;
 
   return <main className={'lender-page'+(current?'':' lender-desk')}>
-    <header><Brand/><LanguagePicker compact id="lender-language"/></header>
+    <header><Brand/><div className="partner-bar"><LanguagePicker compact id="lender-language"/>{org?.bar??<a className="button secondary small" href="/partner">{t('Organisation sign-in')}</a>}</div></header>
     {current?<>
       <section className="panel"><h1 ref={top} tabIndex={-1}>{current.name}</h1>
         {current.report?<p className="muted">{t('Credit view')} · {t('Access ends {date}',{date:formatTime(current.report.access_expires_at)})}</p>:current.error?<p className="error" role="alert">{current.error}</p>:<p role="status">{t('Opening the report…')}</p>}
         {sample&&<p className="notice">{t('Sample shop with made-up figures.')}</p>}
-        <div className="actions lender-print"><button type="button" onClick={()=>show('')}>{t('All shops ({n})',{n:times(shops.length)})}</button>{current.report&&<button type="button" className="secondary" onClick={()=>window.print()}>{t('Print or save PDF')}</button>}{!sample&&<button type="button" className="secondary" onClick={()=>forget(current)}>{t('Remove from list')}</button>}</div></section>
+        <div className="actions lender-print"><button type="button" onClick={()=>show('')}>{t('All shops ({n})',{n:times(shops.length)})}</button>{current.report&&<button type="button" className="secondary" onClick={()=>window.print()}>{t('Print or save PDF')}</button>}{!sample&&!org&&<button type="button" className="secondary" onClick={()=>forget(current)}>{t('Remove from list')}</button>}</div>{org?.control(current.id)}</section>
       {current.report&&<>
         <section className="panel"><h2>{t('Can this shop carry the loan?')}</h2>{loanForm}{valid&&(()=>{const j=judge(current.report!,each),c=current.report!.credit_profile;return <div className="desk-answer">{tag(j.verdict)}<div><p>{t(VERDICTS[j.verdict][1])}</p>
           <dl className="lender-figures">{j.cover!==null&&<div><dt>{t('Monthly surplus against the instalment')}</dt><dd className={j.cover<1?'negative':undefined}>{j.cover?t('{n} times',{n:times(j.cover)}):t('Nothing left over')}</dd></div>}
@@ -105,27 +108,30 @@ export default function LenderView(){
             {c?.currency==='BDT'&&c.suggested_max_instalment_minor!==null&&<div><dt>{t('Largest loan inside the safe instalment')}</dt><dd>{money(largestLoan(c.suggested_max_instalment_minor,loan.rate,loan.months))}</dd></div>}</dl></div></div>;})()}</section>
         <ReportPanels report={current.report} code={code}/></>}
     </>:<>
-      <section className="panel"><h1 ref={top} tabIndex={-1}>{t('Lender desk')}</h1>
+      {org?.head}
+      {!org&&<section className="panel"><h1 ref={top} tabIndex={-1}>{t('Lender desk')}</h1>
         <p>{t('Shop owners send you a link to a read-only summary of their cash records. Put the links here to see which shop can carry a loan, side by side.')}</p>
         {addForm}{error&&<p className="error" role="alert">{error}</p>}
         {sample?<p className="notice">{t('These six shops are made up, to show how the desk works. Add a real link to start your own list.')} <button type="button" className="link" onClick={()=>{setSample(false);setShops(readSaved());setOnly('');}}>{t('Close the sample')}</button></p>
           :!shops.length&&<p><button type="button" className="secondary" onClick={()=>{setSample(true);setOnly('');setShops(madeUp());}}>{t('Open a sample desk')}</button></p>}
-        {!sample&&!!shops.length&&<label className="check"><input type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)}/><span>{t('Remember this list on this computer. Leave it off on a shared computer.')}</span></label>}</section>
+        {!sample&&!!shops.length&&<label className="check"><input type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)}/><span>{t('Remember this list on this computer. Leave it off on a shared computer.')}</span></label>}</section>}
+      {org&&!shops.length&&<section className="panel"><h2>{t('No shop has shared its summary yet')}</h2><p className="muted">{t('Send your request link to a shop owner. This page shows the shop once they agree.')}</p></section>}
       {!!shops.length&&<section className="panel"><h2>{t('Which shops can carry this loan?')}</h2>{loanForm}
         <div className="desk-counts" role="group" aria-label={t('Show only')}>{ORDER.filter(v=>count(v)).map(v=><button type="button" key={v} className="secondary" data-verdict={v} aria-pressed={filter===v} title={t(VERDICTS[v][1])} onClick={()=>setOnly(filter===v?'':v)}><strong>{times(count(v))}</strong>{t(VERDICTS[v][0])}</button>)}</div>
         <div className="table-wrap"><table className="phone-cards desk-table"><caption className="sr-only">{t('Shops that shared their summary')}</caption>
           <thead><tr><th>{t('Shop')}</th><th>{t('Answer')}</th><th>{t('Band')}</th><th>{t('Left over a month')}</th><th>{t('Safe instalment')}</th><th>{t('Largest loan')}</th><th><span className="sr-only">{t('Report')}</span></th></tr></thead>
           <tbody>{shown.map(({shop:s,result:j})=>{const c=s.report?.credit_profile,cur=s.report?currencyOf(s.report):'BDT',age=s.report?lastRecordAge(s.report):null,safe=c?.suggested_max_instalment_minor??null;
-            return <tr key={s.id}><td><strong>{s.name}</strong>{s.error?<small className="negative">{s.error}</small>:!s.report?<small>{t('Loading…')}</small>:age!==null&&age>STALE_DAYS?<small className="negative">{t('No entry for {n} days',{n:times(age)})}</small>:c?.forecast_30d.first_shortfall_on?<small className="negative">{t('Cash may run short on {date}',{date:formatDate(c.forecast_30d.first_shortfall_on)})}</small>:<small>{t('Records up to {date}',{date:formatDate((c||s.report.monthly_cash_flow||s.report.obligations||s.report.verification)!.as_of)})}</small>}</td>
+            return <tr key={s.id}><td><strong>{s.name}</strong>{org&&<small>{org.label(s.id)}</small>}{s.error?<small className="negative">{s.error}</small>:!s.report?<small>{t('Loading…')}</small>:age!==null&&age>STALE_DAYS?<small className="negative">{t('No entry for {n} days',{n:times(age)})}</small>:c?.forecast_30d.first_shortfall_on?<small className="negative">{t('Cash may run short on {date}',{date:formatDate(c.forecast_30d.first_shortfall_on)})}</small>:<small>{t('Records up to {date}',{date:formatDate((c||s.report.monthly_cash_flow||s.report.obligations||s.report.verification)!.as_of)})}</small>}</td>
               <td data-label={t('Answer')}>{j?<>{tag(j.verdict)}{j.cover!==null&&<small>{j.cover?t('{n} times the instalment',{n:times(j.cover)}):t('Nothing left over')}</small>}</>:'—'}</td>
               <td data-label={t('Band')}>{c?<b title={t(BANDS[c.band]??'')}>{c.band}</b>:'—'}</td>
               <td data-label={t('Left over a month')} className={c&&c.average_monthly_surplus_minor<0?'negative':undefined}>{c?.full_months?money(c.average_monthly_surplus_minor,cur):'—'}</td>
               <td data-label={t('Safe instalment')}>{money(safe,cur)}</td>
               <td data-label={t('Largest loan')}>{safe!==null&&cur==='BDT'&&valid?money(largestLoan(safe,loan.rate,loan.months)):'—'}</td>
-              <td>{s.report?<button type="button" className="secondary small" onClick={()=>show(s.id)} aria-label={t('Open the report of {name}',{name:s.name})}>{t('Open report')}</button>:<button type="button" className="secondary small" onClick={()=>forget(s)}>{t('Remove')}</button>}</td></tr>;})}</tbody></table></div>
+              <td>{s.report?<button type="button" className="secondary small" onClick={()=>show(s.id)} aria-label={t('Open the report of {name}',{name:s.name})}>{t('Open report')}</button>:!org&&<button type="button" className="secondary small" onClick={()=>forget(s)}>{t('Remove')}</button>}</td></tr>;})}</tbody></table></div>
         <details><summary>{t('How the answers are worked out')}</summary><ul>{ORDER.map(v=><li key={v}><b>{t(VERDICTS[v][0])}:</b> {t(VERDICTS[v][1])}</li>)}</ul>
           <p className="small muted">{t('The safe instalment is 40% of the average monthly surplus over the full months on record. The loan is repaid in equal monthly instalments on a reducing balance.')}</p></details>
         <p className="small muted lender-note">{t('This desk sorts shops for a first look. It is not a credit score or a lending decision. Compare with bank statements and your own checks before you lend.')}</p></section>}
+      {org?.foot}
     </>}
   </main>;
 }

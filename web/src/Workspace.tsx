@@ -6,6 +6,7 @@ import {NotificationInbox} from './NotificationInbox';
 import {Brand} from './Logo';
 import {ReadOnlyTokens} from './ReadOnlyTokens';
 import {LenderAccess} from './LenderAccess';
+import {storedShareCode} from './shareCode';
 import {QuickTour} from './QuickTour';
 import {LazyBoundary} from './LazyBoundary';
 import {ThemeButton} from './Theme';
@@ -114,7 +115,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const [tab,showTab]=useState<Tab>(()=>{
     const params=new URLSearchParams(location.search);
     const open=params.get('open');
-    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Alerts':'Overview';
+    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Alerts':session.role==='owner'&&storedShareCode()?'Settings':'Overview';
   });
   const tabNow=useRef(tab);
   // Each page is a step in the browser's history, so Back returns to the page before instead of leaving the workspace.

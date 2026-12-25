@@ -9,6 +9,7 @@ import {Auth} from './Auth';
 import {cacheScope,forgetAll,keepSession,recall,remember,savedSession} from './offlineCache';
 import {dropEarly,noteSignedIn,takeEarly,wasSignedIn} from './warm';
 import {BootWait,bootReady} from './Boot';
+import {SHARE_CODE,SHARE_KEY} from './shareCode';
 import {EmployeeJoin,EmployeePortal} from './EmployeePortal';
 const Workspace=lazy(()=>import('./Workspace'));
 const JOIN_KEY='safeledger-join-code';
@@ -21,12 +22,21 @@ function takeJoinCode():string{
   }catch{return '';}
 }
 
+/** A request link from a bank or SME foundation: remembered through sign-in, then opened on Settings → Connections. */
+function takeShareCode(){
+  try{
+    const url=new URL(window.location.href),code=(url.searchParams.get('share')||'').toUpperCase();if(!code)return;
+    if(SHARE_CODE.test(code)){sessionStorage.setItem(SHARE_KEY,code);sessionStorage.setItem('capzoryx-settings-tab','Connections');}
+    url.searchParams.delete('share');window.history.replaceState(null,'',url.pathname+url.search+url.hash);
+  }catch{/* the owner can still type the code in Settings */}
+}
+
 function employeeCode():string{
   try{const code=new URL(window.location.href).searchParams.get('employee');return code&&/^[A-Za-z0-9_-]{20,100}$/.test(code)?code:'';}catch{return '';}
 }
 
 export default function App() {
-  useI18n();
+  useI18n();useState(takeShareCode);
   // Being offline never blocks the app: sign-in and the workspace still open, with offline recording as an option.
   const [online,setOnline]=useState(navigator.onLine && !document.querySelector('meta[name="capzoryx-offline"]'));
   const [capture,setCapture]=useState(false);
@@ -144,7 +154,7 @@ export default function App() {
   </>;
 }
 
-function RecoveryNotice({code,done}:{code:string;done:()=>void}) {
+export function RecoveryNotice({code,done}:{code:string;done:()=>void}) {
  const [copied,setCopied]=useState(false);
  return <section className="recovery-notice panel" role="region" aria-label={t('Save your backup recovery key')}><span className="badge">{t('SHOWN ONCE · KEEP PRIVATE')}</span><h2>{t('Save your backup recovery key')}</h2><p>{t('If you ever lose your password and cannot get an email code, this key gets you back in. Keep it somewhere safe, such as a password manager.')}</p><label htmlFor="new-recovery-code">{t('Recovery key')}</label><input id="new-recovery-code" value={code} readOnly autoComplete="off"/><div className="actions"><button className="secondary" onClick={()=>void navigator.clipboard.writeText(code).then(()=>setCopied(true)).catch(()=>setCopied(false))}>{copied?t('Copied'):t('Copy key')}</button><button onClick={done}>{t('I saved it')}</button></div></section>;
 }
