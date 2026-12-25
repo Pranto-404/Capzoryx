@@ -106,7 +106,7 @@ PROVIDERS = (
     Provider('groq', 'https://api.groq.com/openai/v1', 'llama-3.3-70b-versatile',
              alternatives=('openai/gpt-oss-120b', 'moonshotai/kimi-k2-instruct', 'qwen/qwen3-32b', 'llama-3.1-8b-instant')),
     Provider('gemini', 'https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-flash-latest',
-             alternatives=('gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-lite-latest')),
+             alternatives=('gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest')),
     Provider('cerebras', 'https://api.cerebras.ai/v1', 'llama-3.3-70b',
              alternatives=('gpt-oss-120b', 'qwen-3-235b-a22b-instruct-2507', 'llama3.1-8b')),
     Provider('openrouter', 'https://openrouter.ai/api/v1', 'meta-llama/llama-3.3-70b-instruct:free',

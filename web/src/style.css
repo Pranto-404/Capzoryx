@@ -797,7 +797,8 @@ a.button{display:inline-flex;align-items:center;justify-content:center;min-heigh
 .voice-summary{border:1px solid var(--line,#dce5df);border-radius:16px;padding:14px;margin:10px 0 16px;background:var(--surface-soft,#f6f9f7)}
 .voice-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .voice-totals>*{min-width:0}.voice-totals small{display:block}.voice-totals b{font-size:18px;font-variant-numeric:tabular-nums}
-@media(max-width:420px){.voice-totals b{font-size:15px;overflow-wrap:anywhere}}
+@media(max-width:420px){.voice-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.voice-totals b{font-size:16px;overflow-wrap:anywhere}}
+.voice-dues .batch-list button{margin-top:10px}
 .positive{color:#0d6239}
 .voice-day h4{margin:12px 0 4px;font-size:13px;color:var(--muted,#56685c)}
 .voice-day ul{list-style:none;padding:0;margin:0}

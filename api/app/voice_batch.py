@@ -20,6 +20,7 @@ import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, timedelta
 from typing import Literal
 from urllib.parse import urlsplit
@@ -171,6 +172,66 @@ def spoken_amounts(text):
     return {value for value, _, _ in _amount_runs(TOKEN.findall(_norm(text)))}
 
 
+# ---------- spelling of what a speech model heard ----------
+# Whisper writes Bangla by ear: "পাছ হাজার" for পাঁচ হাজার, "সাডে বারো", "আঠারো স পনচাস", "তাকা", "দিসেম্বর". Only spelling is mended here:
+# a number word is mended only next to another amount word, and only when one known word sounds like it.
+_SOUND = str.maketrans({'ছ': 'স', 'চ': 'স', 'শ': 'স', 'ষ': 'স', 'ঝ': 'জ', 'য': 'জ', 'ঠ': 'ত', 'ট': 'ত', 'থ': 'ত', 'ড': 'দ', 'ঢ': 'দ', 'ধ': 'দ', 'র': 'দ',
+                        'ণ': 'ন', 'ঞ': 'ন', 'ঙ': 'ন', 'ী': 'ি', 'ূ': 'ু', 'ঈ': 'ই', 'ঊ': 'উ', 'ঁ': None, '্': None, '়': None, 'ঃ': None, '\u200c': None, '\u200d': None})
+_HEARD_AS = {unicodedata.normalize('NFC', heard): meant for heard, meant in (
+    pair.split('=') for pair in (
+        'তাকা=টাকা|তাকার=টাকার|টাকাা=টাকা|আছকে=আজকে|আচকে=আজকে|এশেছে=এসেছে|এশেচে=এসেছে|এসেচে=এসেছে|দিসেম্বর=ডিসেম্বর|দিসেমবর=ডিসেম্বর|ডিসেমবর=ডিসেম্বর|জানুআরি=জানুয়ারি|'
+        'হাজাট=হাজার|হাজাড়=হাজার|হাজর=হাজার|হাজাকা=হাজার টাকা|আন্লাম=আনলাম|দিলান=দিলাম|দকান=দোকান|দকানে=দোকানে|দুকান=দোকান|ভারা=ভাড়া|কারেন=কারেন্ট|কর্মচারি=কর্মচারী|কর্মচারিকে=কর্মচারীকে|'
+        'বিকাস=বিকাশ|বাকীতে=বাকিতে|গতকালকেে=গতকালকে|হয়ছে=হইছে').split('|'))}
+
+
+def _sound(word):
+    return unicodedata.normalize('NFD', word).translate(_SOUND)
+
+
+_BY_SOUND = {}
+for _word in [w for table in (_SMALL, _HUNDREDS, SCALES, FRACTIONS, HALF_MORE, dict.fromkeys(HUNDRED)) for w in table if not w.isascii()]:
+    _BY_SOUND.setdefault(_sound(_word), []).append(_word)
+_BY_BONES = {}  # the same, without vowels: "পোয়েত্রিশ" and "পঁয়ত্রিশ"
+_VOWELS = re.compile('[\u0985-\u0994\u09be-\u09cc\u09d7]')
+for _word in [w for table in (_SMALL, _HUNDREDS) for w in table if not w.isascii()]:
+    if len(_VOWELS.sub('', _sound(_word))) >= 4:
+        _BY_BONES.setdefault(_VOWELS.sub('', _sound(_word)), []).append(_word)
+_AMOUNT_WORDS = {w for table in (_SMALL, _HUNDREDS, SCALES, FRACTIONS, HALF_MORE, HUNDRED) for w in table} | {'টাকা', 'টাকার'}
+
+
+def _same_number(words):
+    values = {table[w] for w in words for table in (_SMALL, _HUNDREDS, SCALES, FRACTIONS, HALF_MORE) if w in table}
+    return len(values) == 1 or set(words) <= HUNDRED
+
+
+def mend(text):
+    """The transcript with Bangla number words, taka, days and common shop words in their usual spelling."""
+    text = unicodedata.normalize('NFC', text)
+    text = re.sub(r'(?<![\w\u0980-\u09ff])([\u0980-\u09ff]{2,8}?)্?[টত]াকা(র?)(?![\u0980-\u09ff])',
+                  lambda m: f'{m.group(1)} টাকা{m.group(2)}' if _sound(m.group(1)) in _BY_SOUND else m.group(0), text)  # "পাছ্টাকা"
+    pieces = re.split(r'([\u0980-\u09ff]+)', text)
+    pieces[1::2] = [_HEARD_AS.get(word, word) for word in pieces[1::2]]
+    pieces = re.split(r'([\u0980-\u09ff]+)', ''.join(pieces))
+    words = pieces[1::2]
+    for i in reversed(range(len(words))):  # from the right: "পাছ হাজার টাকা" is settled by its last word first
+        word = words[i]
+        if word in _AMOUNT_WORDS or not re.fullmatch(r'\s+', pieces[2 * i + 2] or 'x'):
+            continue
+        following = words[i + 1] if i + 1 < len(words) else ''
+        meant = _BY_SOUND.get(_sound(word), []) or _BY_BONES.get(_VOWELS.sub('', _sound(word)), [])
+        if following in _AMOUNT_WORDS and meant and _same_number(meant):
+            words[i] = meant[0]
+        else:  # "আথাশে ডিসেম্বর"
+            day = _BY_SOUND.get(_sound(word.removesuffix('ে')), []) if following.startswith('তারিখ') or following in _MONTH_NAMES else []
+            if day and _same_number(day) and _SMALL.get(day[0], 99) <= 31:
+                words[i] = day[0] + 'ে'
+    pieces[1::2] = words
+    return ''.join(pieces)
+
+
+_MONTH_NAMES = {unicodedata.normalize('NFC', w) for w in 'জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর'.split()}
+
+
 # ---------- dates said aloud ----------
 WEEKDAYS = {
     0: ('monday', 'সোমবার', 'shombar', 'sombar', 'somobar', 'shomobar'),
@@ -181,9 +242,10 @@ WEEKDAYS = {
     5: ('saturday', 'শনিবার', 'shonibar', 'sonibar'),
     6: ('sunday', 'রবিবার', 'robibar', 'robbar', 'রোববার'),
 }
-TODAY_WORDS = ('today', 'আজ', 'আজকে', 'aj', 'aaj', 'ajke', 'aajke')
-YESTERDAY_WORDS = ('yesterday', 'গতকাল', 'gotokal', 'gotokaal', 'kal', 'kalke', 'কাল', 'কালকে')
-DAY_BEFORE_WORDS = ('পরশু', 'porshu', 'porsu', 'poshu')
+TODAY_WORDS = ('today', 'আজ', 'আজকে', 'আজকের', 'aj', 'aaj', 'ajke', 'aajke', 'ajker')
+YESTERDAY_WORDS = ('yesterday', 'গতকাল', 'গতকালকে', 'গতকালকের', 'গতকালের', 'gotokal', 'gotokaal', 'gotokalke', 'gotkal', 'kal', 'kalke', 'kalker',
+                   'কাল', 'কালকে', 'কালকের')
+DAY_BEFORE_WORDS = ('পরশু', 'পরশুদিন', 'porshu', 'porsu', 'poshu')
 AGO = re.compile(r'(\d+)\s*(?:din|দিন|days?)\s*(?:age|আগে|ago)')
 
 
@@ -199,14 +261,22 @@ def _weekday(text):
 MONTHS = [tuple(_norm(form) for form in forms.split()) for forms in (
     'january jan জানুয়ারি', 'february feb ফেব্রুয়ারি', 'march mar মার্চ', 'april apr এপ্রিল', 'may মে', 'june jun জুন', 'july jul জুলাই', 'august aug আগস্ট',
     'september sept sep সেপ্টেম্বর', 'october oct অক্টোবর', 'november nov নভেম্বর', 'december dec ডিসেম্বর')]
-MONTH_DAY = re.compile(r'(?<![\d.,])(\d{1,2})(?:st|nd|rd|th|e|i|ই|শে)?\s*(' + '|'.join(form for forms in MONTHS for form in forms) + r')(?![\w\u0980-\u09ff])')
+MONTH_DAY = re.compile(r'(?<![\d.,])(\d{1,2})(?:st|nd|rd|th|e|i|ই|শে)?\s*(' + '|'.join(form for forms in MONTHS for form in forms) + r')(?:ের|ে|er|e)?(?![\w\u0980-\u09ff])')
+# "আঠাশে ডিসেম্বর", "তিরিশ তারিখে": a day of the month said in words. Written as digits, so it is a date and never an amount.
+_DAY_NAMES = {**{word: value for word, value in _SMALL.items() if value <= 31}, 'পহেলা': 1, 'পয়লা': 1, 'পয়লা': 1, 'poyla': 1, 'pohela': 1, 'দোসরা': 2, 'তেসরা': 3}
+SPOKEN_DATE = re.compile(r'(?<![\w\u0980-\u09ff])(' + '|'.join(sorted(map(re.escape, _DAY_NAMES), key=len, reverse=True)) + r')(?:শে|ে|ই|e|i)?\s+(?=(?:tarikh|তারিখ|'
+                         + '|'.join(form for forms in MONTHS for form in forms) + r'|(?:din|দিন|days?)\s+(?:por|pore|পর|পরে|later)))')
+
+
+def _dates_in_digits(lowered):
+    return SPOKEN_DATE.sub(lambda m: f'{_DAY_NAMES[m.group(1)]} ', lowered)
 
 
 def said_day(text, today, week_start=None):
     """The day a phrase refers to, or None. A weekday falls in the chosen week (week_start .. +6 days); without one,
     in the seven days ending today."""
-    words = TOKEN.findall(_norm(text))
-    lowered = _norm(text)
+    lowered = _dates_in_digits(_norm(text))
+    words = TOKEN.findall(lowered)
     if 'day before yesterday' in lowered or any(w in words for w in DAY_BEFORE_WORDS):
         return today - timedelta(days=2)
     match = AGO.search(lowered)
@@ -241,6 +311,61 @@ def said_day(text, today, week_start=None):
             return date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
         except ValueError:
             return None
+    return None
+
+
+THIS_DAY_OF_MONTH = re.compile(r'(?<![\d.,])(\d{1,2})(?:st|nd|rd|th|e|i|ই|শে)?\s*(?:tarikh|তারিখ)')
+AFTER_DAYS = re.compile(r'(?<![\d.,])(\d{1,2})\s*(?:din|দিন|days?)\s*(?:por|pore|পর|পরে|er moddhe|এর মধ্যে|later|time)|(?:in|within|after)\s+(\d{1,2})\s+days?')
+AFTER_WEEKS = re.compile(r'(?:আগামী|পরের|সামনের)\s+(?:সপ্তাহ|হপ্তা)|এক\s+সপ্তাহ|next week|a week|agami shopta|porer shopta|samner shopta|ek shopta')
+NEXT_MONTH = re.compile(r'(?:আগামী|পরের|সামনের)\s+মাস|next month|agami mash|porer mash|samner mash')
+MONTH_END = re.compile(r'মাস(?:ের)?\s+শেষ|end of (?:the|this) month|month end|masher shesh|mash shesh')
+TOMORROW = re.compile(r'(?<![\w\u0980-\u09ff])(?:আগামীকাল|আগামী\s+কাল|কাল|কালকে|কালকের|tomorrow|agamikal|agami kal|kal|kalke)(?![\w\u0980-\u09ff])')
+OVERMORROW = re.compile(r'(?<![\w\u0980-\u09ff])(?:পরশু|পরশুদিন|porshu|day after tomorrow)(?![\w\u0980-\u09ff])')
+
+
+def due_day(text, today):
+    """The coming day a promise names ("২৮ ডিসেম্বর দিব", "৩০ তারিখে", "শুক্রবার", "next week"), or None. Always today or later."""
+    lowered = _dates_in_digits(_norm(text))
+    named = MONTH_DAY.search(lowered)
+    if named:
+        month = next(i for i, forms in enumerate(MONTHS, 1) if named.group(2) in forms)
+        for year in (today.year, today.year + 1):
+            try:
+                day = date(year, month, int(named.group(1)))
+            except ValueError:
+                continue
+            if day >= today:
+                return day
+        return None
+    numbered = THIS_DAY_OF_MONTH.search(lowered)
+    if numbered:
+        for ahead in range(3):  # "৩১ তারিখ" said in a month of 30 days is the next month that has one
+            month = today.month - 1 + ahead
+            try:
+                day = date(today.year + month // 12, month % 12 + 1, int(numbered.group(1)))
+            except ValueError:
+                continue
+            if day >= today:
+                return day
+        return None
+    digits = ' '.join(str(_SMALL[w]) if w in _SMALL and _SMALL[w] <= 60 else w for w in TOKEN.findall(lowered))
+    later = AFTER_DAYS.search(digits)
+    if later:
+        return today + timedelta(days=int(later.group(1) or later.group(2)))
+    if NEXT_MONTH.search(lowered):
+        return today + timedelta(days=30)
+    if MONTH_END.search(lowered):
+        first = today.replace(day=1)
+        return (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    weekday = _weekday(text)
+    if weekday is not None:
+        return today + timedelta(days=(weekday - today.weekday()) % 7 or 7)
+    if AFTER_WEEKS.search(lowered):
+        return today + timedelta(days=7)
+    if OVERMORROW.search(lowered):
+        return today + timedelta(days=2)
+    if TOMORROW.search(lowered):
+        return today + timedelta(days=1)
     return None
 
 
@@ -297,6 +422,30 @@ THEY_GAVE = re.compile(r'^\W*(?:(?:today|yesterday|aj|ajke|kal|gotokal|and|then)
 DID_GIVE = re.compile(r'\b(?:dise|disey|dichhe|dicche|dilo|dilen|diyeche|diyechen|pathaise|pathailo)\b|'
                       r'(?:দিসে|দিছে|দিলো|দিলেন|দিয়েছে|দিয়েছেন|পাঠিয়েছে|পাঠাইছে)(?![\u0980-\u09ff])', re.I)
 TO_SOMEONE = re.compile(r'\b\w+\s+ke\b|\b\w{3,}ke\b|[\u0980-\u09ff]কে(?![\u0980-\u09ff])', re.I)
+# Goods taken now and paid later: "মাল এসেছে ... ২৮ ডিসেম্বর দিতে হবে", "মাল আনলাম, টাকা দিব ৩০ তারিখ".
+_CAME = r'(?:এসেছে|আসছে|আসলো|এলো|আইছে|আসিয়াছে|পাঠিয়েছে|পাঠাইছে|দিয়ে গেছে|দিয়া গেছে|esheche|eseche|ashche|asche|aise|elo|pathaise|pathiyeche|came|arrived|delivered)'
+_GOODS = (r'(?:মাল|মালামাল|পণ্য|জিনিস|জিনিসপত্র|চাল|ডাল|তেল|আটা|চিনি|কাপড়|স্টক|সিমেন্ট|রড|ওষুধ|বিল|চালান|mal|malamal|ponno|jinish|chal|dal|kapor|'
+          r'goods|stock|products?|items?|supplies|materials?|invoice)(?:টা|গুলো|গুলা|ta|gulo|gula)?')
+_WORD_END = r'(?![\w\u0980-\u09ff])'
+ARRIVED = re.compile(r'(?<![\w\u0980-\u09ff])' + _GOODS + _WORD_END + r'(?:\s+(?!টাকা|taka)[^\s।.,]+){0,6}?\s+' + _CAME + _WORD_END
+                     + r'|worth\s+(?:[^\s।.,]+\s+){1,4}(?:came|arrived|delivered)\b|(?:টাকার|takar)\s+(?:[^\s।.,]+\s+){1,4}' + _CAME + _WORD_END, re.I)
+TAKEN = re.compile(r'(?:কিনলাম|কিনেছি|কিনছি|কিনসি|আনলাম|এনেছি|আনছি|আনসি|নিলাম|নিয়েছি|নিছি|নিসি)' + _WORD_END
+                   + r'|\b(?:kinlam|kinechi|kinsi|kinchi|anlam|enechi|ansi|anchi|nilam|niyechi|nisi|bought|purchased|took)\b', re.I)
+_PAY_LATER = (r'(?:দিতে হবে|দিব|দিবো|দেব|দেবো|দিয়ে দিব|দিয়ে দেব|শোধ করব|পরিশোধ করব|dite hobe|dibo|debo|shodh korbo|(?:have|need|has) to pay|must pay|(?<!she )(?<!he )(?<!they )(?<!customer )will pay|i owe|payable)')
+PAY_LATER = re.compile(r'(?<![\w\u0980-\u09ff])' + _PAY_LATER + _WORD_END, re.I)
+
+
+TOOK_ON_CREDIT = re.compile(r'(?:বাকিতে|বাকি|bakite|baki)\s+(?:\S+\s+)?(?:নিছে|নিসে|নিয়েছে|নিয়ে গেছে|নিল|নিলো|nise|nichhe|niyeche|nilo|niye geche)(?![\w\u0980-\u09ff])'
+                            r'|\b[a-z]{2,}(?<!\bwe)\s+took\b.{0,40}\bon credit\b', re.I)  # a customer took goods
+
+
+def _on_credit(text):
+    """Where the promise to pay starts in a part that says goods were taken first, else None."""
+    bought = ARRIVED.search(text) or TAKEN.search(text)
+    later = bought and PAY_LATER.search(text, bought.end())
+    return bought.end() if later else None
+
+
 FROM_SOMEONE = re.compile(r'\b(?:from|theke|thekey)\b|থেকে|থেইকা', re.I)
 
 
@@ -305,8 +454,8 @@ def _composed(pattern):
     return re.compile(unicodedata.normalize('NFC', pattern.pattern), pattern.flags)
 
 
-INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL = map(
-    _composed, (INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL))
+INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL, ARRIVED, TAKEN, PAY_LATER, TOOK_ON_CREDIT = map(
+    _composed, (INCOME, SPENT, PURCHASE, TO_ME, DID_GIVE, NEGATED, BN_NEGATED, PLANNED, BILL, ARRIVED, TAKEN, PAY_LATER, TOOK_ON_CREDIT))
 
 
 def likely_income(text):
@@ -319,12 +468,16 @@ def likely_income(text):
 
 def intent(text):
     """'income', 'bill', 'expense', or a reason the part is not a money movement ('negated', 'planned', 'question', 'unclear')."""
+    if '?' not in text and TOOK_ON_CREDIT.search(_norm(text)):
+        return 'planned'  # a customer took goods and has not paid
     one = read_note(text)
     if one:
         return 'unclear' if not one[3] else {'in': 'income', 'out': 'expense', 'due': 'bill', 'owed': 'planned'}[one[0]]
     text = _norm(text)
     if NEGATED.search(text) or BN_NEGATED.search(text) or VERB_NA.search(text):
         return 'negated'
+    if '?' not in text and _on_credit(text) is not None:
+        return 'bill'
     if PLANNED.search(text):
         return 'planned'
     if '?' in text:
@@ -337,6 +490,8 @@ def intent(text):
         return 'bill'
     if GOODS_BACK.search(text):
         return 'unclear'
+    if ARRIVED.search(text) and not TAKEN.search(text):
+        return 'bill'  # goods came in and nobody said they were paid for; the owner confirms it
     if TO_ME.search(text):
         return 'income'
     if PURCHASE.search(text):
@@ -354,16 +509,18 @@ CORRECTION = r'\b(?:na\s+na|no\s+no|correction|i mean)\b|না\s+না|(?<!\w)
 SPLIT = re.compile(rf'[.](?!\d)|[।!;\n]+|(?<=\?)|,(?!\d|\s*(?:{CORRECTION}))|'
                    r'\b(?:tarpor|tarpore|and then|then|arpor|erpor|after that)\b|'
                    r'আর তারপর|তারপরে|তারপর|এরপরে|এরপর|(?=\s+(?:ও তো|সে তো|কিন্তু)\s)|'
-                   r'(?<=টাকা আছে)(?=\s)|(?<=টাকা ছিল)(?=\s)', re.I)
+                   r'(?<=টাকা আছে)(?=\s)|(?<=টাকা ছিল)(?=\s)|'
+                   r'(?=\s+(?:এইটা|এটা|ওইটা|ওটা|সেটা|eita|eta|oita|seta)\s(?:\S+\s+){0,6}?(?:দিতে হবে|দিবো?|দেবো?|dite hobe|dibo|debo)(?![\u0980-\u09ff]))', re.I)
 CONTRAST = re.compile(r'^(?:কিন্তু|but)\s+', re.I)
-JOIN = re.compile(r'\b(?:and|ar|r)\b|(?<!\w)আর(?!\w)', re.I)
+JOIN = re.compile(r'\b(?:and|ar|r|ebong|ebang)\b|(?<!\w)(?:আর|এবং)(?!\w)', re.I)
 CORRECTED = re.compile(CORRECTION, re.I)
 ISO_DAY = re.compile(r'\b20\d\d-\d\d-\d\d\b')
 # Numbers that are not money: phone numbers, dates ("12 december"), weights and counts ("5 kg", "3 ta").
 NOT_MONEY = re.compile(
     r'(?<!\d)(?:\+?88)?01\d{9}(?!\d)|'
-    r'(?<![\d.,])\d{1,2}(?:st|nd|rd|th|e|i|ই|শে)?\s*(?:tarikh|তারিখ|january|february|march|april|may|june|july|august|'
-    r'september|october|november|december|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)(?![\w\u0980-\u09ff])|'
+    r'(?<![\d.,])\d{1,2}(?:st|nd|rd|th|e|i|ই|শে)?\s*(?:tarikh|তারিখ(?:ে|ের)?|january|february|march|april|may|june|july|august|'
+    r'september|october|november|december|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)(?:ের|ে|er|e)?(?![\w\u0980-\u09ff])|'
+    r'(?<![\d.,])\d{1,2}\s*(?:din|দিন|days?)\s*(?:por|pore|পর|পরে|later)(?![\w\u0980-\u09ff])|(?:in|within|after)\s+\d{1,2}\s+days?\b|'
     r'(?<![\d.,])\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|keji|gram|gm|litre|liter|pcs|pieces?|dozen|meters?|metres?|goj|gaj|bosta|packets?|'
     r'কেজি|কিলো|গ্রাম|লিটার|পিস|ডজন|মিটার|গজ|বস্তা|প্যাকেট|%|percent)(?![\w\u0980-\u09ff])|'
     r'(?<![\d.,])\d{1,2}\s*(?:ta|ti|jon|টা|টি|জন)(?![\w\u0980-\u09ff])', re.I)
@@ -377,7 +534,7 @@ CURRENCY_WORDS = {
     'INR': r'₹|\b(?:inr|indian\s+rupees?)\b',
 }
 DOLLAR_CURRENCIES = {'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'}
-FILLER = re.compile(r'\b(?:i|me|us|gave|gives?|today|yesterday|aj|ajke|kal|gotokal|dise|dilo|diyeche|taka|tk|bdt|hundred|january|february|march|april|june|july|august|september|october|november|december|dilam|diyechi|disi|pelam|pailam|paichi|paisi|e|te|theke|ke|r|ar|and|then|tarpor)\b|(?<![\u0980-\u09ff])টাকা(?:র|য়|য়|টা)?(?![\u0980-\u09ff])|দিলাম|পেলাম|থেকে|গতকাল|(?<![\u0980-\u09ff])আজ(?:কে)?(?![\u0980-\u09ff])|দিয়েছে|দিসে|দিছে', re.I)
+FILLER = re.compile(r'\b(?:i|me|us|gave|gives?|today|yesterday|aj|ajke|kal|gotokalke|gotokal|ebong|ami|amar|kache|dise|dilo|diyeche|taka|takar|tk|bdt|hundred|january|february|march|april|june|july|august|september|october|november|december|dilam|diyechi|disi|pelam|pailam|paichi|paisi|e|te|theke|ke|r|ar|and|then|tarpor)\b|(?<![\u0980-\u09ff])টাকা(?:র|য়|য়|টা)?(?![\u0980-\u09ff])|(?<![\u0980-\u09ff])(?:আমি|আমার|আমাকে|কাছে|এবং|একটি|একটা|এসেছে|আসছে|দিতে|হবে|তাকে)(?![\u0980-\u09ff])|দিলাম|পেলাম|থেকে|গতকাল(?:কের|কে|ের)?|(?<![\u0980-\u09ff])আজ(?:কে)?(?![\u0980-\u09ff])|দিয়েছে|দিসে|দিছে', re.I)
 
 
 # "sold 3 shirts 2400 taka": a small bare number right after the verb counts things; the money comes later.
@@ -389,7 +546,7 @@ def _payment_amounts(text):
     one = read_note(text)
     if one:  # one payment, read whole: "12 ta shirt 250 taka kore" is 3,000 and "500 na, 600 dilam" is 600
         return {one[1]}
-    normalized = COUNTED.sub(r'\1 ', _norm(text))
+    normalized = COUNTED.sub(r'\1 ', _dates_in_digits(_norm(text)))
     normalized = NOT_MONEY.sub(' ', ISO_DAY.sub(' ', WORD_AGO.sub(' ', AGO.sub(' ', normalized))))
     return spoken_amounts(CORRECTED.split(normalized)[-1])
 
@@ -431,7 +588,23 @@ def _note_parts(transcript):
     for sentence in re.split(r'[.](?!\d)|[।!;\n]+|(?<=\?)', transcript):
         sentence = sentence.strip(' ,')
         parts += [sentence] if read_note(sentence) else _clauses(sentence)
-    return parts
+    return _with_promises(parts)
+
+
+def _with_promises(parts):
+    """"মাল এসেছে। এটা ২৮ ডিসেম্বর দিতে হবে।": the promise has no amount of its own, so it belongs to the goods just before it."""
+    joined = []
+    for part in parts:
+        text = _norm(part)
+        before = joined[-1] if joined else ''
+        if before and PAY_LATER.search(text) and '?' not in text and not _payment_amounts(part) and (
+                len(_payment_amounts(before)) == 1 or MONEY_WORDS & set(_flat(before).split())):
+            goods = _norm(before)
+            if (ARRIVED.search(goods) or TAKEN.search(goods) or BILL.search(goods)) and intent(before) in ('expense', 'bill', 'unclear'):
+                joined[-1] = before + ', ' + part
+                continue
+        joined.append(part)
+    return joined
 
 
 def _clauses(sentence):
@@ -495,6 +668,10 @@ def _run_on_clauses(part):
             j += 1
         if j and j < len(between) and between[j] in ('theke', 'থেকে'):  # "1000 taka theke 500 dilam": out of the 1000
             return [part]
+        if j:  # "৫০০ টাকা রহিমকে দিলাম | ...": the receiver stands between the amount and its verb
+            verb = next((k for k in range(j + 1, min(j + 4, len(between) - 1)) if between[k] in END_VERBS), None)
+            if verb and (between[verb - 1] == 'ke' or between[verb - 1].endswith(('কে', 'রে'))) and between[verb - 1] not in DAY_WORDS:
+                j = verb
         while j < len(between) and between[j] in END_VERBS:
             j += 1
         if j < len(between) and between[j] in PREPOSITIONS:
@@ -537,6 +714,7 @@ def _title(part):
 
 
 BN_DRAFT_LABELS = (
+    (r'(?:দোকান|ঘর|গোডাউন|বাসা)(?:ের)?\s+ভাড়া', 'দোকান ভাড়া', 'rent'),
     (r'ক্রিকেট', 'ক্রিকেট', 'sports'),
     (r'স্ন্যাক্স|স্ন্যাকস|নাশতা|নাস্তা', 'স্ন্যাক্স / নাস্তা', 'food'),
     (r'ভাড়া', 'ভাড়া', 'transport'),
@@ -563,15 +741,50 @@ def _rule_label(part):
     return _title(part), ''
 
 
-def rule_entries(transcript):
+_NOT_A_NAME = {_norm(word) for word in (
+    'আমার আমি আমাকে আমাদের তার তাকে ওকে ওর সে এটা এইটা একটা একটি আর এবং ও কিন্তু তারপর কাছ কাছে দোকান ঘর বাড়ি বাজার বিকাশ নগদ ব্যাংক টাকা টাকার মাল নিয়ে দিয়ে আজ '
+    'কে থেকে থেইকা সকালে বিকালে দুপুরে রাতে amar ami amake tar take oke or she eta eita ekta ar ebong and then from the a my me him her them kach kache dokan ghor bari bazar bkash '
+    'bikash nagad bank taka takar mal niye diye today yesterday i we took bought goods credit on').split()} | DAY_WORDS | END_VERBS
+_FROM_NAME = re.compile(r'([^,;।.!?\d]{2,60}?)\s+(?:থেকে|থেইকা|theke|thekey)' + _WORD_END, re.I)
+_TO_NAME = re.compile(r'(?<![\w\u0980-\u09ff])([\u0980-\u09ff]{2,}?)\s?(?:কে|রে)' + _WORD_END + r'|\b([a-z]{3,}(?:\s+(?:bhai|apa|store|traders))?)\s+ke\b', re.I)
+_FROM_ENGLISH = re.compile(r'\b(?:from|to|gave|paid)\s+((?:[A-Z][\w.\'&-]*)(?:\s+[A-Z][\w.\'&-]*){0,2})')
+
+
+def _party(part):
+    """Who was paid or who sent the goods, copied from the words: "রহিম বিল্ডার থেকে" -> "রহিম বিল্ডার", "রহিমকে দিলাম" -> "রহিম"."""
+    text = unicodedata.normalize('NFC', part)
+    found = _FROM_NAME.search(text)
+    if found:
+        name = []
+        for word in reversed(found.group(1).split()):
+            if _norm(word) in _NOT_A_NAME or _norm(word) in _SMALL or len(name) == 3:
+                break
+            name.insert(0, word)
+        if name:
+            return ' '.join(name)[:60]
+    english = _FROM_ENGLISH.search(text)
+    if english:
+        return english.group(1)[:60]
+    for found in _TO_NAME.finditer(text):
+        name = found.group(1) or found.group(2)
+        if _norm(name) not in _NOT_A_NAME and _norm(found.group(0)) not in _NOT_A_NAME:
+            return name[:60]
+    return ''
+
+
+def rule_entries(transcript, speech=False):
     """A sentence-by-sentence reading used without AI, and to catch anything the AI missed."""
     entries = []
     for position, part in enumerate(_note_parts(transcript)):
         amounts = _payment_amounts(part)
         if amounts:
-            title, category = _rule_label(part)
-            entries.append(dict(evidence=part, amount=next(iter(amounts)) if len(amounts) == 1 else None,
+            title, category = _rule_label(part if (credit := _on_credit(_norm(part))) is None else _norm(part)[:credit])
+            entries.append(dict(evidence=part, amount=next(iter(amounts)) if len(amounts) == 1 else None, party=_party(part),
                                 type=intent(part), title=title, category=category, position=position))
+        elif speech and intent(part) in ('income', 'expense', 'bill') and MONEY_WORDS & set(_flat(part).split()):
+            # "তেশো টাকার মাল আনলাম": a payment was said but its amount was misheard. Keep it, with the amount left to the owner.
+            entries.append(dict(evidence=part, amount=None, party=_party(part), type=intent(part), title=_rule_label(part)[0],
+                                category='', position=position, unheard=True))
     return entries
 
 
@@ -580,20 +793,23 @@ SPLIT_SYSTEM = (
     'You split a small business owner\'s voice note into separate money entries. The note may be Bangla, Banglish '
     '(Bangla in English letters) or English, and may contain speech-recognition mistakes.\n'
     'Return JSON only: {"entries":[{"evidence":"the exact words of the note for this one entry, copied character for '
-    'character","amount":number as said (taka, digits only),"type":"expense|income|bill","party":"who was paid or who '
+    'character","amount":number as said (taka, digits only),"type":"expense|income|bill","due":"for a bill, the exact words that say when it will be paid, or empty","party":"who was paid or who '
     'paid, or empty","category":"one or two English words such as rent, transport, stock, salary, utilities, food, '
     'sales, repair, other","title":"a clean 2 to 4 word label in the language of the note, e.g. দোকান ভাড়া, '
     'Rahim theke bikri, Shop rent"}]}\n'
     'Rules: one entry for every separate payment, purchase or sale, even when they share a sentence; never merge two '
     'amounts; never invent an amount or a payment that was not said; convert number words to digits '
     '("dui hajar pachsho" = 2500, "দেড় হাজার" = 1500); if the speaker corrects an amount ("na na, 600"), give only '
-    'the corrected amount; type "bill" only for money still owed to a supplier; leave out anything that did not '
-    'happen (not paid, will pay later, questions).')
+    'the corrected amount; type "bill" for goods or a service taken from a supplier '
+    'that the owner has not paid for yet, and put the sentence about the goods and the sentence about paying later in one entry '
+    '("রহিম বিল্ডার থেকে ৫০০০ টাকার মাল এসেছে। এটা ২৮ ডিসেম্বর দিতে হবে" is one bill of 5000 with due "২৮ ডিসেম্বর"); if part was paid '
+    'and part is still owed, give the paid part as "expense" and the rest as "bill"; "party" is the name only, without কে or থেকে; leave out '
+    'anything that did not happen (not paid, a plan with nothing bought, money a customer will pay later, questions).')
 
 
 def _providers():
     from api.app.chat import llm
-    return [p for p in llm.available() if not p.own]
+    return [p for p in llm.available() if not p.own and p.name != 'pc']
 
 
 def ai_entries(transcript, deadline):
@@ -609,6 +825,10 @@ def ai_entries(transcript, deadline):
         try:
             with httpx.Client(transport=TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
                 response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
+                if response.status_code == 404:  # a retired model name: take the next one the service still offers
+                    provider.discover()
+                    payload['model'] = provider.model_name
+                    response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
                 if response.status_code == 400:  # a model without JSON mode: ask again without it
                     payload.pop('response_format')
                     response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
@@ -652,7 +872,8 @@ def _part_dates(parts, today, week_start):
     dates = []
     for part in parts:
         warnings = []
-        spoken = said_day(part, today, week_start)
+        promise = _on_credit(_norm(part))
+        spoken = said_day(part if promise is None else _norm(part)[:promise], today, week_start)  # the due day is not the day it happened
         if spoken is not None:
             if day is not None and spoken < day and _weekday(part) is not None and week_start is None:
                 warnings.append('The days in your note go backwards. Choose the week above if this was last week.')
@@ -710,16 +931,17 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
             amount = round(float(str(raw.get('amount')).replace(',', '')), 2)
         except (TypeError, ValueError):
             amount = 0
+        unheard = from_rules and raw.get('unheard')
         said = _payment_amounts(evidence)
         corrected = bool(CORRECTED.search(part))
         if corrected:
             said &= _payment_amounts(part)
-        if not math.isfinite(amount) or amount <= 0 or amount not in said:
+        if not unheard and (not math.isfinite(amount) or amount <= 0 or amount not in said):
             reason = 'AMBIGUOUS_AMOUNT' if from_rules and len(said) > 1 else 'AMOUNT_NOT_SAID'
             dropped.append(dict(evidence=part[:120], reason=reason))
             continue
         minor = int(round(amount * 10 ** digits)) if amount <= 10**12 else 0
-        if not 0 < minor <= 10**12:
+        if not unheard and not 0 < minor <= 10**12:
             dropped.append(dict(evidence=part[:120], reason='AMOUNT_OUT_OF_RANGE'))
             continue
         if (position, minor) in amounts_in_parts:
@@ -733,27 +955,45 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
             warnings.append('No payment word was heard. Check whether this money was paid or received.')
         elif claimed and claimed != what:
             warnings.append('The type was set from your words. Check it.')
+        lowered = _norm(part)
+        arrived = what == 'bill' and not PAY_LATER.search(lowered) and not BILL.search(lowered) and bool(ARRIVED.search(lowered))
+        if arrived:
+            warnings.append('Goods came in and no payment was said, so this is a bill to pay. Change the type if you already paid.')
+        if unheard:
+            warnings.append('Part of the amount is unclear. Enter the amount you heard.')
         party = re.sub(r'[\x00-\x1f]+', ' ', str(raw.get('party') or '')).strip()[:60]
+        if not party or not quoted(party, part):  # a name the note does not hold is not used
+            party = _party(part)
         category = str(raw.get('category') or '').strip().casefold()
         category = category if CATEGORY.match(category) else ''
         title = re.sub(r'[\x00-\x1f]+', ' ', str(raw.get('title') or '')).strip()[:40] or _title(part) or category.capitalize()
+        if party and title.replace(' ', '') in (party + 'কে', party + 'রে'):
+            title = party
         taken.add((position, quote))
         # A second "taka" with no number the reader knows, or a count next to the money, also needs the owner's eye.
         unread = sum(word in MONEY_WORDS for word in _flat(part).split()) > 1
-        ambiguous = len(_payment_amounts(part)) > 1 or corrected or unread or bool(COUNTED.search(_norm(part)))
+        ambiguous = len(_payment_amounts(part)) > 1 or corrected or (unread and _on_credit(lowered) is None) or bool(COUNTED.search(_norm(part)))
         if ambiguous:
             warnings.append('Two numbers were said here. Check that this is the right amount.')
         memo = ' · '.join(x for x in (title, party if party and party not in title else '') if x)[:200]
         draft = dict(ok=True, kind='invoice' if kind == 'bill' else 'cash', entry_type=kind, amount_minor=minor,
                      currency=currency, workspace_currency=currency, currency_mismatch=False,
                      effective_on=effective.isoformat(), memo=memo, title=title, warnings=warnings, can_save=True,
-                     needs_review=what == 'unclear' or ambiguous or unsafe_date,
+                     needs_review=what == 'unclear' or ambiguous or unsafe_date or arrived or bool(unheard),
                      confidence=0.9 if not warnings else 0.6, evidence=part if corrected else evidence,
                      party=party, category=category, _position=position)
         if kind == 'bill':
             one = read_note(part)
-            draft.update(due_on=(effective + timedelta(days=(one and one[2]) or 7)).isoformat(), vendor_name=party or 'Supplier',
-                         invoice_number=f'VOICE-{uuid4()}')
+            promise = PAY_LATER.search(lowered)
+            start = _on_credit(lowered) or (promise.start() if promise else None)
+            due = (due_day(str(raw.get('due') or ''), today) if quoted(str(raw.get('due') or ''), part) else None) or (
+                due_day(lowered[start:] if _on_credit(lowered) else lowered, today) if start is not None else None)
+            if due is None and one and one[2]:
+                due = effective + timedelta(days=one[2])
+            if due is None:
+                due = effective + timedelta(days=7)
+                warnings.append('No day was said for paying this, so seven days are used. Change it if needed.')
+            draft.update(due_on=max(due, effective).isoformat(), vendor_name=party or 'Supplier', invoice_number=f'VOICE-{uuid4()}')
         else:
             draft.update(direction='inflow' if kind == 'income' else 'outflow', status='cleared')
         drafts.append(draft)
@@ -762,7 +1002,7 @@ def checked_drafts(raw_entries, transcript, today, currency, digits, week_start=
 
 def split_note(transcript, today, currency, digits, *, use_ai=True, deadline=None, week_start=None, source='typed'):
     """Use validated AI entries, with deterministic recovery for missed clauses."""
-    drafts, dropped = checked_drafts(rule_entries(transcript), transcript, today, currency, digits, week_start, from_rules=True)
+    drafts, dropped = checked_drafts(rule_entries(transcript, source == 'speech'), transcript, today, currency, digits, week_start, from_rules=True)
     method = 'rules'
     if use_ai:
         found = ai_entries(transcript, deadline or time.monotonic() + 30)
@@ -775,7 +1015,7 @@ def split_note(transcript, today, currency, digits, *, use_ai=True, deadline=Non
                 extras = [d for d in drafts if d['_position'] not in covered]
                 for extra in extras:
                     extra['warnings'].append('Found by the backup reader. Check it, or untick it if it is not a payment.')
-                    extra['confidence'], extra['needs_review'] = 0.5, True
+                    extra['confidence'] = 0.5
                 drafts = ai_drafts + extras
     drafts.sort(key=lambda d: d['_position'])
     # A contrast immediately after a request can repeat a transfer already stated just before it.
@@ -798,16 +1038,54 @@ def split_note(transcript, today, currency, digits, *, use_ai=True, deadline=Non
         dropped.append(dict(evidence='', reason='TOO_MANY_ENTRIES', count=len(drafts) - MAX_ENTRIES))
     for draft in drafts:
         if source == 'speech':
-            draft['needs_review'] = True
-            draft['warnings'].append('Check this amount against the recording before selecting the draft.')
+            if 0 < draft['amount_minor'] < 10 * 10 ** digits and currency == 'BDT':  # "পাঁচশ টাকা" is often heard as "পাঁচ টাকা"
+                draft['needs_review'] = True
+                draft['warnings'].append('This amount is very small. Check it against the recording.')
             if _has_unreadable_amount_tail(parts[draft['_position']]):
-                draft['amount_minor'] = 0
-                draft['warnings'].append('Part of the amount is unclear. Enter the amount you heard.')
+                draft['amount_minor'], draft['needs_review'] = 0, True
+                if 'Part of the amount is unclear. Enter the amount you heard.' not in draft['warnings']:
+                    draft['warnings'].append('Part of the amount is unclear. Enter the amount you heard.')
         if draft['amount_minor'] and unclear(parts[draft['_position']]):
             draft['amount_minor'], draft['needs_review'] = 0, True
             draft['warnings'].append('Part of the amount is unclear. Enter the amount you heard.')
         del draft['_position']
     return drafts[:MAX_ENTRIES], dropped, method
+
+
+# "সালমা ৮০০ টাকা বাকিতে নিয়েছে, ১ জানুয়ারি দিবে": no money moved, so it is not a payment, but the shop is owed.
+WILL_PAY = re.compile(r'(?:দিবে|দেবে|দিবেন|দেবেন|দিয়ে দিবে|শোধ করবে|dibe|debe|diben|will pay|pays)(?![\w\u0980-\u09ff])', re.I)
+ON_CREDIT = re.compile(r'বাকি|(?<!\w)(?:baki|bakite|on credit|owes)(?!\w)', re.I)
+
+
+def customer_dues(transcript, today, digits):
+    """What customers still owe according to the note, for the owner to add on the Customers page. Nothing here is a cash record."""
+    parts, dues = _note_parts(transcript), []
+    for i, part in enumerate(parts):
+        text, one, amounts = _norm(part), read_note(part), _payment_amounts(part)
+        rest = i > 0 and bool(REST_OWED.match(part)) and intent(parts[i - 1]) == 'income'
+        owed = one and one[0] == 'owed' or rest or intent(part) == 'planned' and bool(
+            TOOK_ON_CREDIT.search(text) or ON_CREDIT.search(text) and WILL_PAY.search(text))
+        if not owed or len(amounts) > 1 or not amounts and not MONEY_WORDS & set(_flat(part).split()) or len(dues) >= MAX_ENTRIES:
+            continue
+        source = parts[i - 1] if rest else part
+        name = _customer(source) or _party(source)
+        after = _norm(parts[i + 1]) if i + 1 < len(parts) and not _payment_amounts(parts[i + 1]) and WILL_PAY.search(_norm(parts[i + 1])) else ''
+        due = due_day(text, today) or (due_day(after, today) if after else None) or today + timedelta(days=(one and one[2]) or 7)
+        dues.append(dict(name=name, amount_minor=int(round(next(iter(amounts), 0) * 10 ** digits)), due_on=due.isoformat(), evidence=part))
+    return dues
+
+
+def _customer(part):
+    """The first words of "করিম ভাই ৮০০ টাকা বাকিতে নিছে", up to the amount or "from me"."""
+    name = []
+    for word in re.findall(r'[^\s,;।]+', unicodedata.normalize('NFC', part))[:4]:
+        plain = _norm(word)
+        if plain in DAY_WORDS or plain in JOINS and not name:
+            continue
+        if plain in _NOT_A_NAME or plain[0].isdigit() or plain in _SMALL or plain in _HUNDREDS or plain in FRACTIONS or plain in HALF_MORE or ON_CREDIT.search(plain):
+            break
+        name.append(word)
+    return ' '.join(name)[:60]
 
 
 # ---------- speech to text ----------
@@ -900,11 +1178,58 @@ def _gemini_speech_key():
     return ''
 
 
+# Checked against Google's model pages on 26 December 2026. The first two are made for speech and know Bangla (bn-BD).
+GEMINI_SPEECH_MODELS = ('gemini-transcribe-1', 'gemini-3.5-transcribe')
+GEMINI_LISTENERS = ('gemini-3.5-flash-lite', 'gemini-3.6-flash')
+_speech_rest = {}  # model -> when to try it again; a retired model or a used-up quota must not cost the owner time on every note
+
+
+def _gemini_words(hint):
+    """Shop words and vendor names that help the model spell what it hears."""
+    words = [w for w in re.split(r'[,\s।]+', hint) if len(w) > 2]
+    return list(dict.fromkeys(words + ['টাকা', 'হাজার', 'লাখ', 'পাঁচশ', 'দেড়শ', 'আড়াইশ', 'সাড়ে', 'বাকি', 'মাল', 'এসেছে', 'দিলাম', 'পেলাম', 'কারেন্ট বিল', 'ডিসেম্বর']))[:80]
+
+
+def gemini_speech(audio, mime, language, hint, deadline):
+    """Google's speech-to-text model: one request, words as spoken."""
+    key, reasons = _gemini_speech_key(), []
+    if not key:
+        return None, 'gemini: no key'
+    mime = mime.split(';')[0].replace('audio/x-m4a', 'audio/m4a')
+    for model in GEMINI_SPEECH_MODELS:
+        timeout = _speech_timeout(deadline, per_attempt=18)
+        if timeout is None:
+            break
+        if _speech_rest.get(model, 0) > time.monotonic():
+            continue
+        body = {'model': model, 'input': [{'type': 'audio', 'data': base64.b64encode(audio).decode(), 'mime_type': mime}],
+                'generation_config': {'transcription_config': {'language_codes': ['bn-BD', 'en-US'] if language == 'bn' else ['en-US'],
+                                                               'custom_vocabulary': _gemini_words(hint)}}}
+        try:
+            with httpx.Client(transport=TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
+                response = client.post('https://generativelanguage.googleapis.com/v1beta/interactions', headers={'x-goog-api-key': key}, json=body)
+            if response.status_code == 200:
+                data = response.json()
+                text = data.get('output_text') or ' '.join(
+                    part.get('text', '') for step in data.get('steps', []) if step.get('type', 'model_output') == 'model_output'
+                    for part in step.get('content', []) if isinstance(part, dict))
+                if text.strip():
+                    return text.strip(), model
+            reasons.append(f'{model} {response.status_code}')
+            if response.status_code in (400, 403, 404, 429):
+                _speech_rest[model] = time.monotonic() + 600
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
+            reasons.append(f'{model} {type(error).__name__}')
+    return None, '; '.join(reasons)
+
+
 def gemini_transcript(audio, mime, language, hint, deadline):
-    from api.app.market import GEMINI_MODELS
     key = _gemini_speech_key()
     if not key:
         return None, 'gemini: no key'
+    text, why = gemini_speech(audio, mime, language, hint, deadline)
+    if text:
+        return text, why
     ask = ('Transcribe this voice note exactly as spoken, in the language spoken ('
            + ('Bangla, write Bangla words in Bangla script' if language == 'bn' else 'English') +
            '). Preserve names, amounts, negations, requests, cash balances and every self-correction in spoken order. '
@@ -912,11 +1237,13 @@ def gemini_transcript(audio, mime, language, hint, deadline):
            'Words that may appear: ' + hint)
     body = {'contents': [{'parts': [{'inline_data': {'mime_type': mime.split(';')[0], 'data': base64.b64encode(audio).decode()}},
                                     {'text': ask}]}], 'generationConfig': {'temperature': 0}}
-    reasons = []
-    for model in GEMINI_MODELS[:2]:
-        timeout = _speech_timeout(deadline, per_attempt=10)
+    reasons = [why] if why else []
+    for model in GEMINI_LISTENERS:
+        timeout = _speech_timeout(deadline, per_attempt=12)
         if timeout is None:
             break
+        if _speech_rest.get(model, 0) > time.monotonic():
+            continue
         try:
             with httpx.Client(transport=TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
                 response = client.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
@@ -927,8 +1254,11 @@ def gemini_transcript(audio, mime, language, hint, deadline):
                 if text:
                     return text, model
             reasons.append(f'{model} {response.status_code}')
+            if response.status_code in (400, 403, 404, 429):
+                _speech_rest[model] = time.monotonic() + 600
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
             reasons.append(f'{model} {type(error).__name__}')
+    log.warning('voice note: gemini unavailable (%s)', '; '.join(reasons))  # model names and status codes only
     return None, '; '.join(reasons)
 
 
@@ -990,31 +1320,54 @@ def _speech_financial_signature(text, currency, today):
     return [(draft['entry_type'], draft['amount_minor'], draft['effective_on']) for draft in drafts]
 
 
+COMPARE_WAIT_SECONDS = 10
+
+
+def confirmed_amounts(text, others, currency, today):
+    """The payments in the chosen transcript that a second model heard too, as [type, amount]. Those need no second listen."""
+    digits = CURRENCIES[currency]['digits']
+
+    def heard(note):
+        return [(d['entry_type'], d['amount_minor']) for d in split_note(note, today, currency, digits, use_ai=False, source='speech')[0] if d['amount_minor']]
+    second = [pair for other in others for pair in set(heard(other[:MAX_TRANSCRIPT]))]
+    return [list(pair) for pair in dict.fromkeys(heard(text[:MAX_TRANSCRIPT])) if pair in second]
+
+
 def compare_transcriptions(audio, mime, language, hint, currency, today):
     """Run independent transcribers, then compare the grounded cash movements in their answers."""
     deadline = time.monotonic() + TRANSCRIPTION_BUDGET_SECONDS
     args = (audio, mime, language, hint, deadline)
-    with ThreadPoolExecutor(max_workers=3, thread_name_prefix='voice-compare') as pool:
+    pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix='voice-compare')
+    try:
         primary = pool.submit(whisper, *args, models=WHISPER_MODELS[:1])
         second = pool.submit(whisper, audio, mime, language, '', deadline, models=WHISPER_MODELS[1:])
         gemini = pool.submit(gemini_transcript, *args) if _gemini_speech_key() else None
         main_text, main_model, _ = primary.result()
         second_text, second_model, _ = second.result()
-        gemini_text, gemini_model = gemini.result() if gemini else (None, None)
-    candidates = [(text, model) for text, model in (
-        (main_text, main_model), (gemini_text, gemini_model), (second_text, second_model)
-    ) if text]
+        # The owner is waiting: once Whisper has answered, Google's model gets a few seconds more and no longer.
+        try:
+            gemini_text, gemini_model = gemini.result(timeout=COMPARE_WAIT_SECONDS if main_text else None) if gemini else (None, None)
+        except FutureTimeout:
+            log.warning('voice note: gemini was too slow for the comparison')
+            gemini_text, gemini_model = None, None
+    finally:
+        pool.shutdown(wait=False)
+    # Google's model spells Bangla numbers better than Whisper does, so it goes first when it answered.
+    order = ((gemini_text, gemini_model), (main_text, main_model), (second_text, second_model)) if language == 'bn' else (
+        (main_text, main_model), (gemini_text, gemini_model), (second_text, second_model))
+    candidates = [(mend(text), model) for text, model in order if text]
     if not candidates:
         text, model = hf_transcript(*args)
-        return text, model, [], 'single'
-    text, model = candidates[0]
+        return text and mend(text), model, [], 'single'
+    signatures = [_speech_financial_signature(candidate, currency, today) for candidate, _ in candidates]
+    votes = [0 if signature is None else signatures.count(signature) for signature in signatures]
+    best = votes.index(max(votes)) if max(votes) > 1 else 0  # two models that heard the same money outvote the third
+    text, model = candidates[best]
     alternatives = [{'transcript': other[:MAX_TRANSCRIPT], 'model': provider}
-                    for other, provider in candidates[1:]]
+                    for i, (other, provider) in enumerate(candidates) if i != best]
     if not alternatives:
         return text, model, alternatives, 'single'
-    signatures = [_speech_financial_signature(candidate, currency, today) for candidate, _ in candidates]
-    same = signatures[0] is not None and all(signature == signatures[0] for signature in signatures[1:])
-    return text, model, alternatives, 'agree' if same else 'review'
+    return text, model, alternatives, 'agree' if votes[best] > 1 else 'review'
 
 
 def speech_available():
@@ -1072,18 +1425,21 @@ def voice_note(body: VoiceNote, actor=Depends(principal), db=Depends(db_connecti
     with sec.transaction(db):
         hint = _vocabulary(db, actor.business_id, body.language)
         currency = sec.original_dataset(db, actor.business_id).currency if body.mode == 'compare' else None
-    alternatives, agreement = [], 'single'
+    alternatives, agreement, confirmed = [], 'single', []
     if currency is None:
         text, model = transcribe(audio, body.mime, body.language, hint, alternate=body.mode == 'alternate')
+        text = text and mend(text)
     else:
         text, model, alternatives, agreement = compare_transcriptions(
             audio, body.mime, body.language, hint, currency, today_bd()
         )
+        if text and alternatives:
+            confirmed = confirmed_amounts(text, [other['transcript'] for other in alternatives], currency, today_bd())
     if not text:
         sec.fail(503, 'SPEECH_SERVICE_BUSY')
     return dict(transcript=text[:MAX_TRANSCRIPT], engine='whisper' if 'whisper' in model else 'gemini',
                 model=model, truncated=len(text) > MAX_TRANSCRIPT, alternatives=alternatives,
-                agreement=agreement, simulation_only=True)
+                agreement=agreement, confirmed=confirmed, simulation_only=True)
 
 
 @router.post('/batch-drafts')
@@ -1097,6 +1453,6 @@ def batch_drafts(body: NoteText, actor=Depends(principal), db=Depends(db_connect
     digits = CURRENCIES[ds.currency]['digits']
     today = today_bd()
     week = body.week_start if body.week_start and today - timedelta(days=60) <= body.week_start <= today else None
-    drafts, dropped, method = split_note(body.transcript.strip(), today, ds.currency, digits, use_ai=cloud,
-                                         week_start=week, source=body.source)
-    return dict(drafts=drafts, dropped=dropped, method=method, simulation_only=True)
+    note = mend(body.transcript.strip()) if body.source == 'speech' else body.transcript.strip()
+    drafts, dropped, method = split_note(note, today, ds.currency, digits, use_ai=cloud, week_start=week, source=body.source)
+    return dict(drafts=drafts, dropped=dropped, method=method, dues=customer_dues(note, today, digits), simulation_only=True)

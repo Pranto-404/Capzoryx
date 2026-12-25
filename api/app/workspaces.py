@@ -62,7 +62,7 @@ def members(actor=Depends(principal), db=Depends(db_connection)):
 
 class InviteRequest(Exact):
     role: str = Field(pattern='^(approver|bookkeeper|viewer)$', default='approver')
-    hours: int = Field(default=72, ge=1, le=168, strict=True)
+    hours: int = Field(default=72, ge=1, le=720, strict=True)  # up to 30 days
     email: str | None = Field(default=None, max_length=254)
 
 
@@ -87,11 +87,12 @@ def invite(body: InviteRequest, actor=Depends(principal), db=Depends(db_connecti
             db.execute('INSERT INTO bookkeeper_invites(code_hash) VALUES (?)', (code_hash,))
         sec.audit(db, actor, 'invite-' + uuid.uuid4().hex, 'INVITATION_CREATED', {'role': body.role, 'expires_in_hours': body.hours, 'emailed': bool(email)})
     emailed = False
+    lasts = f'{body.hours // 24} days' if body.hours >= 48 else f'{body.hours} hours'
     base = os.environ.get('SAFELEDGER_PUBLIC_URL', '').rstrip('/')
     if email and base and mailer.configured() and mailer.reserve(email):
         name = db.execute("SELECT COALESCE(NULLIF(p.display_name,''),a.username) FROM auth_accounts a LEFT JOIN account_profiles p ON p.account_id=a.account_id WHERE a.account_id=?", (account,)).fetchone()[0]
         role_text = {'approver': 'approve payments', 'bookkeeper': 'add cash records and supplier bills', 'viewer': 'view the records'}[body.role]
-        emailed = mailer.send(email, f'{name} invited you to a Capzoryx Copilot workspace', f'{name} invited you to {role_text} in their Capzoryx Copilot workspace.\n\nOpen this link, sign in or create a free account, and you will be added:\n{base}/?join={code}\n\nThe invitation expires in {body.hours} hours and works once.')
+        emailed = mailer.send(email, f'{name} invited you to a Capzoryx Copilot workspace', f'{name} invited you to {role_text} in their Capzoryx Copilot workspace.\n\nOpen this link, sign in or create a free account, and you will be added:\n{base}/?join={code}\n\nThe invitation expires in {lasts} and works once.')
     return dict(code=code, role=body.role, expires_at=expires, expires_in_seconds=body.hours * 3600, emailed=emailed, simulation_only=True)
 
 

@@ -8,11 +8,13 @@ import {t,T,useI18n} from './i18n';
 type Request=<R,>(path:string,body?:unknown)=>Promise<R>;
 type EntryType='expense'|'income'|'bill';
 type Draft={title?:string;needs_review?:boolean;entry_type:EntryType;amount_minor:number;effective_on:string;memo:string;warnings:string[];evidence:string;party:string;category:string;due_on?:string};
-type Split={drafts:Draft[];dropped:{evidence:string;reason:string;count?:number}[];method:'ai'|'rules'};
+type Split={drafts:Draft[];dropped:{evidence:string;reason:string;count?:number}[];method:'ai'|'rules';dues?:{name:string;amount_minor:number;due_on:string;evidence:string}[]};
 type Row={id:string;title:string;include:boolean;type:EntryType;amount:string;date:string;note:string;party:string;warnings:string[];evidence:string;due:string};
+type Due={id:string;name:string;amount:string;due:string;evidence:string;state:'open'|'saving'|'saved'};
+type CustomerBook={customers:{id:string;name:string|null}[]};
 type Status={speech:boolean;cloud_allowed:boolean;max_seconds:number};
 type TranscriptVariant={transcript:string;model:string};
-type SpeechResult={transcript:string;truncated?:boolean;alternatives?:TranscriptVariant[];agreement?:'agree'|'review'|'single'};
+type SpeechResult={transcript:string;truncated?:boolean;alternatives?:TranscriptVariant[];agreement?:'agree'|'review'|'single';confirmed?:[EntryType,number][]};
 type Recognition={lang:string;continuous:boolean;interimResults:boolean;start():void;stop():void;onresult:((e:{resultIndex:number;results:ArrayLike<{isFinal:boolean;0:{transcript:string}}>})=>void)|null;onend:(()=>void)|null;onerror:((e:{error:string})=>void)|null};
 
 const TYPE:Record<EntryType,string>={expense:T('Money paid'),income:T('Money received'),bill:T('Bill still to pay')};
@@ -33,7 +35,9 @@ const DROPPED:Record<string,string>={
 export const SERVER_WARNINGS=[T('No day was said, so today is used. Change it if needed.'),T('Check the date.'),
   T('Two numbers were said here. Check that this is the right amount.'),T('Found by the backup reader. Check it, or untick it if it is not a payment.'),
   T('The days in your note go backwards. Choose the week above if this was last week.'),T('No payment word was heard. Check whether this money was paid or received.'),T('The type was set from your words. Check it.'),
-  T('Check this amount against the recording before selecting the draft.'),T('Part of the amount is unclear. Enter the amount you heard.')];
+  T('Check this amount against the recording before selecting the draft.'),T('Part of the amount is unclear. Enter the amount you heard.'),
+  T('This amount is very small. Check it against the recording.'),T('Goods came in and no payment was said, so this is a bill to pay. Change the type if you already paid.'),
+  T('No day was said for paying this, so seven days are used. Change it if needed.'),T('Another speech model heard this differently. Listen again and check it.')];
 const MIME=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'];
 const shown=(text:string,currency:string)=>{try{return money(parseMinor(text,currency),currency);}catch{return `${text} ${currency}`;}};
 const major=(minor:number,currency:string)=>{const d=currencyDigits(currency);return (minor/10**d).toFixed(d);};
@@ -59,7 +63,7 @@ function toBase64(blob:Blob):Promise<string>{
 }
 
 /** Challenge 1: say a whole week of spending in one note; every entry becomes its own draft to check and save. */
-export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,questionBusy=false}:{request:Request;revision:string;currency:string;onSaved:()=>Promise<void>|void;onQuestion?:(text:string)=>void;onDues?:()=>void;questionBusy?:boolean}){
+export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,ownsDues=false,questionBusy=false}:{request:Request;revision:string;currency:string;onSaved:()=>Promise<void>|void;onQuestion?:(text:string)=>void;onDues?:()=>void;ownsDues?:boolean;questionBusy?:boolean}){
   const {code}=useI18n();
   const [status,setStatus]=useState<Status|null>(null);
   const [statusError,setStatusError]=useState(false);
@@ -69,6 +73,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
   const [transcript,setTranscript]=useState('');
   const [rows,setRows]=useState<Row[]>([]);
   const [dropped,setDropped]=useState<Split['dropped']>([]);
+  const [dues,setDues]=useState<Due[]>([]);
   const [method,setMethod]=useState<Split['method']|null>(null);
   const [error,setError]=useState('');
   const [result,setResult]=useState('');
@@ -127,6 +132,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     setTranscript(value);
     setRows([]);
     setDropped([]);
+    setDues([]);
     setMethod(null);
     setResult('');
     setError('');
@@ -168,7 +174,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
         setStage('idle');setError(t('The microphone disconnected. Play or transcribe the part that was recorded.'));
         return;
       }
-      void hear(blob,onQuestion?'compare':'primary');
+      void hear(blob,'compare');
     };
     rec.onerror=()=>{
       interrupted=true;
@@ -211,9 +217,9 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
         changeTranscript(data.transcript);
         setVariants(data.alternatives??[]);
         setAgreement(data.agreement);
-        if(onQuestion&&!data.truncated){
+        if(!data.truncated){
           operation.current=false;
-          await handleVoiceTurn(data.transcript);
+          await handleVoiceTurn(data.transcript,data.agreement==='review'?data.confirmed??[]:undefined);
         }
       }
     }catch(e){if(alive.current){setStage('idle');setError(errorText(e)+' '+t('The recording is still available to replay or retry.'));}}
@@ -285,7 +291,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     operation.current=false;
     clearInterval(timer.current);clearTimeout(restart.current);
     setInterim('');setStage(s=>s==='listening'?'idle':s);
-    if(onQuestion&&sendDictation.current&&dictationText.current.length>=3&&dictationText.current.length<4000){
+    if(sendDictation.current&&dictationText.current.length>=3&&dictationText.current.length<4000){
       sendDictation.current=false;
       void handleVoiceTurn(dictationText.current);
     }
@@ -302,25 +308,30 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     }catch{/* The browser may have disconnected. */}
     finishDictation();
   }
-  async function handleVoiceTurn(text:string){
+  /** `heardTwice` is given when the speech models disagreed: only the payments that two of them heard arrive ticked. */
+  async function handleVoiceTurn(text:string,heardTwice?:[EntryType,number][]){
     if(onQuestion&&soundsLikeQuestion(text)){
       if(!questionBusy)onQuestion(text);
       return;
     }
-    await split(false,text,'speech');
+    await split(text,'speech',heardTwice);
   }
-  async function split(useOnline=false,text=transcript,origin=source){
+  async function split(text=transcript,origin=source,heardTwice?:[EntryType,number][]){
     if(operation.current||text.trim().length<3)return;
     operation.current=true;
     setError('');setResult('');setStage('splitting');
     try{
-      const data=await request<Split>('/assist/batch-drafts',{transcript:text.trim(),consent:useOnline,source:origin,...(week!=='recent'?{week_start:weekStart(week)}:{})});
+      const data=await request<Split>('/assist/batch-drafts',{transcript:text.trim(),consent:!!status?.cloud_allowed,source:origin,...(week!=='recent'?{week_start:weekStart(week)}:{})});
       if(!alive.current)return;
-      setRows(data.drafts.map(d=>({id:crypto.randomUUID(),title:d.title||d.category||'',include:!d.needs_review,type:d.entry_type,amount:d.amount_minor?major(d.amount_minor,currency):'',date:d.effective_on,
-        note:d.memo,party:d.party,warnings:d.warnings,evidence:d.evidence,due:d.due_on||d.effective_on})));
-      setDropped(data.dropped);setMethod(data.method);
+      setRows(data.drafts.map(d=>{
+        const doubt=!!heardTwice&&!heardTwice.some(([type,minor])=>type===d.entry_type&&minor===d.amount_minor);
+        return {id:crypto.randomUUID(),title:d.title||d.category||'',include:!d.needs_review&&!doubt&&d.amount_minor>0,type:d.entry_type,amount:d.amount_minor?major(d.amount_minor,currency):'',date:d.effective_on,
+        note:d.memo,party:d.party,warnings:doubt?[...d.warnings,'Another speech model heard this differently. Listen again and check it.']:d.warnings,evidence:d.evidence,due:d.due_on||d.effective_on};}));
+      const owed=ownsDues?data.dues??[]:[];
+      setDues(owed.map(d=>({id:crypto.randomUUID(),name:d.name,amount:d.amount_minor?major(d.amount_minor,currency):'',due:d.due_on,evidence:d.evidence,state:'open'})));
+      setDropped(data.dropped.filter(item=>!owed.some(d=>d.evidence===item.evidence)));setMethod(data.method);
       setStage(data.drafts.length?'review':'idle');
-      if(!data.drafts.length){
+      if(!data.drafts.length&&!owed.length){
         setError(data.dropped.some(item=>item.reason==='BALANCE_ONLY')
           ?t('You mentioned cash on hand. To add a record, say what was received or paid and when.')
           :t('No payment draft was made. Review the transcript or describe each payment with its amount.'));
@@ -328,7 +339,32 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     }catch(e){if(alive.current){setStage('idle');setError(errorText(e)+' '+t('Your transcript is still here. Try making drafts again.'));}}
     finally{operation.current=false;}
   }
+  const changeDue=(id:string,patch:Partial<Due>)=>setDues(cur=>cur.map(d=>d.id===id?{...d,...patch}:d));
   const update=(id:string,patch:Partial<Row>)=>setRows(cur=>cur.map(r=>r.id===id?{...r,...patch}:r));
+  /** Saves what a customer owes on the Customers page, under the customer of that name or a new one. No cash is recorded. */
+  async function saveDue(due:Due){
+    if(operation.current)return;
+    const mark=(state:Due['state'])=>setDues(cur=>cur.map(d=>d.id===due.id?{...d,state}:d));
+    setError('');setResult('');
+    const name=due.name.trim();
+    let minor=0;
+    try{
+      minor=parseMinor(due.amount,currency);
+      if(!name)throw new Error(t('Write the customer’s name.'));
+      if(minor<=0)throw new Error(t('Write the amount the customer owes.'));
+    }catch(e){setError(errorText(e));return;}
+    operation.current=true;mark('saving');
+    try{
+      const book=await request<CustomerBook>('/workspace/receivables');
+      const known=book.customers.find(c=>c.name?.trim().toLowerCase()===name.toLowerCase());
+      const customer=known?.id||(await request<{id:string}>('/workspace/customers',{name,phone:null,request_id:crypto.randomUUID()})).id;
+      await request('/workspace/receivables',{customer_id:customer,number:null,currency,amount_minor:minor,issued_on:todayIso(),due_on:due.due<todayIso()?todayIso():due.due,request_id:due.id});
+      if(!alive.current)return;
+      mark('saved');setResult(t('Saved: {name} owes you {amount}.',{name,amount:money(minor,currency)}));
+      try{await onSaved();}catch{/* The due is saved; the page refreshes on its next visit. */}
+    }catch(e){if(alive.current){mark('open');setError(errorText(e));}}
+    finally{operation.current=false;}
+  }
   const chosen=rows.filter(r=>r.include);
   const total=(type:EntryType)=>chosen.filter(r=>r.type===type).reduce((sum,r)=>{try{return sum+parseMinor(r.amount,currency);}catch{return sum;}},0);
   async function save(){
@@ -384,6 +420,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     {status&&!status.cloud_allowed&&<p className="small muted">{t('Enable Smart assist in Settings to send recordings for transcription. You can also use live dictation or type the note.')}</p>}
     {status?.cloud_allowed&&!status.speech&&<p className="small muted">{t('Speech services are unavailable. Use live dictation or type the note.')}</p>}
     {canRecord&&<p className="small muted">{t('The recording is sent to the speech service to be written down and is not stored by Capzoryx.')}</p>}
+    {status?.cloud_allowed&&<p className="small muted">{t('Smart assist is on, so the words of your note also go to the online AI to be sorted. Every amount is checked against your own words.')}</p>}
     {clipUrl&&<div className="voice-clip">
       <audio controls preload="metadata" src={clipUrl} aria-label={t('Replay your recording')}/>
       {canRecord&&clip&&onQuestion&&!variants.length&&!agreement&&<button className="secondary" disabled={busy} onClick={()=>void hear(clip,'compare')}>{t('Retry model comparison')}</button>}
@@ -391,7 +428,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     </div>}
     {agreement==='agree'&&<p className="notice small">{t('The models matched on the transaction amounts and dates. Verify each draft before saving.')}</p>}
     {agreement==='review'&&!soundsLikeQuestion(transcript)&&<p className="notice">{t('The models gave different results or could not verify an amount. Compare the recording and transcriptions before saving.')}</p>}
-    {agreement==='single'&&onQuestion&&<p className="muted small">{t('One speech model responded. Check its transcript against the recording.')}</p>}
+    {agreement==='single'&&<p className="muted small">{t('One speech model responded. Check its transcript against the recording.')}</p>}
     {variants.map(variant=><details key={variant.model} className="voice-alternate">
       <summary>{t('Compare transcript from {model}',{model:variant.model})}</summary>
       <p>{variant.transcript}</p>
@@ -400,7 +437,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     {alternate&&<div className="voice-alternate">
       <label htmlFor="alternate-transcript">{t('Alternative transcription')}</label>
       <textarea id="alternate-transcript" rows={4} value={alternate} dir="auto" readOnly/>
-      <button className="secondary" disabled={busy} onClick={()=>{setSource('speech');changeTranscript(alternate);setAlternate('');}}>{t('Use this transcription')}</button>
+      <button className="secondary" disabled={busy} onClick={()=>{setSource('speech');changeTranscript(alternate);setAlternate('');void handleVoiceTurn(alternate);}}>{t('Use this transcription')}</button>
     </div>}
     {truncated&&<p className="notice" role="status">{t('The transcript reached the text limit. Review the text and record the rest as a separate note.')}</p>}
     <label htmlFor="voice-transcript">{t('What you said (you can correct it)')}</label>
@@ -410,7 +447,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
       <option value="last">{t('Last week ({from} to {to})',{from:formatDate(weekStart('last')),to:formatDate(plusDays(weekStart('last'),6))})}</option></select></label>
     <div className="actions"><button disabled={busy||transcript.trim().length<3} onClick={()=>void split()}>{stage==='splitting'?t('Making drafts…'):t('Make drafts')}</button>
       {onQuestion&&<button className="secondary" disabled={busy||questionBusy||!transcript.trim()} onClick={()=>onQuestion(transcript.trim())}>{t('Ask the workspace assistant')}</button>}
-      {status?.cloud_allowed&&method==='rules'&&(dropped.some(item=>item.reason==='AMBIGUOUS_AMOUNT')||rows.length===0)&&<button className="secondary" disabled={busy} onClick={()=>void split(true)}>{t('Try online help for these drafts')}</button>}
+      {status?.cloud_allowed&&method==='rules'&&(dropped.some(item=>item.reason==='AMBIGUOUS_AMOUNT')||rows.length===0)&&<button className="secondary" disabled={busy} onClick={()=>void split()}>{t('Try online help again')}</button>}
       {(transcript||clip)&&!busy&&<button className="secondary" onClick={()=>{changeTranscript('');setClip(null);setAlternate('');setTruncated(false);setSource('typed');setVariants([]);setAgreement(undefined);}}>{t('Clear')}</button>}</div>
     {error&&<p className="error" role="alert">{error}</p>}
     {stage==='review'&&<p className="notice small" role="status">{t('{count} drafts ready for review below.',{count:rows.length})}</p>}
@@ -424,7 +461,8 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
     {(stage==='review'||stage==='saving')&&<div className="batch-review">
       <h3>{t('{count} drafts from your note',{count:rows.length})}</h3>
       {method==='rules'&&<p className="notice small">{t('Read without AI. Check each draft carefully.')}</p>}
-      {source==='speech'&&<p className="notice small">{t('Listen to the recording or check the transcript. Select each verified draft to save it.')}</p>}
+      {method==='ai'&&<p className="notice small">{t('Sorted with Smart assist. Every amount comes from your own words.')}</p>}
+      {source==='speech'&&<p className="notice small">{t('Clear entries are ticked. Check them, tick any others you want, then press Save.')}</p>}
       <div className="voice-summary" aria-label={t('Summary of your note')}>
         <div className="voice-totals"><div><small>{t('Money paid')}</small><b className="negative">{money(total('expense'),currency)}</b></div>
           <div><small>{t('Money received')}</small><b className="positive">{money(total('income'),currency)}</b></div>
@@ -441,7 +479,7 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
         {r.evidence&&<p className="batch-quote">“{r.evidence}”</p>}
         <div className="batch-fields">
           <label>{t('Type')}<select value={r.type} onChange={e=>update(r.id,{type:e.target.value as EntryType})}>{(Object.keys(TYPE) as EntryType[]).map(k=><option key={k} value={k}>{t(TYPE[k])}</option>)}</select></label>
-          <label>{t('Amount ({currency})',{currency})}<input inputMode="decimal" value={r.amount} onChange={e=>update(r.id,{amount:e.target.value})}/></label>
+          <label>{t('Amount ({currency})',{currency})}<input inputMode="decimal" value={r.amount} onChange={e=>update(r.id,{amount:e.target.value,include:!!e.target.value.trim()})}/></label>
           <label>{t('Date')}<input type="date" value={r.date} max={r.type==='bill'?todayIso():undefined} onChange={e=>update(r.id,{date:e.target.value})}/></label>
           {r.type==='bill'&&<label>{t('Due date')}<input type="date" value={r.due} min={r.date} onChange={e=>update(r.id,{due:e.target.value})}/></label>}
           {r.type==='bill'&&<label>{t('Supplier')}<input value={r.party} maxLength={60} onChange={e=>update(r.id,{party:e.target.value})}/></label>}
@@ -450,9 +488,23 @@ export function VoiceNote({request,revision,currency,onSaved,onQuestion,onDues,q
         {r.warnings.map((w,j)=><p className="notice small" key={j}>{t(w)}</p>)}
       </li>)}</ol>
       <p className="batch-total"><span>{t('Paid {amount}',{amount:major(total('expense'),currency)+' '+currency})}</span><span>{t('Received {amount}',{amount:major(total('income'),currency)+' '+currency})}</span>{total('bill')>0&&<span>{t('Bills {amount}',{amount:major(total('bill'),currency)+' '+currency})}</span>}</p>
+      {!chosen.length&&<p className="notice" role="status">{t('Nothing is ticked yet. Tick each entry that is right, or write its amount.')} {rows.some(r=>r.amount)&&<button type="button" className="link" onClick={()=>setRows(cur=>cur.map(r=>({...r,include:!!r.amount})))}>{t('Tick all entries that have an amount')}</button>}</p>}
       <div className="actions"><button disabled={stage==='saving'||!chosen.length} onClick={()=>void save()}>{stage==='saving'?t('Saving…'):t('Save {count} records',{count:chosen.length})}</button>
         <button className="secondary" disabled={stage==='saving'} onClick={()=>{setRows([]);setStage('idle');}}>{t('Discard all')}</button></div>
       <p className="small muted">{t('Saved together: either all chosen records are added, or none are.')} {chosen.length>0&&t('Dates from {from} to {to}.',{from:formatDate(chosen.map(r=>r.date).sort()[0]),to:formatDate(chosen.map(r=>r.date).sort().at(-1)!)})}</p>
+    </div>}
+    {dues.length>0&&<div className="batch-review voice-dues">
+      <h3>{t('Customers who owe you')}</h3>
+      <p className="small muted">{t('No money moved, so this is not a payment. Save it to see it on the Customers page and in your forecast.')}</p>
+      <ul className="batch-list">{dues.map(d=><li key={d.id}>
+        <p className="batch-quote">“{d.evidence}”</p>
+        <div className="batch-fields">
+          <label>{t('Customer name')}<input value={d.name} maxLength={100} disabled={d.state!=='open'} onChange={e=>changeDue(d.id,{name:e.target.value})}/></label>
+          <label>{t('Amount ({currency})',{currency})}<input inputMode="decimal" value={d.amount} disabled={d.state!=='open'} onChange={e=>changeDue(d.id,{amount:e.target.value})}/></label>
+          <label>{t('Due date')}<input type="date" value={d.due} min={todayIso()} disabled={d.state!=='open'} onChange={e=>changeDue(d.id,{due:e.target.value})}/></label>
+        </div>
+        <button type="button" disabled={busy||d.state!=='open'} onClick={()=>void saveDue(d)}>{d.state==='saved'?t('Saved'):d.state==='saving'?t('Saving…'):t('Save what they owe')}</button>
+      </li>)}</ul>
     </div>}
   </section>;
 }

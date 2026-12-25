@@ -24,7 +24,7 @@ SMALL = _table(
     '1 এক one ek ak|2 দুই দু two dui du duii|3 তিন three tin teen|4 চার four char|5 পাঁচ five panch pach paach|6 ছয় six choy chhoy soy|'
     '7 সাত seven saat sat|8 আট eight aat aath at|9 নয় nine noy nou|10 দশ ten dosh dos|11 এগারো eleven egaro|12 বারো twelve baro|13 তেরো thirteen tero|'
     '14 চৌদ্দ fourteen choddo|15 পনেরো পনের fifteen ponero|16 ষোলো sixteen sholo|17 সতেরো seventeen shotero|18 আঠারো eighteen atharo|19 উনিশ nineteen unish|'
-    '20 বিশ কুড়ি twenty bish bis kuri|21 একুশ ekush|22 বাইশ baish|23 তেইশ teish|24 চব্বিশ chobbish|25 পঁচিশ পচিশ pochish pochis|26 ছাব্বিশ chabbish|27 সাতাশ satash|28 আটাশ atash|29 ঊনত্রিশ উনত্রিশ|'
+    '20 বিশ কুড়ি twenty bish bis kuri|21 একুশ ekush|22 বাইশ baish|23 তেইশ teish|24 চব্বিশ chobbish|25 পঁচিশ পচিশ pochish pochis|26 ছাব্বিশ chabbish|27 সাতাশ satash|28 আটাশ আঠাশ আঠাইশ আটাইশ atash athash|29 ঊনত্রিশ উনত্রিশ|'
     '30 ত্রিশ তিরিশ thirty tirish tiris trish|31 একত্রিশ|32 বত্রিশ|33 তেত্রিশ|34 চৌত্রিশ|35 পঁয়ত্রিশ poytrish|36 ছত্রিশ|37 সাঁইত্রিশ|38 আটত্রিশ|39 ঊনচল্লিশ|'
     '40 চল্লিশ forty chollish cholish|41 একচল্লিশ|42 বিয়াল্লিশ|43 তেতাল্লিশ|44 চুয়াল্লিশ|45 পঁয়তাল্লিশ poytallish|46 ছেচল্লিশ|47 সাতচল্লিশ|48 আটচল্লিশ|49 ঊনপঞ্চাশ|'
     '50 পঞ্চাশ fifty ponchash ponchas|51 একান্ন|52 বাহান্ন|53 তিপ্পান্ন|54 চুয়ান্ন|55 পঞ্চান্ন|56 ছাপ্পান্ন|57 সাতান্ন|58 আটান্ন|59 ঊনষাট|60 ষাট sixty shaat shat|'

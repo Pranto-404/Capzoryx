@@ -14,8 +14,10 @@ Where: **Add records → Voice note** (website, installed app and Android app).
 
 1. **Record** up to 3 minutes (opus, about 32 kbps), or type or paste the note. Live browser dictation is the fallback
    when recording is not possible.
-2. **Speech to text.** With Smart assist enabled, the note goes to **Whisper large-v3** on Groq. Configured Whisper turbo,
-   Gemini audio and Hugging Face backups share a time budget. The engine gets a hint list of Bangla money words and the workspace's
+2. **Speech to text.** With Smart assist enabled, the note goes to **Whisper large-v3** and Whisper turbo on Groq and to
+   Google's `gemini-transcribe-1` at the same time, with Hugging Face as the last backup. The reading that two models agree
+   on is used, and only payments heard by two models, or by the one that answered, arrive ticked. Known misspellings of
+   Bangla number words ("পাছ হাজার") are mended before the amounts are read. The engine gets a hint list of Bangla money words and the workspace's
    supplier names, so names and "hajar" come out right. The transcript is shown and the owner can correct it. The
    audio stays in the tab for replay or a second transcription. The workspace does not store the audio. (`api/app/voice_batch.py`)
 3. **Split into entries.** An AI model splits the transcript. Nothing it returns is trusted until it passes these
@@ -24,14 +26,16 @@ Where: **Add records → Voice note** (website, installed app and Android app).
    - its amount must be a number actually said. Digits, Bangla digits and number words in Bangla, Banglish and
      English are understood: "dui hajar pachsho", "দেড় হাজার", "sare tin hajar", "2.5k", "1,20,000";
    - the date is worked out on the server from what was said: "aj", "gotokal", "porshu", "3 din age", "shombar",
-     "শুক্রবার", "Sunday". A sentence with no day belongs to the day said before it.
+     "শুক্রবার", "Sunday". A sentence with no day belongs to the day said before it;
+   - goods taken now and paid later ("মাল এসেছে ... ২৮ ডিসেম্বর দিতে হবে") become a supplier bill with that due date, and
+     goods a customer took on credit are offered as a due for the Customers page, never as cash.
 
    Entries that fail are listed as "not turned into drafts", with the reason. A second, rule-based reader always
    runs too. It makes the drafts when no AI service answers, and it adds anything the AI missed, marked "check".
    Self-corrections such as "na na, 600" keep the corrected amount and start unticked for review. The splitter reports
    foreign-currency amounts so they can be recorded in a workspace for that currency.
 4. **Batch review.** One card per entry: type (paid, received, bill still to pay), amount, date and note. Each can be
-   edited or unticked. Totals are shown before saving.
+   edited or unticked. Clear entries arrive ticked; unclear ones wait for the owner. Totals are shown before saving.
 5. **Save all, atomically.** `POST /api/workspace/records/batch` adds every chosen record in one transaction (all or
    none). It is safe to retry: sending the same batch again is recognised and not saved twice.
 

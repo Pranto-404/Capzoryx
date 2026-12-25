@@ -40,7 +40,7 @@ BHORI_GRAMS = Decimal('11.664')
 RESEARCH_EVERY = 6 * 3600
 METALS_SOURCES = ('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
                   'https://latest.currency-api.pages.dev/v1/currencies/usd.json')
-GEMINI_MODELS = ('gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest')
+GEMINI_MODELS = ('gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest')
 GROQ_SEARCH_MODELS = ('groq/compound-mini', 'groq/compound', 'compound-beta-mini', 'compound-beta')  # built-in web search
 GROQ_BROWSER_MODELS = ('openai/gpt-oss-120b', 'openai/gpt-oss-20b')  # web search through the browser_search tool
 _failures = {}  # indicator -> (time, reason) of the last failed fetch, so a dead source is not hammered
