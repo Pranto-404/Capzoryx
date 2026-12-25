@@ -202,6 +202,6 @@ export default function Assistant({snapshot,forecast,week,events,invoices,sessio
         {busy?<button type="button" className="chat-send" aria-label={t('Stop')} onClick={stopWaiting}><Icon name="stop"/></button>:<button className="chat-send" disabled={!task.trim()} aria-label={t('Send message')}><Icon name="send"/></button>}
       </div>
     </form>
-    <p className="chat-footnote">{smart?t('Smart assist is on · simple questions are answered on your device'):t('Figures come from your own records · turn on smart assist in Settings for more')}</p>
+    <p className="chat-footnote">{profile?.smart_assist?t('Smart assist is on · simple questions are answered on your device'):t('Figures come from your own records · turn on smart assist in Settings for more')}</p>
   </section>;
 }

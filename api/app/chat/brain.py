@@ -602,7 +602,27 @@ def decide(db, ctx, text):
 SMS_BUTTON = re.compile(r'sms:(save|skip):([a-f0-9]{32})')
 
 
+AND = re.compile(r'\s+(?:and|ar|ebong|আর|এবং)\s+', re.I)
+
+
+def _both(db, ctx, text):
+    """"How much cash do I have and which bill first?" is two questions. Each half gets its own answer from the books."""
+    halves = AND.split(text.strip())
+    if len(halves) != 2 or sum(bool(owner.FIRST.search(h)) for h in halves) != 1:
+        return None
+    other = next(h for h in halves if not owner.FIRST.search(h))
+    if not understand.FIGURE_QUESTION.search(other) or understand.parse(other).record_like:
+        return None
+    replies = [_decide(db, ctx, h) for h in halves]
+    if not all(r.text and r.understood and r.route == 'books' and not r.save and not r.llm for r in replies):
+        return None
+    return Reply('\n\n'.join(r.text for r in replies), lang=replies[0].lang)
+
+
 def _decide(db, ctx, text):
+    both = _both(db, ctx, text)
+    if both:
+        return both
     sms = SMS_BUTTON.fullmatch(text.strip())
     if sms:
         from api.app.notifications import sms_inbox
