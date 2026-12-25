@@ -93,7 +93,7 @@
 .lv-sheet { width: min(560px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--plate); color: var(--ink); box-shadow: 0 40px 80px -20px rgba(0, 0, 0, .7); overflow: auto; }
 .lv-sheet::backdrop { background: rgba(2, 10, 6, .55); backdrop-filter: blur(4px); }
 .lv-sheet[open] { animation: lv-sheet .32s var(--ease); } @keyframes lv-sheet { from { opacity: 0; translate: 0 22px; } }
-.lv-sheet-in { padding: 20px 24px 26px; } .lv-sheet-in > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; } .lv-sheet-in > header h2 { margin: 0; font-size: 22px; } .lv-sheet hr { border: 0; border-top: 1px solid var(--edge); margin: 22px 0; } .lv-sheet .lv-notes.plain button { margin: 0 !important; min-height: 44px; }
+.lv-sheet-in { padding: 20px 24px 26px; } .lv-sheet-in > header { display: flex; flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; } .lv-sheet-in > header h2 { margin: 0; font-size: 22px; } .lv-sheet hr { border: 0; border-top: 1px solid var(--edge); margin: 22px 0; } .lv-sheet .lv-notes.plain button { margin: 0 !important; min-height: 44px; }
 .lv-flow p { margin-bottom: 0; } .lv-flow .ui-icon { width: 20px; height: 20px; margin: 0; }
 @media (max-width: 860px) { .lv-put { grid-template-columns: minmax(0, 1fr); } .lv-counter-txt p { min-height: 0; } .lv-counter .lv-orb { width: 118px; margin: 20px; } }
 @media (max-width: 600px) {

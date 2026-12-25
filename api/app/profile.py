@@ -8,7 +8,7 @@ import re
 import secrets
 import sqlite3
 import uuid
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import Field, StrictBool
 from api.app import app_sessions, gateway, keyring, mailer, mfa, security as sec
 from api.app.accounts import (browser_origin, complete_login, failure_scopes, locked_out, normalize_email, password_hash, rate,
@@ -205,16 +205,26 @@ def change_password(body: PasswordChange, request: Request, actor=Depends(princi
 # ---------- email ----------
 class EmailSet(Exact):
     email: str = Field(min_length=3, max_length=254)
+    password: str = Field(default='', max_length=128)
+    code: str = Field(default='', max_length=12)
 
 
 @router.post('/account/email')
-def set_email(body: EmailSet, actor=Depends(principal), db=Depends(db_connection)):
+def set_email(body: EmailSet, tasks: BackgroundTasks, actor=Depends(principal), db=Depends(db_connection)):
     account = account_of(db, actor)
     try:email = normalize_email(body.email)
     except ValueError:sec.fail(422, 'INVALID_EMAIL')
     sec.budget(db, 'email-set:' + account, 5)
+    current = db.execute('SELECT email,verified FROM account_emails WHERE account_id=?', (account,)).fetchone()
+    # This address can reset the password, so an open session alone must not be enough to change it.
+    if not current or current[0] != email:
+        check_password(db, account, body.password)
+        if mfa_enabled(db, account):
+            if not body.code:sec.fail(401, 'SECOND_FACTOR_REQUIRED')
+            if not check_second_factor(db, account, body.code):sec.fail(401, 'INVALID_CODE')
+        if current and current[1] and mailer.configured() and mailer.reserve(current[0], bulk=False):
+            tasks.add_task(mailer.send, current[0], *mailer.email_changed_message())
     with sec.transaction(db):
-        current = db.execute('SELECT email,verified FROM account_emails WHERE account_id=?', (account,)).fetchone()
         if current and current[0] == email and current[1]:return dict(already_verified=True, email_service=mailer.configured(), simulation_only=True)
         db.execute('INSERT INTO account_emails VALUES (?,?,0) ON CONFLICT(account_id) DO UPDATE SET email=excluded.email, verified=0', (account, email))
     sent = False
@@ -358,7 +368,7 @@ class ResetRequest(Exact):
 
 
 @router.post('/auth/reset/request')
-def reset_request(body: ResetRequest, request: Request, db=Depends(db_connection)):
+def reset_request(body: ResetRequest, request: Request, tasks: BackgroundTasks, db=Depends(db_connection)):
     browser_origin(request)
     rate(request, db, 'reset', 5, 20, 30)
     # configured(), not usable(): a refusal caused by this very request would tell a stranger that the address is registered.
@@ -370,7 +380,8 @@ def reset_request(body: ResetRequest, request: Request, db=Depends(db_connection
     if limiter.failure_total(scope) >= 3:return answer
     limiter.add_failure([scope])
     if db.execute('SELECT 1 FROM account_emails WHERE email=? AND verified=1', (email,)).fetchone() and mailer.reserve(email, bulk=False):
-        mailer.send(email, *mailer.code_message('reset', issue_code(db, 'reset', email)))
+        # After the answer: waiting for the mail server would show, by the clock, which addresses are registered.
+        tasks.add_task(mailer.send, email, *mailer.code_message('reset', issue_code(db, 'reset', email)))
     return answer
 
 

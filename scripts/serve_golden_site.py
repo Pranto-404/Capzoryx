@@ -46,6 +46,7 @@ def main():
         def passport_page(pid:str):return FileResponse(dist/"index.html")
         @app.get('/demo')
         @app.get('/lender')
+        @app.get('/partner')
         def competition_page():return FileResponse(dist/"index.html")
         config_path=ROOT/"web/vercel.json"
         if not config_path.exists():config_path=ROOT/"vercel.json"

@@ -12,6 +12,14 @@ export function roleLabel(role:string):string{
     default:return role;
   }
 }
+/** A note as shown on screen. The app writes a few of these itself, so they follow the reader's language; the owner's own words stay as typed. */
+export function noteText(note:string):string{
+  if(note==='Taken home')return t('Taken home');
+  if(note==='Counter sale')return t('Counter sale');
+  if(note.startsWith('Salary · '))return t('Salary')+note.slice(6);
+  if(note.startsWith('Bonus · '))return t('Bonus')+note.slice(5);
+  return note;
+}
 export const formatCount=(n:number)=>n.toLocaleString(locale());
 export const formatTime=(ts:number)=>new Date(ts*1000).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'});
 export const formatDate=(iso:string)=>{const d=new Date(iso+'T00:00:00');return Number.isNaN(d.getTime())?iso:d.toLocaleDateString(locale(),{day:'numeric',month:'short',year:'numeric'});};

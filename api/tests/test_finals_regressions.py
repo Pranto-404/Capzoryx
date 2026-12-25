@@ -94,7 +94,7 @@ def test_a_salary_cannot_be_removed_behind_its_payslip(world):  # noqa: F811
 def test_impossible_dates_are_refused_not_crashes(world):  # noqa: F811
     c, _ = world
     signup(c, 'odd_dates')
-    assert c.post('/api/payroll/bonus', json={'period': '0000-01', 'amount_minor': 5}).status_code == 422
+    assert c.post('/api/payroll/bonus', json={'request_id': '0' * 36, 'period': '0000-01', 'amount_minor': 5}).status_code == 422
     assert record(c, '2026-12-01', kind='invoice', vendor_id='sup', invoice_number='Z', due_on='9999-12-31').status_code == 422
     customer = c.post('/api/workspace/customers', json={'request_id': str(uuid.uuid4()), 'name': 'Karim'}).json()['id']
     assert c.post('/api/workspace/receivables', json=dict(

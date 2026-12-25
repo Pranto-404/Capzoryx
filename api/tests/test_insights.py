@@ -26,7 +26,7 @@ def test_gold_position_counts_selling_costs_before_calling_it_profit(world):  # 
     rows = {r['move_pct']: r['total_net_minor'] for r in view['scenarios']['rows']}
     assert rows[0] == -500_000 and rows[-10] == 5 * (18_000_000 - 20_100_000) and rows[5] == 5 * (21_000_000 - 20_100_000)
     risk = next(a for a in view['capability']['areas'] if a['key'] == 'risk')
-    assert risk['score'] == 0 and '100%' in risk['why']
+    assert risk['score'] == 0 and risk['values']['pct'] == '100'
 
 
 def test_own_price_products_missing_data_and_growth_guards(world):  # noqa: F811

@@ -1,4 +1,6 @@
 /* The sums behind the lender desk. Everything comes from the totals an owner chose to share; nothing here is a lending decision. */
+import {T} from './i18n';
+export const ORGANISATION_KINDS:Record<string,string>={bank:T('Bank'),finance_company:T('Finance company'),microfinance:T('Microfinance institution'),foundation:T('SME foundation'),other:T('Other')};
 export type Check={check:string;passed:boolean;rule:string};
 export type Month={month:string;receipts_minor:number|null;expenses_minor:number|null;net_minor:number|null;partial:boolean};
 export type Report={scopes:string[];access_expires_at:number;

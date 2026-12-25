@@ -81,7 +81,7 @@ export function Financing({snapshot,forecast,session,request}:{snapshot:Snapshot
     <section className="panel"><h2>{t('Add a lender quote')}</h2>
     {fromReader&&<p role="status">{t('Check the extracted terms against your offer and fill in the missing fields.')}</p>}{!canAnalyze?<p className="notice">{t('Viewers can read results. Ask the owner or approver to enter quotes.')}</p>:<form onSubmit={add}><div className="form-grid">
       <label>{t('Lender')}<input required maxLength={100} value={lender} onChange={e=>setLender(e.target.value)} placeholder={t('e.g. City Bank SME desk')}/></label>
-      <label>{t('Product')}<select value={product} onChange={e=>{setProduct(e.target.value as LenderQuote['product_type']);if(rateType==='murabaha_markup')setRateType('');}}>{Object.entries(products).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>{t('Product')}<select value={product} onChange={e=>{setProduct(e.target.value as LenderQuote['product_type']);if(rateType==='murabaha_markup')setRateType('');}}>{Object.entries(products).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></label>
       <label>{product==='murabaha'?t('Asset cash price ({currency})',{currency}):t('Amount ({currency})',{currency})}<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder={digits?'e.g. 500000.'+'0'.repeat(digits):'e.g. 500000'}/></label>
       <label>{t('Upfront fees ({currency})',{currency})}<input inputMode="decimal" value={fee} onChange={e=>setFee(e.target.value)}/></label>
       {product==='murabaha'?<label>{t('Fixed markup ({currency})',{currency})}<input required inputMode="decimal" value={markup} onChange={e=>setMarkup(e.target.value)}/></label>:<>

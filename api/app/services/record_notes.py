@@ -39,3 +39,13 @@ def read(db, business, audit):
     if expected:
         sec.fail(409,'RECORD_NOTE_INTEGRITY_FAILURE')
     return notes
+
+
+def hide_pay(db, role, business, notes, events):
+    """Who is paid what is between the owner and the employee. Staff on the books see the outflow, not the name or the pay."""
+    if role == 'owner':
+        return events
+    for source, kind in db.execute('SELECT source_id,kind FROM payroll_payments WHERE business_id=?', (business,)).fetchall():
+        if source in notes:
+            notes[source] = kind.capitalize()
+    return [dict(event, payload={'private': True}) if event['kind'].startswith('PAYROLL_') else event for event in events]

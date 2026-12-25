@@ -13,11 +13,13 @@ if(location.pathname==='/')warmUp();
 const EmailUnsubscribe=lazy(()=>import('./EmailAlerts').then(module=>({default:module.EmailUnsubscribe})));
 const CompetitionDemo=lazy(()=>import('./CompetitionDemo'));
 const LenderView=lazy(()=>import('./LenderView'));
+const PartnerPage=lazy(()=>import('./PartnerPage'));
 const passport = /^\/verify\/([a-f0-9]{32})\/?$/.exec(location.pathname);
 const demo = /^\/demo\/?$/.test(location.pathname);
 const page = demo ? <Suspense fallback={<main/>}><CompetitionDemo/></Suspense>
   : location.pathname==='/bill-reminders/unsubscribe' ? <Suspense fallback={null}><EmailUnsubscribe/></Suspense>
   : /^\/lender\/?$/.test(location.pathname) ? <Suspense fallback={<main/>}><LenderView/></Suspense>
+  : /^\/partner\/?$/.test(location.pathname) ? <Suspense fallback={<main/>}><PartnerPage/></Suspense>
   : passport ? <VerifyPassport id={passport[1]}/> : <App/>;
 createRoot(document.getElementById('root')!).render(<StrictMode><ThemeProvider><I18nProvider>{page}</I18nProvider></ThemeProvider></StrictMode>);
 // Public pages have nothing to wait for; the app itself says when its first screen is ready.

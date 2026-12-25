@@ -6,6 +6,7 @@ import {NotificationInbox} from './NotificationInbox';
 import {Brand} from './Logo';
 import {ReadOnlyTokens} from './ReadOnlyTokens';
 import {LenderAccess} from './LenderAccess';
+import {storedShareCode} from './shareCode';
 import {QuickTour} from './QuickTour';
 import {LazyBoundary} from './LazyBoundary';
 import {ThemeButton} from './Theme';
@@ -39,7 +40,7 @@ import {QuickAdd} from './QuickAdd';
 import {TelegramLink} from './TelegramLink';
 import {SmsInbox,PhoneSms,GetAndroidApp} from './SmsInbox';
 import {Avatar} from './Avatar';
-import {formatDate,formatTime,prettyVendor,roleLabel,workspaceLabel} from './format';
+import {formatDate,formatTime,noteText,prettyVendor,roleLabel,shortDate,workspaceLabel} from './format';
 import {t,T,LanguagePicker,useI18n,hasChosenLanguage} from './i18n';
 import './serverText';
 
@@ -99,7 +100,12 @@ export default function Workspace(props:WorkspaceProps){
   return <CurrencyProvider currency={currency} fetchRate={(from,to)=>fxRate(from,to)} storageKey={`safeledger-currency-view-v2:${props.session.user_id}:${props.session.business_id}`}><WorkspaceContent {...props} setCurrency={setCurrency}/></CurrencyProvider>;
 }
 
-const AUDIT_TEXT:Record<string,string>={GOAL_ADDED:T('Goal box made.'),GOAL_MOVED:T('Money moved in or out of a goal box.'),GOAL_CLOSED:T('Goal box closed.'),STOCK_ADDED:T('Item put on the shelf.'),STOCK_MOVED:T('Stock changed.'),STOCK_REMOVED:T('Item removed from the shelf.'),REFILL_PLANNED:T('Refill planned.'),HOME_LIMIT_SET:T('Home money limit changed.'),LIMITS_CHANGED:T('Safe limits changed.'),CASH_CORRECTED:T('Cash correction recorded.'),CUSTOMER_ADDED:T('Customer saved.'),CUSTOMER_PHONE_REMOVED:T('Phone number erased.'),RECEIVABLE_ADDED:T('Receivable saved.'),RECEIVABLE_SETTLED:T('Receipt recorded.'),IMPORTED:T('Records imported'),RECORD_ADDED:T('Record added'),PROPOSED:T('Payment prepared for approval'),APPROVED:T('Payment approved'),REJECTED:T('Payment rejected'),EXECUTED:T('Payment recorded'),EXPIRED:T('A payment proposal expired'),DENIED:T('An action was blocked'),IDEMPOTENT_REPLAY:T('A repeated approval was ignored'),FINANCING_ANALYZED:T('Loan offers compared'),INVITATION_CREATED:T('Invitation created'),WORKSPACE_JOINED:T('Someone joined this workspace'),WORKSPACE_CREATED:T('Workspace created'),CURRENCY_CHANGED:T('Currency changed'),PAYEE_PERMISSION_CHANGED:T('Supplier permission changed'),ACCOUNT_RECOVERED:T('Account recovered'),MEMBER_REMOVED:T('Someone was removed'),MEMBER_ROLE_CHANGED:T('A role was changed'),MEMBER_LEFT:T('Someone left this workspace')};
+const AUDIT_TEXT:Record<string,string>={PAYROLL_SALARIES_PAID:T('Salaries paid.'),PAYROLL_BONUS_PAID:T('Bonus paid.'),PAYROLL_EMPLOYEE_ADDED:T('Employee added.'),PAYROLL_EMPLOYEE_STATUS:T('Employee marked as left or back.'),PAYROLL_INVITE_CREATED:T('Payslip link made.'),PAYROLL_INVITE_ACCEPTED:T('Employee opened their payslip link.'),
+  LENDER_ACCESS_GRANTED:T('Summary shared with a lender.'),LENDER_ACCESS_REVOKED:T('A lender’s access stopped.'),PASSPORT_ISSUED:T('Passport made.'),PASSPORT_REVOKED:T('Passport cancelled.'),MCP_READ_TOKEN_CREATED:T('Read-only token made.'),MCP_READ_TOKEN_REVOKED:T('Read-only token stopped.'),
+  FEATURE_CHANGED:T('A setting was changed.'),
+  BUSINESS_PROFILE_SAVED:T('Business details saved.'),BUSINESS_PROFILE_COMPLETED:T('Business details finished.'),BUSINESS_DATA_ADDED:T('Business data added.'),BUSINESS_DATA_DELETED:T('Business data removed.'),MARKET_QUOTE_ADDED:T('Market price added.'),MARKET_RESEARCH_STARTED:T('Market research started.'),GAP_PLAN_ACCEPTED:T('Cash plan accepted.'),CHAT_RECORD_CONFIRMED:T('Record saved from the assistant.'),
+  COLLECTION_REMINDER_APPROVED:T('Payment reminder approved.'),COLLECTION_TASK_UPDATED:T('Collection task updated.'),STATEMENT_ROW_IMPORTED:T('Statement row added.'),PAYMENT_CONFIRMED:T('Wallet payment confirmed.'),PAYMENT_DISMISSED:T('Wallet payment dismissed.'),PAYMENT_SHARED:T('Wallet message added.'),PAYMENT_PROFILE_CHANGED:T('Merchant details changed.'),PUSH_SUBSCRIBED:T('Phone alerts turned on.'),PUSH_REVOKED:T('Phone alerts turned off.'),SMS_FEED_CREATED:T('SMS forwarding turned on.'),SMS_FEED_REMOVED:T('SMS forwarding turned off.'),TELEGRAM_LINK_CONFIRMED:T('Telegram connected.'),
+  GOAL_ADDED:T('Goal box made.'),GOAL_MOVED:T('Money moved in or out of a goal box.'),GOAL_CLOSED:T('Goal box closed.'),STOCK_ADDED:T('Item put on the shelf.'),STOCK_MOVED:T('Stock changed.'),STOCK_REMOVED:T('Item removed from the shelf.'),REFILL_PLANNED:T('Refill planned.'),HOME_LIMIT_SET:T('Home money limit changed.'),LIMITS_CHANGED:T('Safe limits changed.'),CASH_CORRECTED:T('Cash correction recorded.'),CUSTOMER_ADDED:T('Customer saved.'),CUSTOMER_PHONE_REMOVED:T('Phone number erased.'),RECEIVABLE_ADDED:T('Receivable saved.'),RECEIVABLE_SETTLED:T('Receipt recorded.'),IMPORTED:T('Records imported'),RECORD_ADDED:T('Record added'),PROPOSED:T('Payment prepared for approval'),APPROVED:T('Payment approved'),REJECTED:T('Payment rejected'),EXECUTED:T('Payment recorded'),EXPIRED:T('A payment proposal expired'),DENIED:T('An action was blocked'),IDEMPOTENT_REPLAY:T('A repeated approval was ignored'),FINANCING_ANALYZED:T('Loan offers compared'),INVITATION_CREATED:T('Invitation created'),WORKSPACE_JOINED:T('Someone joined this workspace'),WORKSPACE_CREATED:T('Workspace created'),CURRENCY_CHANGED:T('Currency changed'),PAYEE_PERMISSION_CHANGED:T('Supplier permission changed'),ACCOUNT_RECOVERED:T('Account recovered'),MEMBER_REMOVED:T('Someone was removed'),MEMBER_ROLE_CHANGED:T('A role was changed'),MEMBER_LEFT:T('Someone left this workspace')};
 
 const ownerSearch=['payroll','business','customers','market','insights','counter','goals','stock','story','passport'];
 function WorkspaceContent({token,session,logout,expired,changeSession,setCurrency,holdSetup}:WorkspaceProps&{setCurrency:(currency:string)=>void}){
@@ -114,7 +120,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const [tab,showTab]=useState<Tab>(()=>{
     const params=new URLSearchParams(location.search);
     const open=params.get('open');
-    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Alerts':'Overview';
+    return open==='bill'?'Data':open==='ask'?'Assistant':params.get('view')==='activity'?'Alerts':session.role==='owner'&&storedShareCode()?'Settings':'Overview';
   });
   const tabNow=useRef(tab);
   // Each page is a step in the browser's history, so Back returns to the page before instead of leaving the workspace.
@@ -220,7 +226,12 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   const [voiceNoteSpeech,setVoiceNoteSpeech]=useState(false);
   const [hisabAvailable,setHisabAvailable]=useState(false);
   const scope=useRef(new AbortController());
-  const request=useCallback(<T,>(path:string,body?:unknown)=>client(token,scope.current.signal,expired)<T>(path,body),[token,expired]);
+  const reload=useRef<()=>Promise<void>>(async()=>{});
+  const request=useCallback(<T,>(path:string,body?:unknown)=>client(token,scope.current.signal,expired)<T>(path,body).catch((e:unknown)=>{
+    // Someone else changed the books meanwhile. Load the new ones, so pressing the button again works.
+    if(e instanceof ApiError&&e.status===409&&/^(DATA|SOURCE|SNAPSHOT_DATE)_CHANGED/.test(e.code))void reload.current();
+    throw e;
+  }),[token,expired]);
   // Owners without a finished business profile get the setup wizard once per session; "Finish later" keeps a banner instead.
   const laterKey='capzoryx-setup-later:'+session.business_id;
   const [setup,setSetup]=useState<{step:number;completed:boolean;open:boolean}|null>(null);
@@ -253,6 +264,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
       const noData=e instanceof ApiError&&e.code==='DATASET_NOT_FOUND';setMissing(noData);if(!noData)report(e);
     }
   }
+  reload.current=refresh;
   useEffect(()=>{
     if(session.role!=='owner'||tab!=='Overview'||!revision)return;
     let live=true;void request<ShopData>('/shop').then(d=>{if(live)setLow(d.items.filter(x=>x.days_left!==null&&x.days_left<7&&!x.order));}).catch(()=>{/* the page works without it */});
@@ -279,7 +291,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   async function importRaw(raw:string){let saved=false;await run(async()=>{const r=await apiFetch('/api/workspace/import',{method:'POST',credentials:'same-origin',headers:{...(token?{Authorization:`Bearer ${token}`}:{}),'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:raw,signal:AbortSignal.any([scope.current.signal,AbortSignal.timeout(90000)])});const data=await r.json();if(r.status===401)expired();if(!r.ok)throw new Error(data?.error?.fields?.map((x:{field:string;message:string})=>`${x.field}: ${x.message}`).join('; ')||data?.error?.code||'Import failed.');if(data.simulation_only!==true)throw new Error('Invalid server response.');saved=true;await refresh();setMessage(t('Records imported. Allow each supplier before preparing payments.'));});if(!saved)throw new Error('The import was not completed. See the message above.');}
   async function propose(invoiceId:string){
     const proposal=await request<Proposal>('/proposals',{invoice_id:invoiceId});
-    setSelected(proposal);await refresh();setTab('Approvals');setMessage(t('Payment prepared. Nothing is paid yet: a second person must approve it.'));
+    setSelected(proposal);await refresh();setTab('Approvals');setMessage(soloOwner?t('Payment prepared. Nothing is paid yet: check it and approve it below.'):t('Payment prepared. Nothing is paid yet: a second person must approve it.'));
   }
   async function decide(proposal:Proposal,decision:'approve'|'reject'){
     const result=await request<{state:string}>(`/proposals/${proposal.proposal_id}/approve`,{proposal_hash:proposal.action_hash,decision,...(soloOwner?{solo_confirmed:true}:{})});
@@ -344,7 +356,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     if(kind==='RECEIVABLE_ADDED'&&typeof p.amount_minor==='number')return ' · '+nativeMoney(p.amount_minor);
     if(kind!=='RECORD_ADDED')return '';
     const cash=events.find(e=>e.source_record_id===p.source_id),bill=invoices.find(i=>i.source_record_id===p.source_id);
-    if(cash)return ` · ${t(cash.direction==='inflow'?T('Money received'):T('Money paid'))} ${nativeMoney(cash.amount_minor)}${cash.note?' · '+cash.note:''}`;
+    if(cash)return ` · ${t(cash.direction==='inflow'?T('Money received'):T('Money paid'))} ${nativeMoney(cash.amount_minor)}${cash.note?' · '+noteText(cash.note):''}`;
     return bill?` · ${t('Bill')} ${nativeMoney(bill.amount_minor)} · ${prettyVendor(bill.vendor_id)}`:'';
   };
   const body=<>
@@ -369,7 +381,6 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
       {profile&&!profile.email&&tab==='Overview'&&!dismissed&&<p className="notice dismissible">{t('Add an email address to reset your password with a code if you ever forget it.')} <button className="link" onClick={()=>setTab('Settings')}>{t('Add email')}</button><button className="close-notice" aria-label={t('Dismiss')} onClick={()=>{setDismissed(true);try{localStorage.setItem('capzoryx-email-nudge','hidden');}catch{/* optional */}}}><Icon name="close"/></button></p>}
       {tab==='Customers'&&session.role==='owner'&&<CustomerRhythm request={request} revision={revision} openBill={(id,remind)=>{const row=document.getElementById('debt-'+id);row?.scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'});row?.querySelector<HTMLButtonElement>(remind?'.reminder-prepare':'.record-receipt')?.click();}}/>}
       {tab==='Customers'&&session.role==='owner'&&<Receivables key={revision} request={request} onSaved={refresh}/>}
-      {tab==='Invoices'&&session.role==='owner'&&snapshot?.currency==='BDT'&&<div id="wallet-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><WalletPayments request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
       {tab==='Invoices'&&<Panel title={t('Invoices')}>
         <label htmlFor="invoice-search">{t('Search by supplier or invoice number')}</label><input id="invoice-search" type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
         <p className="muted">{visible.length===1?t('1 bill.'):t('{n} bills.',{n:visible.length})} {t('A possible duplicate pauses payment until you review it.')}</p>
@@ -380,6 +391,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
               {i.status==='open'&&session.role==='approver'&&<small className="muted">{t('Approvers review payments the owner prepares.')}</small>}
               {i.status==='open'&&canPropose&&<button className="small" disabled={busy} onClick={()=>void run(()=>propose(i.invoice_id))} aria-label={`Prepare payment for ${i.invoice_number}`}>{t('Prepare payment')}</button>}</td></tr>)}</tbody></table></div>
         {!visible.length&&<p>{t('No invoices match. Add a bill on the')} <button className="link" onClick={()=>setTab('Data')}>{t('Add records')}</button> {t('page, or photograph one.')}</p>}</Panel>}
+      {tab==='Invoices'&&session.role==='owner'&&snapshot?.currency==='BDT'&&<div id="wallet-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><WalletPayments request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
       {tab==='Cash flow'&&snapshot&&<div id="cash-radar"><LazyBoundary><Suspense fallback={null}><CashRadar request={request} revision={revision}/></Suspense></LazyBoundary></div>}
       {tab==='Cash flow'&&<><Panel title={t('Where your cash is heading')}>
         <form className="form-row" onSubmit={e=>{e.preventDefault();void run(async()=>{if(!snapshot)throw new Error(t('Add a record first.'));const result=await request<Forecast>('/cashflow/scenarios',{as_of:snapshot.as_of,horizon_days:30,reserve_minor:parseMinor(reserve),delay_inflows_days:Number(delay)});setForecast(result);});}}>
@@ -391,7 +403,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         {snapshot&&forecast&&<GapFixPanel onTasksChanged={setNextCollection} previewInitially={focusTarget.current==='collection-planner'} openTasksInitially={focusTarget.current==='collection-tasks'} key={revision+'-'+forecast.reserve_minor} request={request} asOf={snapshot.as_of} reserve={forecast.reserve_minor??0} owner={session.role==='owner'}/>}
         {forecast&&<Panel title={t('Warnings and daily detail')}>
           {forecast.risk_flags.map((risk,n)=><div className="notice" key={n}><strong>{risk.risk==='DUPLICATE_POSSIBLE'?t('Possible duplicate bill'):risk.risk==='DUPLICATE_EXACT'?t('Duplicate bill'):risk.risk.replaceAll('_',' ').toLowerCase()}</strong><p>{risk.invoice_ids.map(number).filter(Boolean).join(', ')} · {risk.execution_blocked?t('Payment is paused until you review it.'):t('Review before paying.')}</p></div>)}
-          <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Scrollable table')}><table><caption>{t('Next 30 days')}</caption><thead><tr><th>{t('Date')}</th><th>{t('In')}</th><th>{t('Out')}</th><th>{t('Balance')}</th></tr></thead><tbody>{forecast.days.map(d=><tr key={d.date}><td>{formatDate(d.date)}</td><td>{money(d.inflow_minor)}</td><td>{money(d.outflow_minor)}</td><td className={d.projected_balance_minor<0?'negative':''}>{money(d.projected_balance_minor)}</td></tr>)}</tbody></table></div></Panel>}</>}
+          <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Scrollable table')}><table className="outlook-table"><caption>{t('Next 30 days')}</caption><thead><tr><th>{t('Date')}</th><th>{t('In')}</th><th>{t('Out')}</th><th>{t('Balance')}</th></tr></thead><tbody>{forecast.days.map(d=><tr key={d.date}><td>{shortDate(d.date)}</td><td>{money(d.inflow_minor)}</td><td>{money(d.outflow_minor)}</td><td className={d.projected_balance_minor<0?'negative':''}>{money(d.projected_balance_minor)}</td></tr>)}</tbody></table></div></Panel>}</>}
       {tab==='Financing'&&<Financing snapshot={snapshot} forecast={baselineMonth} session={session} request={request}/>}
       {tab==='Approvals'&&<Panel title={t('Approve payments')}>
         <p>{t('Approving records the payment in your books; no money moves from a bank. A prepared payment waits 15 minutes for a decision.')}</p>
@@ -406,7 +418,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         <BusinessData request={request}/>
         <BusinessSetup request={request} mode="edit" onDone={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})}/>
       </Suspense></LazyBoundary>}
-      {tab==='Payroll'&&session.role==='owner'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Loading payroll…')}</section>}><Payroll request={request} onChanged={()=>void refresh()}/></Suspense></LazyBoundary>}
+      {tab==='Payroll'&&session.role==='owner'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Loading payroll…')}</section>}><Payroll request={request} onChanged={()=>void refresh()} balance={snapshot?.balance_minor??null}/></Suspense></LazyBoundary>}
       {/* Alerts tells you what needs doing; Activity is the history of what was done. Neither repeats the other. */}
       {tab==='Alerts'&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
         if(kind==='collections_review')showDashboardDestination('Overview','agent-mode');
@@ -418,7 +430,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
       {tab==='Audit'&&<Panel title={t('Everything that happened')}>
         {audit?<><p className={audit.chain_verified?'success':'error'}>{audit.chain_verified?t('History verified: nothing has been changed or removed.'):t('History could not be verified. Contact support.')}</p>
           {!audit.events.length&&<p>{t('No activity yet.')}</p>}
-          <ol className="audit-list">{audit.events.slice().reverse().map(event=>{const p=(event.payload||{}) as Record<string,unknown>;const who=event.actor_id===session.user_id?t('You'):t('A teammate');return <li key={event.event_id}><strong>{t(AUDIT_TEXT[event.kind]||'')||event.kind.replaceAll('_',' ').toLowerCase()}</strong><small>{formatTime(event.created_at)} · {who}{typeof p.note==='string'&&p.note?` · ${p.note}`:''}{event.kind==='EXECUTED'&&typeof p.cash_delta_minor==='number'?` · ${nativeMoney(Math.abs(p.cash_delta_minor))}`:''}{auditAmount(event.kind,p)}{event.kind==='DENIED'?' · '+t('blocked by a safety rule'):''}</small>{event.kind==='CASH_CORRECTED'&&<CorrectionSummary payload={p}/>}</li>;})}</ol>
+          <ol className="audit-list">{audit.events.slice().reverse().map(event=>{const p=(event.payload||{}) as Record<string,unknown>;const who=event.actor_id===session.user_id?t('You'):t('A teammate');return <li key={event.event_id}><strong>{t(AUDIT_TEXT[event.kind]||'')||event.kind.replaceAll('_',' ').toLowerCase()}</strong><small>{formatTime(event.created_at)} · {who}{typeof p.note==='string'&&p.note?` · ${noteText(p.note)}`:''}{event.kind==='EXECUTED'&&typeof p.cash_delta_minor==='number'?` · ${nativeMoney(Math.abs(p.cash_delta_minor))}`:''}{auditAmount(event.kind,p)}{event.kind==='DENIED'?' · '+t('blocked by a safety rule'):''}</small>{event.kind==='CASH_CORRECTED'&&<CorrectionSummary payload={p}/>}</li>;})}</ol>
           <details className="advanced"><summary>{t('For auditors')}</summary><p className="muted small">{t('Each entry is linked to the one before it and signed by the server, so any later change is detectable.')} {t('This is not a claim of protection from the system administrator.')}</p><button className="secondary" onClick={()=>save(new Blob([JSON.stringify(audit,null,2)],{type:'application/json'}),'capzoryx-activity-log.json')}>{t('Download the full signed log')}</button></details></>:<p>{t('Activity is unavailable. Refresh to try again.')}</p>}</Panel>}
       {tab==='Data'&&session.role==='owner'&&snapshot?.currency==='BDT'&&(nativeBuild?<PhoneSms request={request} scope={session} onAdded={()=>void refresh()}/>:androidPhone&&<GetAndroidApp/>)}
       {tab==='Data'&&<>
@@ -426,7 +438,7 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         <div className="way" hidden={other('photo')}>{session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><KhataPage request={request} session={session} onSaved={refresh}/></Suspense></LazyBoundary>}</div>
         <div className="way" hidden={other('say')}>{canAddRecords&&snapshot&&<LazyBoundary><Suspense fallback={null}><VoiceNote request={request} revision={revision} currency={snapshot.currency} ownsDues={session.role==='owner'} onDues={session.role==='owner'?()=>openPage('Customers'):undefined} onSaved={async()=>{await refresh();}}/></Suspense></LazyBoundary>}</div>
         <div className="way" hidden={other('photo')}>{canAddRecords&&<QuickAdd request={request} revision={revision} profile={profile} owner={session.role==='owner'} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} onSaved={async()=>{await refresh();}}/>}</div>
-        <div className="way" hidden={other('form')}><DataEntry events={events} session={session} revision={revision} snapshot={snapshot} busy={busy} submit={async body=>{let saved=false;await run(async()=>{await request('/workspace/records',body);saved=true;await refresh();setMessage(t('Record saved. Your balance, forecast and activity are updated.'));});if(!saved)throw new Error(t('The record was not saved. Check the message above and try again.'));}}/>
+        <div className="way" hidden={other('form')}><DataEntry events={events} session={session} revision={revision} snapshot={snapshot} busy={busy} submit={async body=>{let saved=false,why:unknown;await run(async()=>{await request('/workspace/records',body).catch(e=>{why=e;throw e;});saved=true;await refresh();setMessage(t('Record saved. Your balance, forecast and activity are updated.'));});if(!saved)throw why??new Error(t('The record was not saved. Check the message above and try again.'));}}/>
         {session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><CashCorrections session={session} events={events} request={request} onSaved={refresh}/></Suspense></LazyBoundary>}</div>
         <div className="way" hidden={other('file')}>{session.role==='owner'&&snapshot&&<div id="statement-review" tabIndex={-1}><LazyBoundary><Suspense fallback={null}><StatementImport initiallyOpen={openStatement} request={request} businessId={session.business_id} userId={session.user_id} onSaved={refresh}/></Suspense></LazyBoundary></div>}
         {session.role==='owner'&&<ImportEvidence busy={busy} enabled={!!snapshot&&snapshot.opening_balance_minor===0&&snapshot.income_minor===0&&snapshot.expenses_minor===0&&invoices.length===0&&proposals.length===0} upload={importRaw}/>}</div></>}

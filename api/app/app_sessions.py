@@ -79,9 +79,13 @@ def mint(db, seat, account, family, expiry):
 
 
 def issue_client(db, request, response, seat, ttl, *, switch_device=False):
-    from api.app.accounts import issue, set_cookie
+    from api.app.accounts import COOKIE, issue, set_cookie
     if not native(request):
         token = issue(db,seat,ttl)
+        if switch_device:
+            # The cookie being replaced ends too. A minute's grace lets requests already on their way finish.
+            db.execute('UPDATE security_sessions SET expires_at=? WHERE token_hash=? AND expires_at>?',
+                       (sec.now()+60, digest(request.cookies.get(COOKIE) or ''), sec.now()+60))
         set_cookie(response,token,ttl)
         return token
     account = db.execute('SELECT account_id FROM account_members WHERE user_id=?',(seat,)).fetchone()[0]

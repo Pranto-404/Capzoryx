@@ -547,6 +547,8 @@ def test_what_a_customer_owes_is_offered_as_a_due_and_not_as_cash():
     assert dues('করিম ভাই আমার থেকে তেইশশো টাকার মাল বাকিতে নিছে, বলছে শুক্রবার দিবে।') == [('করিম ভাই', 230000, '2027-01-01')]
     assert dues('করিম ভাই ২০০০ টাকা দিয়ে গেল, আর ১৫০০ বাকি') == [('করিম ভাই', 150000, '2027-01-02')]
     assert dues('Salma took goods on credit 800 taka, she will pay on 1 January') == [('Salma', 80000, '2027-01-01')]
+    assert dues('করিমের কাছে ৮০০ টাকা পাব') == [('করিম', 80000, '2027-01-02')]
+    assert dues('সালমার কাছে ৫০০ টাকা পাব') == [('সালমা', 50000, '2027-01-02')]
     assert vb.customer_dues('রহিমকে ৫০০ টাকা দিলাম', NIGHT, 2) == []
 
 

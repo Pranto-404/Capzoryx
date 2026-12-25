@@ -1,4 +1,30 @@
-# Security and AI-safety review, 14 December 2026
+# Security reviews
+
+## 26 December 2026: second review, before the finals
+
+A reviewer who had not written the code tried to break sign-in, sessions, roles, sharing, payroll, uploads and the new
+organisation desk on a local copy. The live service got a few ordinary requests and nothing else.
+
+| Found | Fixed | Where |
+| --- | --- | --- |
+| Someone at an unlocked computer could change the email that resets the password | The change needs the password, and the second step when it is on. The old address gets a message | `api/app/profile.py` |
+| Bookkeepers and approvers could read who is paid what in cash notes, the activity list and the backup | Pay details are hidden from everyone but the owner | `api/app/services/record_notes.py` |
+| A repeated bonus request paid twice | Each request has an id and pays once | `api/app/payroll.py` |
+| After switching workspace, the previous cookie stayed valid until it expired | It ends after 60 seconds | `api/app/app_sessions.py` |
+| The time a password reset took hinted at whether an email exists | The mail goes out after the answer | `api/app/profile.py` |
+
+The tests for these are in `test_account_security_regressions.py`, `test_payroll.py` and `test_finals_regressions.py`.
+
+**Can someone put our address behind their own app?** Not in a visitor's browser. The API sends no permission for other sites,
+the pages refuse to load inside a frame, and a sign-in or a change from another site is refused. Checked on the live service:
+a sign-in with a foreign origin gets 403, a chat request without a session gets 401. A program can still call any public website,
+so every useful route also needs a signed-in account and has a limit per person, and AI use has a daily budget.
+
+**What an organisation can see.** Only shops whose owner agreed, only the views chosen, only until the end date. Names of
+customers and suppliers and single entries never leave the shop. Permission is checked again on each read. A shop that did
+not agree and a shop that does not exist give the same answer.
+
+# First review, 14 December 2026
 
 A full review of the backend, the web client and the AI reply checks, done as an outside reviewer would: read the code,
 map every way in, try to break each one, then fix what broke. This page lists what was tested, what was found, what was

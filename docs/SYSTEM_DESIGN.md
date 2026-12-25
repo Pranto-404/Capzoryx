@@ -40,6 +40,7 @@ The service is one FastAPI application on Render. Vercel rewrites `/api` to it, 
 - **Loans.** Repayment schedules and the true yearly cost are worked out in code. (`api/app/services/financing.py`)
 - **Business advisor and market research.** Covers the business profile, products, competitors, and market prices with their source and time. Research runs are cited, one-off and queued in `research_runs`. Rule-based strategies are filled with the owner's own numbers. (`api/app/business.py`, `api/app/market.py`, `api/app/advisor.py`)
 - **Passport.** A signed summary that expires. A lender scans the QR code to check the Ed25519 signature. The owner can withdraw it. (`api/app/passport.py`)
+- **Organisations.** A bank or SME foundation has its own sign-in at `/partner`. It sends a request link; the owner sees who asks, picks what to show and for how long. The desk reads the same totals-only report as a lender key, checks the owner's permission on every read, and logs each read for both sides. It never lists shops that did not agree. (`api/app/organisations.py`, `api/app/lender_access.py`)
 - **Audit trail.** A hash chain of events, signed with HMAC-SHA256, with checkpoints. (`api/app/security.py`)
 - **Notifications.** One queue for push, Firebase, email and Telegram, with consent per channel and quiet hours. (`api/app/notifications/`)
 - **Safety switches.** Rate limits, request size limits, daily AI budgets per service, and a read-only switch for incidents. (`api/app/ratelimit.py`, `api/app/body_limit.py`, `docs/INCIDENT.md`)
@@ -54,7 +55,8 @@ Production uses Turso (libSQL over HTTPS). A laptop uses SQLite. These are the m
 | Books | `ledger_entries`, `postings`, `approvals`, `proposals`, `statement_imports`, `statement_rows` |
 | Audit | `audit_events`, `audit_checkpoints`, `audit_history_changes` |
 | Business | `biz_profile`, `biz_products`, `market_observations`, `market_watch`, `research_runs`, `biz_alerts`, `advisor_feedback` |
-| Lending | `passports`, `payment_profiles` |
+| Lending | `passports`, `payment_profiles`, `lender_grants` |
+| Organisations | `lender_orgs`, `lender_org_members`, `lender_org_shops`, `lender_org_log` |
 | AI usage | `model_calls`, `ai_token_budgets`, `request_budgets` |
 
 Customer names, phone numbers, chat links, chat memory and SMS drafts are sealed with a key for each workspace. The API and the database are hosted outside Bangladesh today.

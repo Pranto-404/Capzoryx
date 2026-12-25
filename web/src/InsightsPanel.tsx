@@ -6,12 +6,18 @@ type Request=<R,>(path:string,body?:unknown)=>Promise<R>;
 type Position={id:string;name:string;unit:string;quantity:string|null;cost_minor:number|null;expense_minor:number;missing:string[];status:'ok'|'thin'|'loss'|'incomplete';
   reference:{value_minor:number;basis:'market'|'own_price';source:string;kind:string}|null;gross_minor?:number;net_minor?:number;break_even_minor?:number;
   margin_bp?:number|null;cushion_bp?:number|null;exposure_minor?:number|null;total_net_minor?:number|null};
-type Area={key:string;label:string;weight:number;score:number|null;why:string;missing:string};
+type Area={key:string;label:string;weight:number;score:number|null;why:string;values:Record<string,string|number>;missing:string};
 type Insights={currency:string;positions:Position[];totals:{cost_minor:number;exposure_minor:number;net_minor:number;counted:number;products:number};
   scenarios:{rows:{move_pct:number;total_net_minor:number}[];products:number;market_linked:number};
   growth:{month:string;income_minor:number;expenses_minor:number;net_minor:number;cash_margin_bp:number|null;mom:{pct_bp:number|null;reason:string};yoy:{pct_bp:number|null;reason:string};months_recorded:number};
   capability:{score:number|null;coverage_pct:number;preliminary:boolean;areas:Area[]}};
 
+// Said by the server; listed here so that they are translated.
+export const SCORE_TEXTS=[T('Financial health'),T('Product pricing'),T('Risk control'),T('Sales growth'),T('Stock turnover'),T('Marketing results'),T('Customer retention'),T('Room to grow'),
+  T('Record sales and expenses, or add monthly figures in your profile.'),T('Add purchase cost and a selling price or market price to products.'),T('Add stock quantities with costs so exposure can be measured.'),
+  T('Not part of this score yet. The Stock page shows how fast each item sells.'),T('Not part of this score yet.'),T('Needs marketing spend and results.'),T('Needs a few months of history.'),
+  T('No income recorded last month.'),T('No income recorded in the comparison month.'),T('Cash margin {pct}% from last month’s recorded cash.'),T('Cash margin {pct}% from the monthly figures in your profile.'),
+  T('Average margin over cost {pct}% across {n} products.'),T('{pct}% of stock value is at or near break-even.'),T('Income changed {pct}% versus the month before.'),T('{n} months of records.')];
 const MISSING:Record<string,string>={cost:T('purchase cost'),reference:T('a current price'),quantity:T('quantity')};
 const STATUS:Record<string,string>={ok:T('In profit'),thin:T('Near break-even'),loss:T('Below break-even'),incomplete:T('Needs data')};
 const pct=(bp:number|null|undefined)=>bp==null?'—':`${bp>0?'+':''}${(bp/100).toFixed(1)}%`;
@@ -64,7 +70,7 @@ export function InsightsPanel({request,openProducts}:{request:Request;openProduc
     <div className="capability">
       <div className="capability-score"><strong>{cap.preliminary?'—':cap.score??'—'}</strong><small>{cap.score==null||cap.preliminary?t('Not enough data for a score yet. Each area below says what is missing.'):t('out of 100 · based on {pct}% of areas',{pct:cap.coverage_pct})}</small>
         </div>
-      <ul>{cap.areas.map(a=><li key={a.key}><div><b>{t(a.label)}</b><small>{a.score==null?t(a.missing):t(a.why)}</small></div>
+      <ul>{cap.areas.map(a=><li key={a.key}><div><b>{t(a.label)}</b><small>{a.score==null?t(a.missing):t(a.why,a.values)}</small></div>
         {a.score==null?<span className="muted no-data">{t('No data')}</span>:<meter min={0} max={100} low={40} high={70} optimum={100} value={a.score} aria-label={t(a.label)}>{a.score}</meter>}</li>)}</ul>
     </div>
   </section>;

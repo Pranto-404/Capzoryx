@@ -326,6 +326,7 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
   .phone-cards tr { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
   .phone-cards td { padding: 5px 0; border: 0; text-align: start; white-space: normal; }
   .phone-cards td[data-label] { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  .outlook-table :is(th, td) { padding-inline: 4px; font-size: 12.5px; white-space: nowrap; }
   .phone-cards td[data-label]::before { content: attr(data-label); color: var(--muted); }
 }
 
@@ -368,6 +369,23 @@ html.vt-theme::view-transition-new(root) { animation: neon-reveal .8s var(--ease
 .desk-tag[data-verdict=no] { box-shadow: inset 0 0 0 1.5px var(--danger); background: none; color: var(--danger); }
 .desk-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; } .desk-table small.negative { color: var(--danger); }
 .desk-table :is(td, th) { font-variant-numeric: tabular-nums; vertical-align: top; } .desk-table td:nth-child(n+4) { white-space: nowrap; }
+/* the organisation's door and desk */
+.partner-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; } .partner-who { color: var(--muted); font-size: 14px; }
+.partner-story h1 { font-size: clamp(2.2rem, 4vw, 3.6rem); }
+.partner-steps { display: grid; gap: 14px; margin: 26px 0; padding: 0; list-style: none; counter-reset: step; }
+.partner-steps li { position: relative; display: grid; gap: 2px; padding-left: 48px; counter-increment: step; }
+.partner-steps li::before { content: counter(step); position: absolute; left: 0; top: 2px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--brand); color: var(--brand-ink); font-weight: 700; }
+.partner-steps span { color: var(--muted); }
+.partner-facts { display: grid; gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; } .partner-facts li { display: flex; gap: 10px; align-items: flex-start; }
+@media (max-width: 900px) { main.welcome > .partner-story > :is(.partner-steps, .partner-facts, .button) { order: 7; } }
+.partner-new { display: grid; gap: 14px; max-width: 460px; } .partner-new :is(input, select) { width: 100%; }
+.partner-link, .lender-code { display: flex; gap: 12px; align-items: end; } .partner-link input, .lender-code label { flex: 1; min-width: 0; margin: 0; }
+.partner-link button, .lender-code button { flex: none; margin: 0; }
+.partner-status { display: block; margin-top: 16px; } .partner-status select { display: block; margin-top: 6px; }
+.partner-log { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; } .partner-log li { display: flex; flex-wrap: wrap; gap: 4px 14px; } .partner-log time { color: var(--muted); }
+.partner-leave { text-align: center; }
+.lender-asking { justify-content: space-between; } .lender-asking small { display: block; } .lender-asking button { flex: none; }
+@media (max-width: 560px) { .partner-link, .lender-code, .lender-asking { flex-direction: column; align-items: stretch; } }
 .desk-answer { display: flex; gap: 18px; align-items: flex-start; } .desk-answer p { margin: 2px 0 0; } .desk-answer > div { flex: 1; }
 @media (max-width: 640px) { .desk-add { grid-template-columns: minmax(0, 1fr); } .desk-loan { grid-template-columns: repeat(2, minmax(0, 1fr)); } .desk-answer { display: block; } .desk-answer p { margin-top: 10px; } }
 @media print { .lender-print, .desk-add, .lender-page > header .language-picker, .lender-page > header select { display: none; } .lender-page .panel { break-inside: avoid; box-shadow: none; } }
@@ -424,3 +442,6 @@ button > span > .ui-icon:only-child { display: block; } button > span:has(> .ui-
 :root[data-theme] .chat-chip { min-height: 46px; }
 @media (max-width: 760px) { :root[data-theme] .metric-source { min-height: 40px; } }
 @media (min-width: 761px) { :root[data-theme] .shell > aside .identity select, :root[data-theme] .shell > aside .identity > button.secondary { height: 42px; min-height: 42px; margin: 0; } }
+
+/* Bangla letters join up; spacing them out breaks words. */
+:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }

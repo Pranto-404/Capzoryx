@@ -1,5 +1,36 @@
 # Test results
 
+## 26 December 2026: full audit, handwriting and many shops at once
+
+**Every feature by hand.** A reviewer who had not written the code used all 20 pages like a shop owner on a local copy, in
+English and Bangla, and worked out the balance, forecast, dues, payroll, passport, lender report and loan cost separately. The sums
+matched. The faults were elsewhere:
+
+| Fault | Now |
+| --- | --- |
+| Changing the month on Salaries jumped back, so the wrong month could be paid | The chosen month stays, and paying asks first and shows what is left in the books |
+| A month before an employee joined could be paid | Nobody is owed for it |
+| Bangla digits and 1,500 were refused in many amount boxes | Read everywhere |
+| "Your records changed" came back on every try | The new books load, and the second press saves |
+| Parts of the activity list, score card and loan list stayed in English | Translated |
+
+**Untidy handwriting.** Three bills in messy handwriting-style fonts, made by us, one with a carbon-copy look. On the live service
+before the change the reader got one total of three right, missed one because the free models were busy, and read a part-paid bill as unpaid.
+A failed reading now goes to the next model, and what is still due is worked out by code. These are not photos of real shop bills.
+
+**Many shops at once.** `python scripts/load_check.py 30 35` runs thirty new shops for 35 seconds against a local copy. Each opens its books,
+saves cash and asks a question, again and again.
+
+| Step | Calls | Middle | Slowest 5% over |
+| --- | ---: | ---: | ---: |
+| Sign up | 30 | 3.62 s | 6.84 s |
+| Open books | 255 | 0.01 s | 0.05 s |
+| Save cash | 225 | 0.02 s | 0.08 s |
+| Ask the assistant (answered by code) | 225 | 0.02 s | 0.06 s |
+
+All 30 shops ended with exactly their own entries. Sign-up is slow on purpose: hashing a password costs time, and 30 people came in the same
+second. This is a laptop, not the live server, which is smaller and shares one free processor.
+
 ## 25 December 2026: hard test of the assistant, and page speed
 
 We wrote 414 questions with known answers for one made-up cloth shop, in English, Bangla and Banglish: figures, sums, follow-ups,

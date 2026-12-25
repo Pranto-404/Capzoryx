@@ -26,6 +26,10 @@ The owner sends the lender one link, `https://capzoryx.vercel.app/lender#czl_…
 
 The desk also shows in how many full months the surplus would have covered the instalment, and the largest loan that stays inside the safe instalment. It needs no account: the keys stay in the open tab, or on that computer if the officer ticks **Remember this list**. Once an owner stops access, or the access ends, the next load of the desk shows no figures for that shop. Shops appear only when their owner sends a link; there is no directory of shops to browse. `/lender#sample` opens the desk with six made-up shops.
 
+### The organisation desk
+
+A bank or SME foundation that works with many shops can open an account at `/partner`. It gets one request link for all applicants, so no keys are passed around by hand. The shop owner signs in, sees the organisation's name with a note that Capzoryx has not checked it, picks the views and the days, and agrees. The shop then appears on the desk with the same answers as above. Officers join by a one-use invitation, and an admin can demand two-step sign-in. Both sides can see who read a report and when. The owner stops access in the same place as for any lender.
+
 Banks with their own software can use the key directly. It works in two places and nowhere else in the API:
 
 - `POST /api/mcp` (Streamable HTTP, `Authorization: Bearer czl_…`). `tools/list` shows only the views the owner shared.

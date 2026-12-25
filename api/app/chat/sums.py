@@ -6,6 +6,7 @@ true but was not what the owner asked. Every reply here lists the figures it use
 to the rest of the chat.
 """
 import re
+import sqlite3
 from datetime import timedelta
 from decimal import Decimal
 
@@ -540,6 +541,33 @@ def best(db, ctx, ds, text, p, lang, m):
     return '\n'.join(out + [f'• {x["name"]}: {m(x["net_minor"])} ({count(round((x["margin_bp"] or 0) / 100), lang)}%)' for x in ranked])
 
 
+WHOLE_SHELF = re.compile(r'\b(?:how much|what|koto|kto|ki ki)\b.{0,14}\b(?:stock|maal|mal)\b|\b(?:stock|maal|mal)(?:e|er)?\b.{0,10}\b(?:koto|kto|ki ki)\b'
+                         r'|(?:স্টক|মাল).{0,10}(?:কত|কী কী|কি কি)|(?:কত|কী কী|কি কি).{0,10}(?:স্টক|মাল)', re.I)
+NOT_COUNT = re.compile(r'\b(?:worth|value|cost\w*|price\w*|dam|taka\w*|kinbo|kena|buy|order|sold|bikri|sell)\b|দাম|টাকা|কিনব|কেনা|বিক্রি|বেচ', re.I)
+
+
+def shelf(db, ctx, ds, text, lang):
+    """"How much stock do I have?" with no item named: what the Stock page counts, the lowest first."""
+    from api.app import shop
+    from api.app.chat.brain import count
+    if ctx.role != 'owner' or not WHOLE_SHELF.search(text) or NOT_COUNT.search(text):
+        return None
+    plain, db.row_factory = db.row_factory, sqlite3.Row  # the shop reads its rows by name, the chat by position
+    try:
+        rows = sorted(shop.items(db, ctx.business, {e.event_id for e in ds.events}), key=lambda r: (r['days_left'] is None, r['days_left'] or 0))
+    finally:
+        db.row_factory = plain
+    if not rows:
+        return None
+    n = lambda milli: count(format((Decimal(milli) / 1000).normalize(), 'f'), lang)  # noqa: E731
+    lines = [f"• {r['name']}: {n(r['left_milli'])} {r['unit']}" + ('' if r['days_left'] is None else
+             {'en': ', about {} days', 'bl': ', pray {} din', 'bn': ', প্রায় {} দিন'}[lang].format(count(r['days_left'], lang))) for r in rows[:8]]
+    rest = len(rows) - 8
+    if rest > 0:
+        lines.append({'en': f'and {rest} more on the Stock page.', 'bl': f'aro {rest}-ta Stock page-e ache.', 'bn': f'আরও {count(rest, lang)}টি Stock পেজে আছে।'}[lang])
+    return {'en': 'On your shelf now:', 'bl': 'Ekhon shelf-e ache:', 'bn': 'এখন তাকে আছে:'}[lang] + '\n' + '\n'.join(lines)
+
+
 def product(db, ctx, ds, text, p, lang, m):
     """Profit, stock, a price change or "how many must I sell" for one product the owner saved."""
     from api.app import business, insights
@@ -552,6 +580,8 @@ def product(db, ctx, ds, text, p, lang, m):
     if len(who) > 1 and STOCK.search(text) and not GAIN.search(text) and all(saved[k].get('quantity') is not None for k in who):
         rows = [(saved[k]['name'], count(format(Decimal(saved[k]['quantity']).normalize(), 'f'), lang)) for k in who]
         return {'en': 'Your books show: ', 'bl': 'Khatay ache: ', 'bn': 'খাতায় আছে: '}[lang] + ', '.join(f'{name} {q}' + {'en': '', 'bl': ' ta', 'bn': 'টি'}[lang] for name, q in rows) + {'en': '.', 'bl': '.', 'bn': '।'}[lang]
+    if not who and (told := shelf(db, ctx, ds, text, lang)):
+        return told
     if len(who) != 1:
         everything = GAIN.search(text) and STOCK_ALL.search(text)
         rows = [insights.position(saved[k], insights.reference_for(db, ctx.business, saved[k], ds.currency)) for k in (who or saved if everything else [])]

@@ -187,7 +187,7 @@
   .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(160deg, rgba(20, 36, 30, .9), rgba(6, 14, 11, .92)); border-radius: 24px; }
   .ins-list { flex-direction: row; overflow-x: auto; gap: 8px; margin-inline: -20px; padding: 2px 20px 6px; scrollbar-width: none; scroll-snap-type: x proximity; } .ins-list button, .ins-list button:last-child { flex: none; width: auto; min-height: 46px; padding: 10px 16px; border: 0; border-radius: 16px; background: rgba(220, 255, 238, .09); scroll-snap-align: center; } .ins-list b { font-size: 16px; } .ins-list button span { display: none; } .ins-list button[aria-selected='true'] { background: #e9fff4; color: #05150e; }
   .phone { max-height: none; }
-  .flow-rail { grid-template-columns: 1fr; gap: 4px; text-align: left; } .flow-rail::before, .flow-rail::after { left: 13px; top: 22px; bottom: 22px; width: 2px; height: auto; } .flow-rail::after { transform-origin: top; scale: 1 calc(var(--i) / 4); } .flow-rail button { flex-direction: row; min-height: 46px; padding: 0; gap: 16px; } .scene .flow-txt { text-align: left; margin-top: 18px; min-height: 7em; font-size: 17px; }
+  .flow-rail { grid-template-columns: 1fr; gap: 4px; text-align: left; } .flow-rail::before, .flow-rail::after { left: 13px; top: 22px; bottom: 22px; width: 2px; height: auto; } .flow-rail::after { transform-origin: top; scale: 1 calc(var(--i) / 4); } .flow-rail button { flex-direction: row; justify-content: flex-start; min-height: 46px; padding: 0; gap: 16px; } .scene .flow-txt { text-align: left; margin-top: 18px; min-height: 7em; font-size: 17px; }
   .end-foot { padding-inline: 20px; }
 }
 @media (max-height: 760px) and (min-width: 981px) { .dm { padding: 54px 20px 20px; } .dm-orb { width: 110px; height: 110px; } .dm-vessel { width: 130px; height: 150px; } .dm-big { font-size: 34px; } .scene .scene-in { padding-block: 92px 60px; } .ins-list button { padding: 11px 0; } }
@@ -200,6 +200,8 @@
 
 /* ---------- Capzoryx glue: buttons, reveal and the pieces this page adds ---------- */
 .journey-wrap { --gutter: clamp(20px, 5vw, 96px); color: var(--ink); font-family: var(--sans); isolation: isolate; }
+/* The app's lime button look does not belong on these lists. */
+.journey :is(.ins-list, .flow-rail, .dm-qs) button, .journey :is(.ins-list, .flow-rail, .dm-qs) button:hover { box-shadow: none; }
 .journey .btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 22px; border-radius: 12px; border: 1.5px solid transparent; font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s, color .25s; }
 .journey .btn.primary { background: var(--lime); color: var(--lime-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 0 1px rgba(var(--lime-rgb), .5), 0 16px 34px -12px rgba(var(--lime-rgb), .75); }
 .journey .btn.primary::after { content: ''; position: absolute; inset: 0; translate: -120% 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transition: translate .7s var(--ease); }
