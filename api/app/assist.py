@@ -272,7 +272,7 @@ VERIFY_SYSTEM = (
 
 class ScanBody(Exact):
     image: str = Field(min_length=100, max_length=1_800_000)
-    # The owner agreed, for this photo, that a free online vision model (Groq or Google, which may keep it) reads it.
+    # The owner agreed, for this photo, that free online vision models (Groq and Google, which may keep it) read it.
     free_vision_consent: bool = Field(default=False, strict=True)
 
 
