@@ -243,7 +243,7 @@ def workspace_bundle(actor=Depends(principal),db=Depends(db_connection)):
         month=project_cashflow(ds,ScenarioRequest(as_of=ds.as_of,horizon_days=30,reserve_minor=policy[0],delay_inflows_days=0), receipts)
         month["collection_plan"] = collection_plan(ds, month, receipts)
         notes=record_notes.read(db, actor.business_id, events)
-        events=record_notes.hide_pay(db,sec.recheck(db,actor).role,actor.business_id,notes,events)
+        events=record_notes.hide_pay(db,actor.role,actor.business_id,notes,events)
         for entry in events:
             if entry['kind']=='CASH_CORRECTED':
                 notes[entry['trace_id']]=notes.get(entry['payload']['original_id'],'')
