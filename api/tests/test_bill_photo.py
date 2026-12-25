@@ -132,6 +132,12 @@ def test_a_part_paid_bill_fills_in_what_is_still_due(photo):
     for part in (dict(paid_part='৫,০০০', still_due='7500'), dict(paid_part='5000'), dict(still_due='7500')):
         draft = photo({**bill, **part}, {**bill, **part})
         assert draft['amount_minor'] == 750_000 and any('already paid' in w for w in draft['warnings'])
+    # Live on 26 Dec 2026 the heading "cash memo" turned this bill into 12,500 already paid, marked clear.
+    memo = {**bill, 'kind': 'cash', 'direction': 'outflow', 'paid': True, 'paid_part': '5000', 'still_due': '7500'}
+    draft = photo(memo, memo)
+    assert draft['kind'] == 'invoice' and draft['amount_minor'] == 750_000
+    receipt = {**memo, 'paid_part': '15000', 'still_due': None}  # 15,000 given and 2,500 change: paid in full
+    assert photo(receipt, receipt)['kind'] == 'cash'
     for odd in (dict(paid_part='12500'), dict(paid_part='99999'), dict(still_due='12500'), {}):
         assert assist._still_due({**bill, **odd}) is None
 
