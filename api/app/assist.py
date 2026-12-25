@@ -189,7 +189,6 @@ def normalize_draft(raw, workspace_currency, today):
     if (amount * scale(target)) != minor:warnings.append(f'The amount was rounded to {digits} decimal places.')
     if minor <= 0 or minor > 10**12:
         return dict(ok=False, reason='NO_AMOUNT', warnings=['The amount is out of range.'])
-    if mismatch:warnings.append(f'This document is in {currency} but this workspace is in {workspace_currency}. Switch to a {currency} workspace, or enter the {workspace_currency} amount.')
     when = _iso(raw.get('date')) or today
     status = 'scheduled' if str(raw.get('status', '')).lower() == 'scheduled' else 'cleared'
     vendor_name = _text(raw.get('vendor'), 80)
@@ -258,10 +257,11 @@ SCAN_SYSTEM = (
     'handwritten, crooked, creased or photographed on a table. Read every printed and handwritten figure. Digits may be Bangla (০-৯) or Arabic-Indic; convert them to 0-9. '
     'Reply with ONE JSON object and nothing else: {"kind":"invoice"|"cash"|"none","direction":"inflow"|"outflow",'
     '"vendor":"seller or supplier name as printed, or null","invoice_number":"text or null","date":"YYYY-MM-DD or null","date_text":"the bill date exactly as printed, or null","due_date":"YYYY-MM-DD or null","due_date_text":"exactly as printed, or null","currency":"ISO 4217 code or null",'
-    '"tax":"plain decimal or null","total":"GRAND TOTAL payable, plain decimal, no symbols or thousands separators","total_text":"the grand total copied character by character as printed, keeping Bangla digits",'
+    '"tax":"plain decimal or null","discount":"taken off the whole bill, plain decimal or null","delivery":"delivery, freight, shipping or service charge, plain decimal or null","total":"GRAND TOTAL payable, plain decimal, no symbols or thousands separators","total_text":"the grand total copied character by character as printed, keeping Bangla digits",'
     '"paid_part":"money already given on this bill (জমা, advance, paid), plain decimal or null","still_due":"what is left to pay if written (বাকি, due, balance), plain decimal or null",'
-    '"line_items":[{"name":"text","quantity":"number only or null","rate":"unit price, plain decimal or null","amount":"plain decimal line total"}],"paid":true|false|null,"description":"max 12 words","legibility":"good"|"fair"|"poor","confidence":0.0-1.0}. '
+    '"line_items":[{"name":"text","quantity":"number only or null","rate":"unit price, plain decimal or null","discount":"money taken off this line or null","amount":"plain decimal line total"}],"paid":true|false|null,"description":"max 12 words","legibility":"good"|"fair"|"poor","confidence":0.0-1.0}. '
     'Rules: total is the final amount due or paid (after tax, discount and delivery), never a subtotal, a balance brought forward or a single line. '
+    'line_items are only the goods or charges that make up the total: no subtotal, tax, discount or delivery line, no meter reading, and no late fee that is not yet due. '
     'Symbols map to codes: Tk, TK, ৳ or BDT = BDT; $ = USD only if no other hint; ₹ = INR; ¥ with Chinese text = CNY. '
     'A comma may be a thousands separator (1,250.50) or a decimal comma (1.250,50): decide from the whole document. '
     'kind "invoice" is a bill the business must still PAY to a supplier (unpaid, due later). kind "cash" with direction "outflow" is something already paid (receipt, paid stamp, payment slip). '
@@ -320,19 +320,30 @@ def _scan_issues(raw):
         amounts = [_money(i.get('amount')) for i in items if isinstance(i, dict)]
         if any(_line_is_wrong(i) for i in items if isinstance(i, dict)):issues.append('LINE_DOES_NOT_MULTIPLY')
         if amounts and all(a is not None for a in amounts):
-            total_items = sum(amounts)
-            tax = _money(raw.get('tax')) or Decimal(0)
-            tolerance = max(Decimal('0.02'), total * Decimal('0.002'))  # a rounded-off taka or two, not a misread digit
-            if abs(total_items - total) > tolerance and abs(total_items + tax - total) > tolerance:issues.append('ITEMS_DO_NOT_ADD_UP')
+            if not _makes_total(sum(amounts), total, raw):issues.append('ITEMS_DO_NOT_ADD_UP')
     printed = _money(raw.get('total_text'))
     if total and printed is not None and printed != total:issues.append('TOTAL_NOT_AS_PRINTED')
     return issues
 
 
+def _makes_total(lines, total, raw):
+    """Do the lines make the total, with or without the tax, delivery and discount printed on the bill? Some bills only mention them."""
+    sums = {lines}
+    for field, sign in (('tax', 1), ('delivery', 1), ('discount', -1)):
+        extra = _money(raw.get(field))
+        if extra:sums |= {s + sign * extra for s in sums}
+    tolerance = max(Decimal('0.02'), min(Decimal(5), total * Decimal('0.002')))  # a rounded-off taka or two, not a misread digit
+    return any(abs(s - total) <= tolerance for s in sums)
+
+
 def _line_is_wrong(item):
     """2 sacks at 3,200 cannot cost 2,600. A misread line can still add up to a misread total, so each line is checked by itself."""
     quantity, rate, amount = (_money(item.get(k)) for k in ('quantity', 'rate', 'amount'))
-    return bool(quantity and rate and amount) and abs(quantity * rate - amount) > max(Decimal(1), amount * Decimal('0.01'))
+    if not (quantity and rate and amount):return False
+    over = quantity * rate - amount
+    slack = max(Decimal(1), amount * Decimal('0.01'))
+    # Shops print a line discount per piece, per line or off another price, so one only explains a lower amount.
+    return over < -slack if _money(item.get('discount')) else abs(over) > slack
 
 
 SUM_ISSUES = {'TOTAL_MISSING', 'ITEMS_DO_NOT_ADD_UP', 'LINE_DOES_NOT_MULTIPLY', 'TOTAL_NOT_AS_PRINTED'}
@@ -341,15 +352,19 @@ SUM_ISSUES = {'TOTAL_MISSING', 'ITEMS_DO_NOT_ADD_UP', 'LINE_DOES_NOT_MULTIPLY', 
 def _sums_hold(raw):
     """Every line multiplies out and the lines make the total: a misreading does not pass this by chance."""
     items = [i for i in raw.get('line_items') or [] if isinstance(i, dict)] if isinstance(raw.get('line_items'), list) else []
-    full = items and all(_money(i.get('quantity')) and _money(i.get('rate')) and _money(i.get('amount')) for i in items)
+    full = items and all(_money(i.get('quantity')) and _money(i.get('rate')) and _money(i.get('amount')) and not _money(i.get('discount')) for i in items)
+    # Lines that make the total by themselves, next to a printed discount or delivery charge, may be the subtotal.
+    if full and (_money(raw.get('discount')) or _money(raw.get('delivery'))) and sum(_money(i['amount']) for i in items) == _photo_total(raw):return False
     return bool(full) and not SUM_ISSUES & set(_scan_issues(raw))
 
 
 def _lines_total(raw):
-    """What the lines come to, or None when one is unread or does not multiply out."""
+    """The total the lines stand for, or None when one is unread or does not multiply out."""
     items = [i for i in raw.get('line_items') or [] if isinstance(i, dict)] if isinstance(raw.get('line_items'), list) else []
     amounts = [_money(i.get('amount')) for i in items]
-    return sum(amounts) if len(amounts) > 1 and None not in amounts and not any(_line_is_wrong(i) for i in items) else None
+    if len(amounts) < 2 or None in amounts or any(_line_is_wrong(i) for i in items):return None
+    total = _photo_total(raw)
+    return total if total and _makes_total(sum(amounts), total, raw) else sum(amounts)
 
 
 def _photo_total(raw):
@@ -359,8 +374,8 @@ def _photo_total(raw):
 def _best(first, others):
     """(reading, still in doubt). A reading whose sums hold wins; then the total that most readers' totals and lines agree on; then the fewest problems."""
     readings = [first, *(o for o in others if o is not None)]
-    whole = next((x for x in readings if _sums_hold(x)), None)
-    if whole is not None:return whole, False
+    whole = [x for x in readings if _sums_hold(x)]
+    if whole:return whole[0], len({_photo_total(x) for x in whole}) > 1
     totals = [_photo_total(x) for x in readings]
     if len(set(totals)) == 1:return min(readings, key=lambda x: len(_scan_issues(x))), False
     votes = totals + [_lines_total(x) for x in readings]
@@ -403,23 +418,24 @@ def _read_photo(db, business, image, today, previous=None, issues=None, free_ok=
 SECOND_READER_SECONDS = 14
 
 
-def _second_reader(image, today):
+def _second_reader(image, today, readers):
     """Google reads the same photo without seeing the first answer. Started only after the owner agreed to free readers for this photo."""
     from api.app.chat import llm
     if not any(p.name == 'gemini' and p.key for p in llm.PROVIDERS):return None
     pool = ThreadPoolExecutor(max_workers=1)
-    job = pool.submit(lambda: cloud.parse_json_object(free_vision(_photo_messages(image, today), timeout=SECOND_READER_SECONDS, skip=('groq',), seconds=SECOND_READER_SECONDS)))
+    job = pool.submit(lambda: cloud.parse_json_object(free_vision(_photo_messages(image, today), timeout=SECOND_READER_SECONDS, seconds=SECOND_READER_SECONDS, readers=readers, models=SECOND_MODELS)))
     pool.shutdown(wait=False)
     return job
 
 
 # Providers retire models without notice: both Llama 4 names stopped in 2026 and every photo failed. Check these before a demo.
-VISION_MODELS = (('groq', ('qwen/qwen3.8-27b',)),
-                 ('gemini', ('gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite')))
+VISION_MODELS = (('groq', 'qwen/qwen3.8-27b'), ('gemini', 'gemini-3.6-flash'), ('gemini', 'gemini-3.5-flash-lite'), ('gemini', 'gemini-flash-latest'), ('gemini', 'gemini-2.5-flash-lite'))
+# The second reader starts with another model, so that when Groq is busy two different models still read the photo.
+SECOND_MODELS = (('gemini', 'gemini-3.5-flash-lite'), ('gemini', 'gemini-3.6-flash'), ('gemini', 'gemini-flash-latest'), ('gemini', 'gemini-2.5-flash-lite'))
 VISION_SECONDS = 50  # for all tries on one reading; the app itself waits 90 seconds
 
 
-def free_vision(messages, max_tokens=PHOTO_TOKENS, timeout=25, skip=(), seconds=VISION_SECONDS, readers=None):
+def free_vision(messages, max_tokens=PHOTO_TOKENS, timeout=15, seconds=VISION_SECONDS, readers=None, models=None):
     """The first free vision model that answers with text: Qwen on Groq, then Gemini Flash."""
     import httpx
     import logging
@@ -428,46 +444,42 @@ def free_vision(messages, max_tokens=PHOTO_TOKENS, timeout=25, skip=(), seconds=
     end = time.monotonic() + seconds
     def failed(why):
         logging.getLogger('uvicorn.error').info('photo model failed: %s %s', model, why)  # the reason only, never the photo or its text
-    for name, models in VISION_MODELS:
+    for name, model in models or VISION_MODELS:
         provider = next((p for p in llm.PROVIDERS if p.name == name), None)
-        if provider is None or not provider.key or name in skip:
+        if provider is None or not provider.key:
             continue
-        for model in models:
-            left = end - time.monotonic()
-            if left < 3:
-                raise ProviderError('AI_PROVIDER_UNAVAILABLE')
-            # Gemini counts its hidden thinking against the limit; Qwen can switch thinking off.
-            payload = {'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens if name == 'groq' else 3 * max_tokens,
-                       'response_format': {'type': 'json_object'}, **({'reasoning_effort': 'none'} if name == 'groq' else {})}
-            try:
-                with httpx.Client(transport=VISION_TRANSPORT, trust_env=False, follow_redirects=False, timeout=min(timeout, left)) as client:
+        left = end - time.monotonic()
+        if left < 3:
+            raise ProviderError('AI_PROVIDER_UNAVAILABLE')
+        # Gemini counts its hidden thinking against the limit and cannot switch it off; Qwen can.
+        payload = {'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens if name == 'groq' else 3 * max_tokens,
+                   'response_format': {'type': 'json_object'}, 'reasoning_effort': 'none' if name == 'groq' else 'low'}
+        try:
+            with httpx.Client(transport=VISION_TRANSPORT, trust_env=False, follow_redirects=False, timeout=min(timeout, left)) as client:
+                response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
+                if response.status_code == 400:  # a model without JSON mode or that switch
+                    payload.pop('response_format')
+                    payload.pop('reasoning_effort', None)
                     response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
-                    if response.status_code == 400:  # a model without JSON mode or that switch
-                        payload.pop('response_format')
-                        payload.pop('reasoning_effort', None)
-                        response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
-            except httpx.HTTPError as error:
-                failed(type(error).__name__)
-                continue
-            if response.status_code != 200:
-                failed(response.status_code)
-            if response.status_code == 429:
-                break  # this provider's free quota is used up: try the next provider
-            if response.status_code != 200:
-                continue
-            try:
-                content = response.json()['choices'][0]['message']['content']
-            except (ValueError, KeyError, IndexError, TypeError):
-                continue
-            if isinstance(content, list):
-                content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
-            content = re.sub(r'<think>.*?</think>', '', content or '', flags=re.S)
-            try:cloud.parse_json_object(content)
-            except ProviderError:  # words, or a reading cut off in the middle: let the next model try
-                failed('no reading')
-                continue
-            if readers is not None:readers.append(name)
-            return content
+        except httpx.HTTPError as error:
+            failed(type(error).__name__)
+            continue
+        if response.status_code != 200:  # 429 too: each model has its own free quota
+            failed(response.status_code)
+            continue
+        try:
+            content = response.json()['choices'][0]['message']['content']
+        except (ValueError, KeyError, IndexError, TypeError):
+            continue
+        if isinstance(content, list):
+            content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
+        content = re.sub(r'<think>.*?</think>', '', content or '', flags=re.S)
+        try:cloud.parse_json_object(content)
+        except ProviderError:  # words, or a reading cut off in the middle: let the next model try
+            failed('no reading')
+            continue
+        if readers is not None:readers.append(model)
+        return content
     raise ProviderError('AI_PROVIDER_UNAVAILABLE')
 
 
@@ -495,20 +507,20 @@ def scan(body: ScanBody, actor=Depends(principal), db=Depends(db_connection)):
     ws_currency = sec.runtime_dataset(db, actor.business_id).currency
     today = today_bd()
     started = time.monotonic()
-    readers = []  # which free service gave the first reading; empty when the workspace's own provider did
+    readers, second_readers = [], []  # which free model gave each reading; empty when the workspace's own provider did
     # Both read at the same time, so the second opinion costs little waiting.
-    other = _second_reader(body.image, today) if body.free_vision_consent else None
+    other = _second_reader(body.image, today, second_readers) if body.free_vision_consent else None
     first = opinion = None
     try:first = _read_photo(db, actor.business_id, body.image, today, free_ok=body.free_vision_consent, readers=readers)
     except ProviderError:
         if other is None:raise
-    if other is not None and readers != ['gemini']:  # the same service twice is not a second opinion
+    if other is not None:
         try:opinion = other.result(timeout=max(1, SECOND_READER_SECONDS - (time.monotonic() - started)))
         except (ProviderError, FutureTimeout, ValueError, TypeError):opinion = None
-        if not isinstance(opinion, dict) or not _photo_total(opinion):opinion = None
+        if not isinstance(opinion, dict) or not _photo_total(opinion) or readers == second_readers:opinion = None  # the same model twice is not a second opinion
     if first is None:
         if opinion is None:raise ProviderError('AI_PROVIDER_UNAVAILABLE')
-        first, opinion, readers = opinion, None, ['gemini']
+        first, opinion, readers = opinion, None, second_readers
     final, differ = _best(first, [opinion])
     issues = _scan_issues(final)
     checked = opinion is not None

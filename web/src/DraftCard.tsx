@@ -1,6 +1,7 @@
 import {Icon} from './Icon';
 import {useRef,useState} from 'react';
-import {currencyDigits,parseMinor} from './api';
+import {currencyDigits,fxRate,parseMinor} from './api';
+import {convertMinor} from './currencyView';
 import {slug} from './recordParser';
 import {prettyVendor,todayIso} from './format';
 import type {Draft} from './types';
@@ -24,7 +25,8 @@ const major=(minor:number,currency:string)=>{const d=currencyDigits(currency);re
 export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVendor,compact}:Props){
   const currency=draft.workspace_currency;
   const [kind,setKind]=useState(draft.kind);
-  const [amount,setAmount]=useState(major(draft.amount_minor,currency));
+  // A bill in another currency starts empty: its figure must never be saved as if it were in this one.
+  const [amount,setAmount]=useState(draft.currency_mismatch?'':major(draft.amount_minor,currency));const [rate,setRate]=useState('');
   const [date,setDate]=useState(draft.effective_on);const [due,setDue]=useState(draft.due_on??draft.effective_on);
   const [vendor,setVendor]=useState(draft.vendor_name||(draft.vendor_id&&draft.vendor_id!=='unknown-vendor'?prettyVendor(draft.vendor_id):''));
   const [number,setNumber]=useState(draft.invoice_number||'');const [memo,setMemo]=useState(draft.memo);
@@ -33,6 +35,17 @@ export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVend
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [done,setDone]=useState(false);
   const attempt=useRef<{signature:string;id:string}|null>(null);
   const today=todayIso();
+  const billed=major(draft.amount_minor,currency);
+  async function convert(){
+    setError('');setBusy(true);
+    try{
+      const live=await fxRate(draft.currency,currency);
+      setAmount(major(Number(convertMinor(parseMinor(billed,draft.currency),draft.currency,currency,live.rate)),currency));
+      const shown=String(Number(Number(live.rate).toPrecision(5)));setRate(shown);
+      setMemo(m=>`${draft.currency} ${billed} @ ${shown}. ${m.replace(/^[A-Z]{3} [\d.]+ @ [\d.]+\. /,'')}`.slice(0,200));
+    }catch(e){setError(e instanceof Error?t(e.message):t('Live exchange rates are not reachable right now.'));}
+    finally{setBusy(false);}
+  }
   async function save(){
     setError('');
     try{
@@ -61,7 +74,9 @@ export function DraftCard({draft,revision,request,onSaved,onDiscard,canTrustVend
   return <div className={'draft-card'+(compact?' compact':'')}>
     <div className="draft-head"><strong>{t('Check and add this')}</strong>{draft.confidence!==null&&<span className="badge">{draft.confidence>=0.8?t('Looks clear'):t('Please double-check')}</span>}</div>
     {draft.warnings.map((w,i)=><p className="notice small" key={i}>{t(w)}</p>)}
-    {draft.currency_mismatch&&<p className="error small" role="alert">{t('This looks like {a}. Switch to a {a} workspace, or type the {b} amount below.',{a:draft.currency,b:currency})}</p>}
+    {draft.currency_mismatch&&<div className="notice small" role="status"><p>{t('This bill is for {a} {amount}. Your books are in {b}, so type the {b} amount or use today’s rate.',{a:draft.currency,b:currency,amount:billed})}</p>
+      {rate?<p className="muted">{t('1 {a} = {rate} {b}. The bank or the supplier may use another rate.',{a:draft.currency,b:currency,rate})}</p>
+        :<div className="actions"><button className="secondary" disabled={busy} onClick={()=>void convert()}>{t('Use today’s rate')}</button></div>}</div>}
     <div className="form-grid">
       <label>{t('What is it')}
         <select value={kind} onChange={e=>setKind(e.target.value as 'cash'|'invoice')}><option value="cash">{t('Money paid or received')}</option><option value="invoice">{t('A bill I still have to pay')}</option></select></label>

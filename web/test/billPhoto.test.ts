@@ -1,6 +1,6 @@
 import {describe,expect,it,vi} from 'vitest';
 vi.mock('../src/i18n',()=>({t:(s:string)=>s,T:(s:string)=>s}));
-import {draftFromBill, mostlyBangla} from '../src/billPhoto';
+import {draftFromBill, linesMakeTotal, mostlyBangla} from '../src/billPhoto';
 
 describe('reading a bill photo on the device',()=>{
   it('reads a paid receipt with "Total Paid", its date and number',()=>{
@@ -31,6 +31,12 @@ it('a bill mostly in Bangla is read again with the Bangla reader', () => {
   expect(mostlyBangla('বিল নং: ১২৫ চাল ৫০ কেজি So TE মোট: 8,400 টাকা')).toBe(true);
   expect(mostlyBangla('Dhaka Packaging Ltd. Grand Total: BDT 12,450.00')).toBe(false);
   expect(mostlyBangla('Invoice DP-2291 ঢাকা Grand Total 12,450')).toBe(false);
+});
+it('a total the lines do not add up to is not trusted', () => {
+  const bill=(total:string)=>`Meghna Wholesale\nInvoice MW-20488 Date 23/12/2026\nRice 2 1,850 3,700\nOil 4 880 3,520\nSugar 20 128 2,560\nGrand total ${total}`;
+  expect(linesMakeTotal(bill('9,780'),978000,'BDT')).toBe(true);
+  expect(linesMakeTotal(bill('9,700'),970000,'BDT')).toBe(false);  // one digit misread
+  expect(linesMakeTotal('চাল ২ ৩,২০০ ৬,৪০০\nতেল ৫ ১৯০ ৯৫০\nমোট ৭,৩৫০',735000,'BDT')).toBe(true);
 });
 it('a number split by the photo reader is joined, and half a number is never used', () => {
   expect(draftFromBill('মোট: ১২, ৮৫০ টাকা','BDT')?.amount_minor).toBe(1285000);
