@@ -142,3 +142,12 @@ def test_a_printed_date_is_day_first():
     assert _day_first(dict(date='2026-12-10', date_text='১০/১২/২৬'), 'BDT')['date'] == '2026-12-10'
     assert _day_first(dict(date='2026-11-12', date_text='11/12/2026'), 'USD')['date'] == '2026-11-12'
     assert 'POOR_LEGIBILITY' in _scan_issues(dict(total='250', vendor='Masрурs Store', date='2026-12-10'))
+
+
+def test_two_questions_in_one_sentence_get_two_answers(asked):
+    """Asked on the live site on 26 Dec 2026: only the cash was told, not which bill to pay first."""
+    for text in ('আমার হাতে এখন কত টাকা আছে আর কোন বিলটা আগে দেওয়া উচিত?', 'how much cash do I have and which bill should I pay first?',
+                 'amar hate koto taka ache ar kon bill age dibo?', 'which bill should I pay first and how much cash do I have?'):
+        said = asked(text)
+        assert '148400' in said and said.index('Dhaka Power') < said.index('Padma Fabrics'), (text, said)
+    assert 'Dhaka Power' not in asked('how much did I spend on rent and tea?')

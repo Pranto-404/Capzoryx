@@ -319,7 +319,7 @@ def _scan_issues(raw):
         if amounts and all(a is not None for a in amounts):
             total_items = sum(amounts)
             tax = _money(raw.get('tax')) or Decimal(0)
-            tolerance = max(Decimal('0.02'), total * Decimal('0.01'))
+            tolerance = max(Decimal('0.02'), total * Decimal('0.002'))  # a rounded-off taka or two, not a misread digit
             if abs(total_items - total) > tolerance and abs(total_items + tax - total) > tolerance:issues.append('ITEMS_DO_NOT_ADD_UP')
     printed = _money(raw.get('total_text'))
     if total and printed is not None and printed != total:issues.append('TOTAL_NOT_AS_PRINTED')
@@ -342,18 +342,24 @@ def _sums_hold(raw):
     return bool(full) and not SUM_ISSUES & set(_scan_issues(raw))
 
 
+def _lines_make_total(raw):
+    items = raw.get('line_items')
+    amounts = [_money(i.get('amount')) for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+    return len(amounts) > 1 and None not in amounts and sum(amounts) == _photo_total(raw)
+
+
 def _photo_total(raw):
     return _money(raw.get('total') if raw.get('total') is not None else raw.get('amount'))
 
 
 def _best(first, others):
-    """(reading, still in doubt). A reading whose sums hold wins; then a total two readers saw; then the one with the fewest problems."""
+    """(reading, still in doubt). A reading whose sums hold wins; then lines that add up exactly; then a total two readers saw; then the fewest problems."""
     readings = [first, *(o for o in others if o is not None)]
     whole = next((x for x in readings if _sums_hold(x)), None)
     if whole is not None:return whole, False
     totals = [_photo_total(x) for x in readings]
     if len(set(totals)) == 1:return min(readings, key=lambda x: len(_scan_issues(x))), False
-    return min(readings, key=lambda x: (-totals.count(_photo_total(x)), len(_scan_issues(x)))), True
+    return min(readings, key=lambda x: (not _lines_make_total(x), -totals.count(_photo_total(x)), len(_scan_issues(x)))), True
 
 
 def _still_due(raw):

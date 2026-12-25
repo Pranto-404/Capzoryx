@@ -104,6 +104,9 @@ input[type=checkbox], input[type=radio], input[type=range], progress { accent-co
 :root[data-theme] button:is(:not([class]), .full-width:not(.secondary):not(.link), .primary):not(.btn)::after { content: ''; position: absolute; inset: 0; translate: -120% 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .5) 50%, transparent 70%); transition: translate .7s var(--ease); }
 :root[data-theme] button:is(:not([class]), .full-width:not(.secondary):not(.link), .primary):not(.btn):hover::after { translate: 120% 0; }
 :root[data-theme] button:disabled::after { display: none; }
+/* Tabs, steps and ghost buttons carry their own colour, so the lime glow stays off them. */
+:where(:root[data-theme]) button:where(.ghost, .active, .done, .auth-tabs > *) { box-shadow: none; }
+:where(:root[data-theme]) button:where(.ghost, .active, .done, .auth-tabs > *):hover { box-shadow: none; }
 /* Quiet buttons sit on the control colour; no outline. */
 :where(:root[data-theme]) :is(button, a, .button).secondary { background: var(--ctl); color: var(--ink); border: 0; box-shadow: inset 0 0 0 1px var(--edge); }
 :where(:root[data-theme]) :is(button, a, .button).secondary:hover { background: var(--ctl-2); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(var(--neon-rgb), .35), 0 0 18px rgba(var(--neon-rgb), calc(var(--glow-a) * .25)); }
@@ -444,4 +447,4 @@ button > span > .ui-icon:only-child { display: block; } button > span:has(> .ui-
 @media (min-width: 761px) { :root[data-theme] .shell > aside .identity select, :root[data-theme] .shell > aside .identity > button.secondary { height: 42px; min-height: 42px; margin: 0; } }
 
 /* Bangla letters join up; spacing them out breaks words. */
-:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }
+:root[data-theme]:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }
