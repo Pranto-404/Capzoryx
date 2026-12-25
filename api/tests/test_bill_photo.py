@@ -120,5 +120,32 @@ def test_a_retired_photo_model_does_not_stop_the_next_one(monkeypatch):
     monkeypatch.setattr(assist, 'VISION_TRANSPORT', httpx.MockTransport(handle))
     assert assist.free_vision([]) == '{"total": "650"}'
     assert [model for model, _, _ in sent] == ['qwen/qwen3.8-27b', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']
-    assert sent[0][1:] == ('none', 900) and sent[1][1:] == (None, 2700)
+    assert sent[0][1:] == ('none', assist.PHOTO_TOKENS) and sent[1][1:] == (None, 3 * assist.PHOTO_TOKENS)
     assert not any('llama-4' in model for _, models in assist.VISION_MODELS for model in models)
+
+
+def test_a_part_paid_bill_fills_in_what_is_still_due(photo):
+    bill = dict(kind='invoice', vendor='মা এন্টারপ্রাইজ', invoice_number='৩০৬', date='2026-12-21', due_date='2027-01-05', currency='BDT', total='12500')
+    for part in (dict(paid_part='৫,০০০', still_due='7500'), dict(paid_part='5000'), dict(still_due='7500')):
+        draft = photo({**bill, **part}, {**bill, **part})
+        assert draft['amount_minor'] == 750_000 and any('already paid' in w for w in draft['warnings'])
+    for odd in (dict(paid_part='12500'), dict(paid_part='99999'), dict(still_due='12500'), {}):
+        assert assist._still_due({**bill, **odd}) is None
+
+
+def test_a_reading_cut_off_in_the_middle_goes_to_the_next_reader(photo, monkeypatch):
+    """Live on 26 Dec 2026: an untidy Bangla bill failed because the first answer was not complete JSON."""
+    good = hasan('8700', '6400')
+
+    def handle(request):
+        cut = json.loads(request.content)['model'].startswith('qwen')
+        text = json.dumps(good)
+        return httpx.Response(200, json={'choices': [{'message': {'content': text[:len(text) // 2] if cut else text}}]})
+    monkeypatch.setattr(httpx, 'MockTransport', lambda _, original=httpx.MockTransport: original(handle))
+    assert photo(None, None)['amount_minor'] == 870_000
+
+
+def test_three_readings_settle_on_the_total_seen_twice():
+    a, b = hasan('6200', '3900', rates=False), hasan('8700', '6400', rates=False)
+    assert assist._best(a, [b, b]) == (b, True) and assist._best(b, [b]) == (b, False)
+    assert assist._best(a, [hasan('8700', '6400')]) == (hasan('8700', '6400'), False)  # its sums hold, so there is no doubt

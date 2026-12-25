@@ -1350,6 +1350,7 @@
  "Paid out",
  "part month",
  "Part of the amount is unclear. Enter the amount you heard.",
+ "Part of this bill is already paid, so only what is still due is filled in.",
  "Passes every check",
  "Passes four of five checks",
  "Passes one check or none",
