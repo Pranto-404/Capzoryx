@@ -5,7 +5,7 @@ from api.tests.test_accounts import world, signup, PASSWORD
 from api.tests.test_account_settings import outbox, fast, code_from, NEW_PASSWORD
 from api.tests.test_i18n import translator
 from api.tests.test_workspaces_sharing import second_person, login_as
-from api.app import mailer, mfa
+from api.app import mailer, mfa, security as sec
 from api.app.ratelimit import limiter
 
 
@@ -45,7 +45,7 @@ def test_one_address_cannot_be_flooded_with_codes(world, fast, outbox):
     c, _ = world
     signup(c, 'flood_user')
     for _ in range(12):
-        c.post('/api/account/email', json={'email': 'victim@example.com'})
+        c.post('/api/account/email', json={'email': 'victim@example.com', 'password': PASSWORD})
     assert len([m for m in outbox if m[0] == 'victim@example.com']) == mailer.PER_RECIPIENT_HOURLY
 
 
@@ -166,3 +166,41 @@ def test_email_codes_refuse_to_work_without_a_signing_key(world, monkeypatch):
     monkeypatch.delenv('SAFELEDGER_SIGNING_KEY')
     with pytest.raises(PolicyError):
         profile._code_hash('reset', 'a@example.com', '123456')
+
+
+# ---- the address that can reset the password ----
+def test_an_open_session_alone_cannot_change_the_reset_address(world, fast, outbox):
+    c, path = world
+    c.post('/api/auth/signup', json={'username': 'left_open', 'password': PASSWORD, 'email': 'owner@example.com'})
+    c.post('/api/account/email/verify', json={'code': code_from(outbox, 'owner@example.com')})
+    outbox.clear()
+    for body in ({}, {'password': 'not-the-password'}):
+        r = c.post('/api/account/email', json={'email': 'thief@example.com', **body})
+        assert r.status_code == 401 and r.json()['error']['code'] == 'CURRENT_PASSWORD_INCORRECT' and not outbox
+    assert c.get('/api/account/profile').json()['email'] == 'owner@example.com'
+    assert c.post('/api/account/email', json={'email': 'new@example.com', 'password': PASSWORD}).json()['sent']
+    assert sorted(m[0] for m in outbox) == ['new@example.com', 'owner@example.com']  # the old address hears about it
+    assert c.post('/api/account/email', json={'email': 'new@example.com'}).status_code == 200  # another code for the same address
+
+
+def test_changing_the_reset_address_needs_the_second_step_when_it_is_on(world, fast, outbox):
+    c, _ = world
+    signup(c, 'two_step_mail')
+    _, backups = turn_on_two_step(c)
+    body = {'email': 'mine@example.com', 'password': PASSWORD}
+    assert c.post('/api/account/email', json=body).json()['error']['code'] == 'SECOND_FACTOR_REQUIRED'
+    assert c.post('/api/account/email', json={**body, 'code': '000000'}).json()['error']['code'] == 'INVALID_CODE'
+    assert c.post('/api/account/email', json={**body, 'code': backups[0]}).status_code == 200
+
+
+def test_the_old_cookie_ends_soon_after_a_workspace_switch(world, monkeypatch):
+    c, _ = world
+    signup(c, 'cookie_owner')
+    old = c.cookies['safeledger_session']
+    home = c.get('/api/session').json()['business_id']
+    c.post('/api/account/workspaces', json={'kind': 'personal', 'name': 'Second shop', 'currency': 'BDT'}).raise_for_status()
+    assert c.cookies['safeledger_session'] != old and c.get('/api/session').json()['business_id'] != home
+    later = sec.now() + 61
+    monkeypatch.setattr(sec, 'now', lambda: later)
+    c.cookies.clear()
+    assert c.get('/api/session', headers={'Cookie': 'safeledger_session=' + old}).status_code == 401

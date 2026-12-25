@@ -21,7 +21,7 @@ from pydantic import Field, model_validator
 from api.app import security as sec
 from api.app.accounts import Credentials, reject_weak_password, today_bd
 from api.app.contracts import Contract
-from api.app.receivables import owner_transaction
+from api.app.receivables import RequestId, owner_transaction, save_once
 from api.app.routes import db_connection, principal
 from api.app.services.receivables import customer_key, key_tag, seal, unseal
 
@@ -307,6 +307,7 @@ def pay_salaries(body: PayRun, actor=Depends(principal), db=Depends(db_connectio
 
 
 class Bonus(Contract):
+    request_id: RequestId
     period: str = Field(pattern=PERIOD)
     amount_minor: int = Field(gt=0, le=10**12)
     note: str = Field(default='', max_length=120)
@@ -323,11 +324,15 @@ def pay_bonus(body: Bonus, actor=Depends(principal), db=Depends(db_connection)):
                   and (not body.employee_ids or e['id'] in body.employee_ids)]
         if not chosen:
             sec.fail(422, 'NO_EMPLOYEES_SELECTED')
-        for employee in chosen:
-            record_payment(db, owner, employee, body.period, 'bonus', body.amount_minor, paid_on, body.note.strip())
-        sec.audit(db, owner, uuid.uuid4().hex, 'PAYROLL_BONUS_PAID',
-                  {'period': body.period, 'count': len(chosen), 'total_minor': body.amount_minor * len(chosen)})
-    return dict(paid=len(chosen), total_minor=body.amount_minor * len(chosen), simulation_only=True)
+        def write():
+            for employee in chosen:
+                record_payment(db, owner, employee, body.period, 'bonus', body.amount_minor, paid_on, body.note.strip())
+            identity = uuid.uuid4().hex
+            sec.audit(db, owner, identity, 'PAYROLL_BONUS_PAID',
+                      {'period': body.period, 'count': len(chosen), 'total_minor': body.amount_minor * len(chosen)})
+            return identity
+        saved = save_once(db, owner, 'payroll_bonus', body, write)
+    return dict(paid=len(chosen), total_minor=body.amount_minor * len(chosen), replayed=saved['replayed'], simulation_only=True)
 
 
 # ---------- employee ----------

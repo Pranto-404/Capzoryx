@@ -190,7 +190,7 @@ def decide(proposal_id: ProposalPath,body: ApprovalRequest,actor=Depends(princip
 
 @router.get('/audit/{trace_id}')
 def trace(trace_id: TracePath,actor=Depends(principal),db=Depends(db_connection)):
-    all_events=sec.verified_audit(db,actor.business_id)
+    all_events=record_notes.hide_pay(db,actor.role,actor.business_id,{},sec.verified_audit(db,actor.business_id))
     events=[x for x in all_events if x['trace_id']==trace_id]
     if not events:sec.fail(404,'TRACE_NOT_FOUND')
     return dict(trace_id=trace_id,events=events,chain_verified=True,tenant_chain_head=all_events[-1]['event_hash'],simulation_only=True)
@@ -198,7 +198,7 @@ def trace(trace_id: TracePath,actor=Depends(principal),db=Depends(db_connection)
 
 @router.get('/audit')
 def export_audit(actor=Depends(principal),db=Depends(db_connection)):
-    events=sec.verified_audit(db,actor.business_id)
+    events=record_notes.hide_pay(db,actor.role,actor.business_id,{},sec.verified_audit(db,actor.business_id))
     return dict(events=events,chain_verified=True,tenant_chain_head=events[-1]['event_hash'] if events else '0'*64,simulation_only=True)
 
 
@@ -243,6 +243,7 @@ def workspace_bundle(actor=Depends(principal),db=Depends(db_connection)):
         month=project_cashflow(ds,ScenarioRequest(as_of=ds.as_of,horizon_days=30,reserve_minor=policy[0],delay_inflows_days=0), receipts)
         month["collection_plan"] = collection_plan(ds, month, receipts)
         notes=record_notes.read(db, actor.business_id, events)
+        events=record_notes.hide_pay(db,sec.recheck(db,actor).role,actor.business_id,notes,events)
         for entry in events:
             if entry['kind']=='CASH_CORRECTED':
                 notes[entry['trace_id']]=notes.get(entry['payload']['original_id'],'')
@@ -267,7 +268,9 @@ def export_workspace(actor=Depends(principal),db=Depends(db_connection)):
             collections['business_intelligence'] = business_export(db, actor.business_id)
             from api.app.shop import export as shop_export
             collections['shop'] = shop_export(db, actor.business_id, current)
-        return dict(**collections, cash_notes=record_notes.read(db, actor.business_id, events),format_version=1,workspace_id=actor.business_id,original_dataset=original.model_dump(mode='json'),current_dataset=current.model_dump(mode='json'),audit_events=events,recordkeeping_only=True,simulation_only=True)
+        notes=record_notes.read(db, actor.business_id, events)
+        events=record_notes.hide_pay(db,sec.recheck(db,actor).role,actor.business_id,notes,events)
+        return dict(**collections, cash_notes=notes,format_version=1,workspace_id=actor.business_id,original_dataset=original.model_dump(mode='json'),current_dataset=current.model_dump(mode='json'),audit_events=events,recordkeeping_only=True,simulation_only=True)
 
 
 @router.get('/agent/status')

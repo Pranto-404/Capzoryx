@@ -1,4 +1,5 @@
 import sqlite3
+import uuid
 
 import pytest
 
@@ -37,8 +38,9 @@ def test_invite_links_let_each_employee_see_only_their_own_pay(world, monkeypatc
     assert next(e for e in c.get(BASE).json()['employees'] if e['name'] == 'Rahim Uddin')['invited']
 
     c.post(BASE + '/salaries', json={'period': period}).raise_for_status()
-    c.post(BASE + '/bonus', json={'period': period, 'amount_minor': 500_000, 'note': 'Eid bonus',
-                                  'employee_ids': [team['Rahim Uddin']]}).raise_for_status()
+    bonus = {'request_id': str(uuid.uuid4()), 'period': period, 'amount_minor': 500_000, 'note': 'Eid bonus', 'employee_ids': [team['Rahim Uddin']]}
+    assert [c.post(BASE + '/bonus', json=bonus).json()['replayed'] for _ in range(2)] == [False, True]  # a repeat pays nobody twice
+    assert c.post(BASE + '/bonus', json={**bonus, 'amount_minor': 900_000}).status_code == 409
     assert len(c.get('/api/workspace').json()['events']) == 4  # three salaries and one bonus reach the books
     c.post('/api/auth/logout', json={})
 
@@ -114,3 +116,20 @@ def test_clearing_the_employers_workspace_ends_unused_employee_links(world):  # 
     limiter.reset()
     assert c.post(BASE + '/invite/check', json={'code': code}).status_code == 404
     assert c.post(BASE + '/invite/accept', json={'code': code, 'username': 'karim_m', 'password': 'Karim own passphrase 7'}).status_code == 404
+
+
+@pytest.mark.parametrize('role', ['viewer', 'approver', 'bookkeeper'])
+def test_people_on_the_books_never_see_who_is_paid_what(world, role):  # noqa: F811
+    c, _ = world
+    signup(c, 'quiet_owner')
+    person = c.post(BASE + '/employees', json={'name': 'Kamrul Hasan', 'designation': 'Cashier', 'salary_minor': 1_234_500}).json()['id']
+    c.post(BASE + '/salaries', json={'period': today_bd().strftime('%Y-%m')}).raise_for_status()
+    assert 'Kamrul Hasan' in c.get('/api/workspace').text and 'Kamrul Hasan' in c.get('/api/workspace/export').text
+    code = c.post('/api/account/invitations', json={'role': role}).json()['code']
+    second_person(c, 'staff_member')
+    c.post('/api/account/join', json={'code': code}).raise_for_status()
+    audit = c.get('/api/audit')
+    added = next(e for e in audit.json()['events'] if e['kind'] == 'PAYROLL_EMPLOYEE_ADDED')
+    for r in (c.get('/api/workspace'), c.get('/api/workspace/export'), audit, c.get('/api/audit/' + added['trace_id'])):
+        assert r.status_code == 200 and 'Kamrul' not in r.text and 'salary_minor' not in r.text and person not in r.text.replace(added['trace_id'], '')
+    assert [e['note'] for e in c.get('/api/workspace').json()['events']] == ['Salary'] and added['payload'] == {'private': True}

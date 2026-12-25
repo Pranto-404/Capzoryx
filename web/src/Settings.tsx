@@ -49,7 +49,8 @@ function ProfileTab({session,profile,request,reloadProfile,cloudAvailable,voiceN
   const onlineAvailable=cloudAvailable||voiceNoteSpeech||!!profile?.speech_provider;
   const saveData=useDataSaver();
   const info=useMessage();const mail=useMessage();const cur=useMessage();
-  const [name,setName]=useState(profile?.display_name||'');const [email,setEmail]=useState(profile?.email||'');const [code,setCode]=useState('');const [busy,setBusy]=useState(false);
+  const [name,setName]=useState(profile?.display_name||'');const [email,setEmail]=useState(profile?.email||'');const [code,setCode]=useState('');const [pass,setPass]=useState('');const [second,setSecond]=useState('');const [busy,setBusy]=useState(false);
+  const newEmail=!!email.trim()&&email.trim().toLowerCase()!==profile?.email;
   const file=useRef<HTMLInputElement>(null);
   useEffect(()=>{setName(profile?.display_name||'');setEmail(profile?.email||'');},[profile?.display_name,profile?.email]);
   async function run(task:()=>Promise<void>,report:{ok:(t:string)=>void;fail:(e:unknown)=>void},done:string){setBusy(true);try{await task();await reloadProfile();report.ok(done);}catch(e){report.fail(e);}finally{setBusy(false);}}
@@ -72,9 +73,11 @@ function ProfileTab({session,profile,request,reloadProfile,cloudAvailable,voiceN
     <Section title={t('Language')} hint={t('Choose the language of menus and buttons. Your records stay exactly as you typed them.')}><LanguagePicker id="language-settings" onPicked={code=>{void request('/account/profile',{language:code}).catch(()=>{});}}/></Section>
     <Section title={t('Email')} hint={t('Add your email to reset your password with a code, and to receive workspace invitations.')}>
       <p>{profile?.email?<>{t('Current:')} <strong>{profile.email}</strong> {profile.email_verified?<span className="badge">{t('Verified')}</span>:<span className="badge warn">{t('Not verified')}</span>}</>:t('No email added yet.')}</p>
-      <form onSubmit={(e:FormEvent)=>{e.preventDefault();void run(async()=>{const r=await request<{sent:boolean;email_service:boolean}>('/account/email',{email});if(!r.email_service)throw new Error(t('Email is saved, but this site cannot send codes yet. You can still reset your password with your recovery key.'));if(!r.sent)throw new Error(t('Your email is saved, but we could not send the code just now. Wait a minute, then press Send a new code.'));},mail,t('We sent a 6-digit code to that address. Enter it below.'));}}>
+      <form onSubmit={(e:FormEvent)=>{e.preventDefault();void run(async()=>{const r=await request<{sent:boolean;email_service:boolean}>('/account/email',newEmail?{email,password:pass,code:second}:{email});setPass('');setSecond('');if(!r.email_service)throw new Error(t('Email is saved, but this site cannot send codes yet. You can still reset your password with your recovery key.'));if(!r.sent)throw new Error(t('Your email is saved, but we could not send the code just now. Wait a minute, then press Send a new code.'));},mail,t('We sent a 6-digit code to that address. Enter it below.'));}}>
         <label htmlFor="email">{profile?.email?t('Change email'):t('Email address')}</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={t('you@example.com')}/>
-        <button disabled={busy||!email.trim()}>{profile?.email&&!profile.email_verified?t('Send a new code'):t('Save and send code')}</button></form>
+        {newEmail&&<><label htmlFor="email-password">{t('Confirm your password')}</label><input id="email-password" type="password" autoComplete="current-password" required value={pass} onChange={e=>setPass(e.target.value)}/>
+          {profile?.two_factor&&<><label htmlFor="email-second">{t('Authenticator or backup code')}</label><input id="email-second" autoComplete="one-time-code" required maxLength={12} value={second} onChange={e=>setSecond(e.target.value)}/></>}</>}
+        <button disabled={busy||!email.trim()||newEmail&&!pass}>{profile?.email&&!profile.email_verified?t('Send a new code'):t('Save and send code')}</button></form>
       {profile?.email&&!profile.email_verified&&<form onSubmit={(e:FormEvent)=>{e.preventDefault();void run(async()=>{await request('/account/email/verify',{code});setCode('');},mail,t('Email verified.'));}}>
         <label htmlFor="email-code">{t('6-digit code')}</label><input id="email-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/><button disabled={busy||code.length!==6}>{t('Verify email')}</button></form>}
       <Notice m={mail.message}/>

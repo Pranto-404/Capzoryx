@@ -132,6 +132,12 @@ def send(to, subject, text):
         return False
 
 
+def email_changed_message():
+    return ('Your Capzoryx Copilot email was changed',
+            'Someone signed in to your account and changed the email address used to reset its password.\n\n'
+            'If that was you, there is nothing to do. If not, sign in now, change your password in Settings, and put your own email back.\n\n— Capzoryx Copilot')
+
+
 def code_message(purpose, code):
     what = {'verify': 'verify your email address', 'reset': 'reset your password'}[purpose]
     return (f'Your Capzoryx Copilot code is {code}',

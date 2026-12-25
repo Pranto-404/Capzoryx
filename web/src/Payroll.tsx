@@ -114,11 +114,12 @@ function AddEmployee({busy,currency,onSubmit}:{busy:boolean;currency:string;onSu
   </form>;
 }
 
-function GiveBonus({busy,currency,employees,month,onSubmit}:{busy:boolean;currency:string;employees:Employee[];month:string;onSubmit:(body:{amount_minor:number;note:string;employee_ids:string[]})=>void}){
+function GiveBonus({busy,currency,employees,month,onSubmit}:{busy:boolean;currency:string;employees:Employee[];month:string;onSubmit:(body:{request_id:string;amount_minor:number;note:string;employee_ids:string[]})=>void}){
+  const [requestId]=useState(()=>crypto.randomUUID()); // one id per opened form, so pressing twice or retrying pays once
   const [amount,setAmount]=useState('');const [note,setNote]=useState('');const [chosen,setChosen]=useState<string[]>([]);
   const value=toMinor(amount);
   const toggle=(id:string)=>setChosen(c=>c.includes(id)?c.filter(x=>x!==id):[...c,id]);
-  return <form className="panel payroll-form" onSubmit={e=>{e.preventDefault();if(value>0)onSubmit({amount_minor:value,note:note.trim(),employee_ids:chosen});}}>
+  return <form className="panel payroll-form" onSubmit={e=>{e.preventDefault();if(value>0)onSubmit({request_id:requestId,amount_minor:value,note:note.trim(),employee_ids:chosen});}}>
     <h2>{t('Give a bonus for {month}',{month})}</h2>
     <div className="form-row">
       <label>{t('Amount per person ({currency})',{currency})}<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="5000"/></label>
