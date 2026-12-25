@@ -200,7 +200,7 @@ The questions a gateway engineer would ask are answered in the PDF:
   - Llama 3.3 70B on Groq, Cerebras and SambaNova;
   - Gemini with Google Search grounding;
   - OpenRouter, Mistral and GitHub Models;
-  - Groq Llama 4 and Gemini for photos, only with consent;
+  - Qwen on Groq and Gemini for photos, only with consent;
   - daily budgets per service.
 - Channels: Telegram Bot API, Web Push, Firebase Cloud Messaging, email reminders, an SMS forwarder app, a read-only MCP server.
 - Security: Ed25519 passport signatures, an HMAC-signed hash-chained audit trail, scrypt, TOTP, encryption per business, rate limits.

@@ -96,6 +96,13 @@ LOSING = re.compile(r'\b(?:los(?:e|es|ing|t|s)|loksan|lokshan)\b|লস|লো�
 SELLING = re.compile(r'\b(?:sell|bech\w*|bikri)\b|বেচ|বিক্রি', re.I)
 BIG_PROBLEM = re.compile(r'\b(?:biggest|main|boro|pradhan|prodhan)\b.{0,20}\b(?:problem|risk|danger|worry|issue|shomossa|somossa|jhuki)\b|(?:বড়|বড়|প্রধান|মূল) (?:সমস্যা|ঝুঁকি|বিপদ)', re.I)
 SPEND = re.compile(r'\b(?:nile|nei|niye nile|withdraw|take out|kinle|khoroch korle|buy|bought|spend|invest)\b|কিনলে|খরচ করলে|নিই|নিলে|তুলি(?![\u0980-\u09ff])|তুললে', re.I)
+COMES_IN = re.compile(r'\b(?:(?:pays?|paid|gives?|gave|sends?) me|receiv\w*|borrow\w*|collect\w*|comes? in|pele|paile|pai|asle|joma)\b|\bget\b(?!.{0,20}\b(?:goods|stock|mal)\b)|\bdhar.{0,8}\bn(?:ile|ei)\b'
+                      r'|\b(?:customers?|buyers?|kreta|khoddar|grahok)\b(?! ke\b).{0,40}\b(?:pays?|gives?|dile|dey|den)\b|\btake\b.{0,20}\bfrom (?:a |my |the )?customers?\b'
+                      r'|পেলে|পাই|জমা|আসলে|এলে|ধার.{0,8}নি|(?:কাস্টমার|ক্রেতা|গ্রাহক)(?!কে).{0,40}(?:দিলে|দেয়|দেয়)', re.I)
+GOES_OUT = re.compile(r'\b(?:tak(?:e|ing)|withdraw\w*|giv(?:e|ing)|pay(?:ing)?|spen[dt]\w*|buy(?:ing)?|us(?:e|ing)|invest\w*|send(?:ing)?|donat\w*|lend\w*|nile|nei|niye|tulle|kinle|khoroch|khorch|dile|dei)\b'
+                      r'|নিলে|নিই|তুলি(?![\u0980-\u09ff])|তুললে|কিনলে|খরচ|দিলে|দিই', re.I)
+REPEATS = re.compile(r'\b(?:every|per|each|proti|protidin|daily|weekly|monthly)\b|\ba (?:day|week|month)\b|প্রতি', re.I)
+ASKS_AFTER = re.compile(r'\bhow much (?:will|would|do) (?:i|we) have\b|\b(?:what|how much)\b.{0,20}\b(?:balance|cash)\b|কত (?:নগদ|ক্যাশ|টাকা)|(?:নগদ|ক্যাশ|হাতে).{0,12}কত', re.I)
 BUY = re.compile(r'\b(?:buy|kin\w*|invest|order|spend)\b|কিন|অর্ডার', re.I)
 BEST = re.compile(r'\b(?:which|what|kon|konta|best|most|top|sobcheye|shobcheye|beshi)\b|কোন|সবচেয়ে|সবচেয়ে|বেশি', re.I)
 ITEM = re.compile(r'\b(?:products?|items?|ponno|ponyo|mal|maal|jinish)\b|পণ্য|মাল|জিনিস|প্রোডাক্ট', re.I)
@@ -390,6 +397,40 @@ def portion(text, whole, ds):
     return min(whole, int(said * scale(ds.currency))) if said else whole
 
 
+def steps(text, known, ds):
+    """Money in and out that a message names only by its sum: "I take 20,000 for home and spend 5,000". Also the words left over."""
+    from api.app.currencies import scale
+    found, rest, sign = [], [], 0
+    for clause in PARTS.split(re.sub(r'(?<=\d),(?=\d)', '', text)):
+        value = None if PCT.search(clause) or links.named(clause, known) or ELECTRIC.search(clause) and any(POWER.search(k) for k in known) else owner.amount(clause)
+        if not value or value < 100:  # a small number is a count of goods, not a sum
+            rest.append(clause)
+            continue
+        sign = 1 if COMES_IN.search(clause) else -1 if GOES_OUT.search(clause) else sign
+        if not sign or REPEATS.search(clause):
+            return [], text
+        found.append(sign * int(value * scale(ds.currency)))
+    return found, ', '.join(rest)
+
+
+def goods(db, ctx, ds, text):
+    """(product, how many, money in or out) for "if I sell 10 Panjabi, how much cash?": at the price said, or else the saved one."""
+    from api.app import business
+    from api.app.currencies import scale
+    sells, buys = SELLING.search(text), re.search(r'\b(?:buy|kinle|kini)\b|কিনলে', text, re.I)
+    many = re.search(r'(?<![\d,.])\d{1,5}(?![\d,.%]|\s*(?:hajar|lakh|thousand|taka|tk|k)\b)', text, re.I)
+    if ctx.role != 'owner' or bool(sells) == bool(buys) or not many or not IF.search(text) and not buys or not owner.CASH.search(text):
+        return None
+    saved = {x['id']: x for x in business.products(db, ctx.business)}
+    who = links.named(text, {k: x['name'] for k, x in saved.items()})
+    if len(who) != 1:
+        return None
+    said = re.search(r'\b(?:at|for)\s+(?:BDT|৳|tk)?\s*(\d[\d,]*)|(\d[\d,]*)\s*(?:taka |tk |টাকা )?(?:kore|dore|করে|দরে)(?![\w\u0980-\u09ff])', text[many.end():], re.I)
+    x = saved[who[0]]
+    each = int((said[1] or said[2]).replace(',', '')) * scale(ds.currency) if said else x['price_minor' if sells else 'cost_minor']
+    return (x['name'], int(many[0]), int(many[0]) * each * (1 if sells else -1)) if each else None
+
+
 def left_after(db, ctx, ds, book, names, named, vendors, text, lang, m):
     """Today's cash after the payments the owner describes, one line for each."""
     from api.app.chat.brain import figure
@@ -397,15 +438,20 @@ def left_after(db, ctx, ds, book, names, named, vendors, text, lang, m):
     can = can or PAY_ALL.search(text) and IF.search(text) and WHAT_THEN.search(text)
     unpaid_by = len(named) == 1 and WITHOUT.search(text)  # "can I pay wages if Karim does not pay?" is about today's cash alone
     can = can or owner.AFFORD.search(text) and WAGES.search(text) and not NOT_A_LIST.search(text)
-    if not (LEFT.search(text) and (IF.search(text) or SPEND.search(text) or PAYING.search(text) and (vendors or WAGES.search(text))) or can) or links.LATE.search(text) or links.NEVER.search(text) and not (can and unpaid_by) or owner.asked_day(text, ds.as_of) or LOAN.search(text):
+    plain, text_left = steps(text, {**names, **suppliers_of(ds)}, ds)
+    if not ((LEFT.search(text) or plain and ASKS_AFTER.search(text)) and (IF.search(text) or SPEND.search(text) or PAYING.search(text) and (vendors or WAGES.search(text))) or can) or links.LATE.search(text) or links.NEVER.search(text) and not (can and unpaid_by) or owner.asked_day(text, ds.as_of) or LOAN.search(text):
         return None
     bills, moves = links.open_bills(ds), []
+    deal = goods(db, ctx, ds, text)
+    if deal:
+        plain = []
+        moves = [(f'{deal[0]} × {deal[1]}', deal[2])]
     if GET_ALL.search(text):
         moves += [({'en': 'Customers pay everything', 'bl': 'Sob paona pele', 'bn': 'সব পাওনা পেলে'}[lang], sum(d['open_minor'] for d in book['receivables'] if d['open_minor'] > 0))]
     elif unpaid_by and can:
         pass
     elif len(named) == 1 and owes(book, named[0]):
-        moves += [({'en': f'{names[named[0]]} pays', 'bl': f'{names[named[0]]} dile', 'bn': f'{names[named[0]]} দিলে'}[lang], portion(text, owes(book, named[0]), ds))]
+        moves += [({'en': f'{names[named[0]]} pays', 'bl': f'{names[named[0]]} dile', 'bn': f'{names[named[0]]} দিলে'}[lang], portion(text_left, owes(book, named[0]), ds))]
     elif len(named) > 1:
         moves += [(names[who], owes(book, who)) for who in named]
     pay = []
@@ -414,20 +460,18 @@ def left_after(db, ctx, ds, book, names, named, vendors, text, lang, m):
     elif can or PAYING.search(text):
         pay = [b for b in bills if b.vendor_id in vendors or ELECTRIC.search(text) and POWER.search(b.vendor_id)]
     if pay:
-        part = len(vendors) == 1 and not PAY_ALL.search(text) and not named
         totals = {}
         for b in pay:
             totals[b.vendor_id] = totals.get(b.vendor_id, 0) + b.amount_minor
-        moves += [(supplier_name(v), -(portion(text, total, ds) if part else total)) for v, total in totals.items()]
+        part = len(totals) == 1 and not PAY_ALL.search(text) and not named
+        moves += [(supplier_name(v), -(portion(text_left, total, ds) if part else total)) for v, total in totals.items()]
     if WAGES.search(text) and (PAYING.search(text) or can) and ctx.role == 'owner':
         waiting = unpaid(db, ctx)
         only = links.named(text, {e['id']: e['name'] for e in waiting})
         due = sum(e['salary_minor'] for e in waiting if not only or e['id'] in only)
         if due:
             moves.append(({'en': 'Salaries still to pay this month', 'bl': 'Ei masher baki beton', 'bn': 'এই মাসের বাকি বেতন'}[lang], -due))
-    if not moves and SPEND.search(text) and owner.amount(text):  # "if I buy goods for 50,000, what is left?"
-        from api.app.currencies import scale
-        moves = [({'en': 'This spending', 'bl': 'Ei khoroch', 'bn': 'এই খরচ'}[lang], -int(owner.amount(text) * scale(ds.currency)))]
+    moves += [({'en': 'Money in', 'bl': 'Taka ashbe', 'bn': 'টাকা আসবে'}[lang] if v > 0 else {'en': 'Money out', 'bl': 'Taka jabe', 'bn': 'টাকা যাবে'}[lang], v) for v in plain]
     if not moves:
         return None
     cash = figure(db, ctx.business, 'balance', None, ds)['amount_minor']

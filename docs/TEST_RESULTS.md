@@ -8,15 +8,16 @@ the questions and the answer patterns. No shopkeeper was involved.
 
 | Set | Questions | Right on the first run | Right after the fixes |
 | --- | ---: | ---: | ---: |
-| 1 | 124 | 86 | 123 |
-| 2 | 72 | 53 | 72 |
+| 1 | 124 | 86 | 124 |
+| 2 | 72 | 53 | 70 |
 | 3 | 56 | 36 | 56 |
 | 4 | 56 | 43 | 55 |
-| 5 | 54 | 43 | 52 |
-| 6 | 52 | 45 | 49 |
+| 5 | 54 | 43 | 53 |
+| 6 | 52 | 45 | 50 |
 
 **Only the first-run column says how it does on questions it has not seen.** Each set was new when it was first run, then used to find
-faults, so the last column shows that the faults were fixed and nothing more. Scores come from answer patterns. Reading the replies of
+faults, so the last column shows that the faults were fixed and nothing more. Advice written by a model differs a little each time, so a set
+can move by one or two between runs. Scores come from answer patterns. Reading the replies of
 set 6 by hand gave 42 of 52. The models were Gemma 3 12B and Hisab-LM v3 on the team's computer; the hosted free models were not scored.
 
 What changed:
@@ -32,7 +33,15 @@ What changed:
   model, with a warning to check it.
 - **Speed:** opening every page took 22.4 seconds in all and now takes about 5.5, measured with the same delay to the database.
 
-Tests: `test_assistant_sums.py`. Not tested: real phones, real people speaking, and real shop owners.
+Found on the live site after that release, and fixed the same day:
+
+- **Bill photos did not work.** Groq had shut down both photo models the app asked for (March and July 2026) and the error was hidden. The
+  app now uses current models, tries the next one when one fails, and logs which model failed and why.
+- **"If I take 20,000 for home, how much cash is left?"** gave today's cash unchanged. Money taken, given, received or spent is now counted,
+  also when one question holds two sums.
+- Some Bangla advice showed an empty "(সূত্র)" mark. It is gone.
+
+Tests: `test_assistant_sums.py`, `test_bill_photo.py`. Not tested: real phones, real people speaking, and real shop owners.
 
 ## 14 December 2026: security and AI-safety review
 

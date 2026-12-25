@@ -389,6 +389,7 @@ def clean(text, detail=False):
         text = re.sub(r'[*_`#]{1,3}', '', text)
     # Keep line breaks so bullet points and steps stay readable in Telegram and the web chat.
     text = re.sub(r'\s*\[\d\](?!\()', '', text)  # passage numbers mean nothing to the owner
+    text = NO_SOURCE.sub('', text)
     text = re.sub(r'\n+\W*Capzoryx\W*$', '', text)  # a sign-off some models add
     lines = [' '.join(line.split()) for line in text.splitlines()]
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()[:7000 if detail else 2000]
@@ -414,6 +415,9 @@ def call_space(provider, messages, timeout, detail=False):
             rest(provider, 600)  # usually the daily GPU quota; the free API chain answers meanwhile
             raise RuntimeError('space')
     raise RuntimeError('space')
+
+
+NO_SOURCE = re.compile(r'[ \t]*[(\[]\s*(?:sources?|sutro|উৎস|সূত্র)\s*:?\s*[)\]]', re.I)  # "(সূত্র [1])" once its number has gone
 
 
 def call(provider, messages, deadline, detail=False):

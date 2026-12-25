@@ -38,4 +38,25 @@ def test_free_vision_reads_a_bill_only_with_consent(world, monkeypatch):  # noqa
     assert read.status_code == 200, read.text
     draft = read.json()['draft']
     assert draft['ok'] and draft['amount_minor'] == 1_250_000 and draft['kind'] == 'invoice'
-    assert sent[0] == 'meta-llama/llama-4-scout-17b-16e-instruct'
+    assert sent[0] == 'qwen/qwen3.8-27b'
+
+
+def test_a_retired_photo_model_does_not_stop_the_next_one(monkeypatch):
+    """Both Groq names in the list were shut down in 2026, so every live photo failed. The next model must still get its turn."""
+    monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'gsk_test')
+    monkeypatch.setenv('CAPZORYX_CHAT_GEMINI_KEY', 'gm_test')
+    sent = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        sent.append((body['model'], body.get('reasoning_effort'), body['max_tokens']))
+        if body['model'].startswith('qwen'):
+            return httpx.Response(404, json={'error': 'model not found'})
+        if len(sent) == 2:
+            return httpx.Response(200, json={'choices': [{'message': {'content': ''}}]})  # thinking used the whole limit
+        return httpx.Response(200, json={'choices': [{'message': {'content': '<think>{no}</think>{"total": "650"}'}}]})
+    monkeypatch.setattr(assist, 'VISION_TRANSPORT', httpx.MockTransport(handle))
+    assert assist.free_vision([]) == '{"total": "650"}'
+    assert [model for model, _, _ in sent] == ['qwen/qwen3.8-27b', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']
+    assert sent[0][1:] == ('none', 900) and sent[1][1:] == (None, 2700)
+    assert not any('llama-4' in model for _, models in assist.VISION_MODELS for model in models)

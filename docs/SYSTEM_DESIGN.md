@@ -65,7 +65,7 @@ Customer names, phone numbers, chat links, chat memory and SMS drafts are sealed
 | --- | --- | --- |
 | Speech to text | Whisper large-v3 on Groq, then Gemini, then Hugging Face. An on-phone speech pack is also available. | The owner sees the transcript and can correct it. |
 | Splitting a note into entries | A language model (or Hisab-LM, once Smart assist is on), plus a rule-based reader that always runs. Hisab-Tagger (a CRF) is built; it is switched on only once a model file is deployed. | Each entry must quote the note, and its amounts must have been said. If no AI answers, the rule reader still makes drafts. |
-| Reading bill photos | Tesseract on the phone. Groq Llama 4 or Gemini is used only with consent for that photo. | A second reading pass and an arithmetic check. |
+| Reading bill photos | Tesseract on the phone. Qwen on Groq or Gemini is used only with consent for that photo. | A second reading pass and an arithmetic check. |
 | Conversation | The router below. | Every amount of Tk 100 or more must be in the facts or the question. |
 | Rescue plans | A search in code, checked by the forecast. | The owner accepts the plan. No tool pays. |
 
