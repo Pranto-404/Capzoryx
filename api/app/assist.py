@@ -545,9 +545,10 @@ def scan(body: ScanBody, actor=Depends(principal), db=Depends(db_connection)):
     unsure = opinion is not None and any(_details_differ(final, x, ws_currency) for x in (first, opinion))
     final = _day_first(final, ws_currency)
     if 'total' in final and 'amount' not in final:final = dict(final, amount=final.get('total'))
-    due = _still_due(final) if final.get('kind') == 'invoice' else None
-    if due is not None:final = dict(final, amount=str(due))
-    if final.get('paid') is True and str(final.get('kind', '')).lower() == 'invoice':final = dict(final, kind='cash', direction='outflow', status='cleared')
+    # A "cash memo" with money still owed on it is a bill to pay, whatever the model called it.
+    due = _still_due(final) if final.get('kind') == 'invoice' or final.get('kind') == 'cash' and final.get('direction') != 'inflow' else None
+    if due is not None:final = dict(final, kind='invoice', amount=str(due))
+    elif final.get('paid') is True and str(final.get('kind', '')).lower() == 'invoice':final = dict(final, kind='cash', direction='outflow', status='cleared')
     items = final.get('line_items')
     if not _text(final.get('description'), 200) and isinstance(items, list):
         names = [_text(i.get('name'), 40) for i in items if isinstance(i, dict) and _text(i.get('name'), 40)]
