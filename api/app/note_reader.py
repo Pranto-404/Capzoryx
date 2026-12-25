@@ -58,7 +58,7 @@ FIXED = (r' # (?:\S+ ){0,2}(?:thuri|থুড়ি|bhul bolsi|vul bolsi|bhul bo
 RULES = [
     # No money moved, or the sentence asks for something.
     ('skip', r' (?:nai|নাই|নি|don t|didn t|did not|never|not paid|dey na|dei na|pai na|deini|dini|paini|hoini|দেয়নি|দেইনি|দিইনি|দিনি|পাইনি|পায়নি|হয়নি|koto|কত|how|what|who|should|'
-             r'cheyechilo|চেয়েছিল|চাইছিল|asked|wanted|borrow|return|ferot|ফেরত|dhar|ধার|কি|ki|if|jodi|যদি|advance) '),
+             r'cheyechilo|cheyeche|cheyechen|chaise|chaiche|chacche|chaitese|চেয়েছিল|চেয়েছে|চেয়েছেন|চাইছিল|চাইছে|চাইসে|চাচ্ছে|asked|wanted|borrow|return|ferot|ফেরত|dhar|ধার|কি|ki|if|jodi|যদি|advance) '),
     ('skip', r' (?:dilam|disi|dichi|dise|dilo|pailam|pelam|paisi|korlam|kinlam|দিলাম|দিসি|দিছি|দিয়েছি|দিসে|দিল|পেলাম|পাইলাম|পাইসি|কিনলাম|করলাম) (?:na|না) '),
     # The owner's own money put into the shop: "ঘর থেকে ৫০০০ টাকা আইনা দোকানে দিলাম".
     ('in', r' (?:ghor|bari|basha|ঘর|বাড়ি|বাসা) (?:theke|thke|থেকে) .*(?:dokane|cashe|দোকানে|ক্যাশে) (?:dilam|rakhlam|anlam|দিলাম|রাখলাম|আনলাম) '),

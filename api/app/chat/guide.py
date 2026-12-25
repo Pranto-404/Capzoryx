@@ -126,10 +126,12 @@ PAGE_LABEL = {'Data': 'Add records', 'Invoices': 'Bills to pay', 'Cash flow': 'L
               'Counter': 'Shop counter', 'Goals': 'Goal boxes', 'Stock': 'Stock', 'Story': 'Your month', 'Business': 'Business setup'}
 
 WHERE = {'kothay', 'kothai', 'kothaye'}  # "where", not "kotha" (speech)
-ADVICE = re.compile(r'\b(?:bara\w*|kom[ai]\w*|kinbo|tulbo|uchit|should|worth)\b|বাড়া|কমা|কিনব|তুলব|উচিত', re.I)
+ADVICE = re.compile(r'\b(?:bara\w*|kom[ai]\w*|kinbo|tulbo|uchit|should|worth|reduc\w*|lower|cut|negotiat\w*|credit|somoy|shomoy|more time|extra time)\b|বাড়া|কমা|কিনব|তুলব|উচিত|সময় চা|সময় চা|বাকিতে', re.I)
 
+NET_TERM = re.compile(r'\bnet[ -]?(?:\d+|profit|income|margin|sales?|worth|cash|amount)\b', re.I)
+EXPLAIN = re.compile(r'\b(?:difference|parthokko|tax|vat)\b|পার্থক্য|ভ্যাট|ট্যাক্স', re.I)
 LOAN_PAPERS = re.compile(r'\b(?:papers?|documents?|kagoj\w*|collateral|guarantor)\b|কাগজ|জামানত|গ্যারান্টর', re.I)
-NOT_LIMIT = re.compile(r'\b(?:data|information|privacy|private|tottho|buy|kinte|kinbo)\b|তথ্য|ডেটা|ডাটা|কিনতে|কিনব', re.I)
+NOT_LIMIT = re.compile(r'নিরাপদে রাখ|\b(?:nirapode|safely) (?:rakh\w*|keep|store)\b|\b(?:keep|store)\b.{0,20}\bsafe(?:ly)?\b|\b(?:data|information|privacy|private|tottho|buy|kinte|kinbo)\b|তথ্য|ডেটা|ডাটা|কিনতে|কিনব', re.I)
 
 
 def match(normalized, tokens, text):
@@ -140,7 +142,9 @@ def match(normalized, tokens, text):
         if hits > score:
             best, score = key, hits
     # A how-to cue and one feature word, or two feature words on their own ("khata er page er chobi").
-    if best == 'stock' and ADVICE.search(text):  # "eid er age ki stock barabo?" asks for advice, not for the page
+    if best in ('stock', 'add_record', 'invoices', 'sms', 'counter', 'collection', 'customers') and ADVICE.search(text):  # "eid er age ki stock barabo?" asks for advice, not for the page
+        return None
+    if best == 'offline' and NET_TERM.search(text) or best in ('loans', 'lender', 'invoices', 'stock') and EXPLAIN.search(text):
         return None
     if best == 'limits' and NOT_LIMIT.search(text):  # "is my data safe?" and "is it safe to buy a machine?" are other questions
         return None

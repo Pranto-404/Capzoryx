@@ -282,7 +282,7 @@ def catalog():
 
 @router.get('')
 def get_profile(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         return view(db, owner.business_id)
 
 
@@ -438,7 +438,7 @@ def notes_view(db, business):
 
 @router.get('/notes')
 def list_notes(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         return notes_view(db, owner.business_id)
 
 

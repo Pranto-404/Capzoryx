@@ -161,6 +161,20 @@ def transaction(db):
         WRITE_LOCK.release()
 
 
+@contextmanager
+def reading(db):
+    """One consistent snapshot for a page that only reads. It does not wait for the writer, or make a writer wait."""
+    if db.in_transaction:
+        raise RuntimeError('A page snapshot requires its own transaction')
+    db.execute('BEGIN')
+    try:
+        yield
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
 @dataclass(frozen=True)
 class Principal:
     user_id: str
@@ -297,8 +311,10 @@ def verify_rows(rows, previous):
 CHECKPOINT_INTERVAL = 32
 
 
-def verify_audit_head(db, business_id):
-    """In a write transaction, verify the immutable prefix anchor and every later event."""
+def verify_audit_head(db, business_id, save=True):
+    """In a transaction, verify the immutable prefix anchor and every later event.
+
+    save=False is for a page that only reads: the same checks, but the next write stores the new checkpoint."""
     if not db.in_transaction:
         raise RuntimeError('Audit checkpoint requires a transaction')
     db.row_factory = sqlite3.Row
@@ -311,10 +327,11 @@ def verify_audit_head(db, business_id):
         last_id, last_hash, mac, stored_hash = anchor
         if stored_hash != last_hash or not valid_signature(mac,'audit-checkpoint-v1',[business_id,last_id,last_hash]):
             fail(409,'AUDIT_INTEGRITY_FAILURE')
-    rows = db.execute('SELECT * FROM audit_events WHERE business_id=? AND event_id>? ORDER BY event_id',
-                      (business_id,last_id))
+    # The same newest checkpoint as above, found by the database, so both questions can travel in one trip.
+    rows = db.execute("""SELECT * FROM audit_events WHERE business_id=? AND event_id>COALESCE(
+      (SELECT MAX(event_id) FROM audit_checkpoints WHERE business_id=?),0) ORDER BY event_id""",(business_id,business_id))
     verified = verify_rows(rows,last_hash)
-    if len(verified) >= CHECKPOINT_INTERVAL:
+    if save and len(verified) >= CHECKPOINT_INTERVAL:
         head = verified[-1]
         values = [business_id,head['event_id'],head['event_hash']]
         db.execute('INSERT INTO audit_checkpoints VALUES (?,?,?,?)',

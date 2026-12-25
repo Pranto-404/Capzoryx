@@ -555,7 +555,7 @@ def market(actor=Depends(principal), db=Depends(db_connection)):
         currency = sec.original_dataset(db, business).currency
         pending = [k for k in watched(db, business) if due(db, k, currency, now)]
     fetched = {k: try_fetch(k, currency, now) for k in pending}
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=bool(fetched)) as owner:
         reasons = {}
         for key, got in fetched.items():
             if isinstance(got, str):

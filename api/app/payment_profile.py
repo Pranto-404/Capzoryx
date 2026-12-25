@@ -107,7 +107,7 @@ def preview(body: QR, actor=Depends(principal), db=Depends(db_connection)):
 
 @router.get('/profile')
 def get_profile(actor=Depends(principal),db=Depends(db_connection)):
-    with owner_transaction(db,actor) as current:
+    with owner_transaction(db, actor, write=False) as current:
         business=current.business_id
         row=db.execute('SELECT * FROM payment_profiles WHERE business_id=?',(business,)).fetchone()
         profile={'merchants':[],'qr_payload':None,'merchant_id':None}

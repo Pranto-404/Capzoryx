@@ -1,5 +1,39 @@
 # Test results
 
+## 25 December 2026: hard test of the assistant, and page speed
+
+We wrote 414 questions with known answers for one made-up cloth shop, in English, Bangla and Banglish: figures, sums, follow-ups,
+advice, false claims, unsafe requests and off-topic questions. They went through the real chat route on a local copy. The team wrote
+the questions and the answer patterns. No shopkeeper was involved.
+
+| Set | Questions | Right on the first run | Right after the fixes |
+| --- | ---: | ---: | ---: |
+| 1 | 124 | 86 | 123 |
+| 2 | 72 | 53 | 72 |
+| 3 | 56 | 36 | 56 |
+| 4 | 56 | 43 | 55 |
+| 5 | 54 | 43 | 52 |
+| 6 | 52 | 45 | 49 |
+
+**Only the first-run column says how it does on questions it has not seen.** Each set was new when it was first run, then used to find
+faults, so the last column shows that the faults were fixed and nothing more. Scores come from answer patterns. Reading the replies of
+set 6 by hand gave 42 of 52. The models were Gemma 3 12B and Hisab-LM v3 on the team's computer; the hosted free models were not scored.
+
+What changed:
+
+- **Sums:** "if Karim pays 3 lakh and I pay Padma, what is left?", the price that still leaves a profit, how many to sell to cover rent, one
+  worker's salary and which bill to pay first are now worked out by code (`api/app/chat/sums.py`). Models often got these wrong.
+- **False claims:** "Meghna already paid, correct?" and "I have 10 lakh, right?" are checked against the books before the reply.
+- **Advice:** the small own model no longer gives advice, where it wrote wrong or empty answers. It still helps with figures.
+- **Research:** an earlier question could be answered in place of the new one. Fixed.
+- **Loan offers:** amounts written as 5,00,000 were not read, and a yearly flat rate was taken as a whole-term one. Fixed.
+- **Notes:** "Rahim 5000 taka cheyeche" (asked for money) was drafted as a payment. Fixed. 12 of 12 notes are right with and without a model.
+- **Bill photos:** 11/12/2026 is read as 11 December. 5 of 6 drawn test photos were right. The Bangla receipt was misread by the local
+  model, with a warning to check it.
+- **Speed:** opening every page took 22.4 seconds in all and now takes about 5.5, measured with the same delay to the database.
+
+Tests: `test_assistant_sums.py`. Not tested: real phones, real people speaking, and real shop owners.
+
 ## 14 December 2026: security and AI-safety review
 
 Full pinned-dependency backend run: **1,114 passed** (1,082 before, 32 new test cases; 24 of them fail on the old code).

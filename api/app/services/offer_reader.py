@@ -4,7 +4,9 @@ import re
 import unicodedata
 from api.app.currencies import CURRENCIES
 
-NUMBER=r'(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?'
+NUMBER=r'(?:[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?'  # 5,00,000 and 500,000
+STARTS=(r'(?:principal|loan amount|financed amount|cash price|asset cost|(?:upfront |processing )?fees?\b|no fee|interest|(?:annual |flat |reducing )?rate|flat|tenor|term|'
+        r'lender|bank\s*[:=]|[0-9]+ (?:equal )?monthly|[0-9]{1,4} (?:days?|months?)|ঋণের পরিমাণ|প্রসেসিং ফি|ফি|সুদ|হার|মেয়াদ|মেয়াদ|মাসিক কিস্তি)')
 BN_DIGITS=str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')
 
 
@@ -15,7 +17,9 @@ def explicit(pattern,text):
 
 def read_offer(text,currency):
     text=unicodedata.normalize('NFC',text).translate(BN_DIGITS)
-    text=re.sub(r'[;।]|(?<!\d)\.(?=\s+[A-Z])','\n',text)
+    text=re.sub(r'[;।|!]|(?<!\d)\.(?=\s+[A-Z])','\n',text)
+    # Offers are often pasted as one line: "Loan amount BDT 200,000, interest 14% per year, processing fee BDT 2,000".
+    text=re.sub(rf',\s+(?={STARTS})','\n',text,flags=re.I)
     terms={}
     digits=CURRENCIES[currency]['digits']
     symbols={'BDT':r'Tk\.?|৳|টাকা','USD':r'\$','EUR':'€','GBP':'£'}
@@ -49,7 +53,7 @@ def read_offer(text,currency):
     if lender:terms['lender_name']=lender
     rates=set()
     for line in text.splitlines():
-        if re.search(r'\b(?:interest|rate|markup|reducing|flat)\b|হার|মুনাফা|মার্কআপ',line,re.I) and not re.search(r'\bfee|চার্জ|ফি',line,re.I):
+        if re.search(r'\b(?:interest|rate|markup|reducing|flat)\b|হার|সুদ|মুনাফা|মার্কআপ',line,re.I) and not re.search(r'\bfee|চার্জ|ফি',line,re.I):
             rates.update(re.findall(r'(?<![\d.])([0-9]+(?:\.[0-9]{1,2})?)\s*%',line))
     if len(rates)==1:
         rate=Decimal(rates.pop())*100
@@ -74,7 +78,7 @@ def read_offer(text,currency):
     else:
         flat=bool(re.search(r'\bflat\b|ফ্ল্যাট',text,re.I))
         reducing=bool(re.search(r'\breducing balance\b|\bdeclining balance\b|ক্রমহ্রাসমান',text,re.I))
-        annual=bool(re.search(r'\bannual(?:ly)?\b|per annum|per year|বার্ষিক',text,re.I))
+        annual=bool(re.search(r'\b(?:annual(?:ly)?|yearly|bochore|bosore)\b|per annum|(?:per|a) year|বার্ষিক|বছরে|বাৎসরিক',text,re.I))
         # The comparison engine supports a whole-term flat rate or an annual reducing rate.
         if flat and not reducing and not annual:terms['rate_type']='flat_per_term'
         if reducing and annual and not flat:terms['rate_type']='annual_reducing'

@@ -197,5 +197,5 @@ def build(db, business):
 
 @router.get('')
 def insights(actor=Depends(principal), db=Depends(db_connection)):
-    with owner_transaction(db, actor) as owner:
+    with owner_transaction(db, actor, write=False) as owner:
         return build(db, owner.business_id)

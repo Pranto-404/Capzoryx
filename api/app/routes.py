@@ -6,6 +6,7 @@ import sqlite3
 from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Path as ApiPath, Request
 from api.app import security as sec
+from api.app.database import expect, recognise
 from api.app.contracts import ApprovalRequest, Contract, PositiveMinor, ProposalRequest, ScenarioRequest
 from api.app.services.finance import Dataset, FinancingRequest, compare_financing, project_cashflow, snapshot
 from api.app.services.gap_fix import collection_plan
@@ -40,7 +41,9 @@ def principal(request: Request, db=Depends(db_connection)):
             from api.app.accounts import COOKIE,browser_origin
             token=request.cookies.get(COOKIE,'')
             if token and request.method not in {'GET','HEAD','OPTIONS'}:browser_origin(request)
+        if len(token)<=200:expect(db,request.method+' '+getattr(request.scope.get('route'),'path',''),hashlib.sha256(token.encode()).hexdigest())
         actor=sec.authenticate(db,token)
+        recognise(db,actor)
     except sec.PolicyError:
         claimed,edge=sec.client_keys(request)
         sec.budgets(db,[('auth-failure:'+claimed,20),('auth-failure-edge:'+edge,200)])
@@ -114,7 +117,7 @@ def cash_radar(actor=Depends(principal),db=Depends(db_connection)):
     from api.app.accounts import today_bd
     from api.app.services.radar import radar
     from api.app.receivables import customer_book
-    with sec.transaction(db):
+    with sec.reading(db):
         current = sec.recheck(db, actor)
         ds = sec.runtime_dataset(db, current.business_id)
         policy = db.execute('SELECT reserve_minor FROM security_policies WHERE business_id=?', (current.business_id,)).fetchone()

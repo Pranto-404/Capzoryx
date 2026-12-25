@@ -283,7 +283,7 @@ The hosted API can send a chat question to a model on the team's own computer (`
 
 - The computer asks the API for work over HTTPS and sends the reply back. It opens no port and needs no tunnel, and Ollama stays on the local address.
 - Each request is signed with an Ed25519 key that stays on that computer. The API holds only the public half and refuses old or repeated requests.
-- Two models share the work: Hisab-LM v3 for short questions about the owner's own figures, Gemma 3 12B for research answers and general advice.
+- Two models share the work: Hisab-LM v3 when the question asks for one of the owner's figures, Gemma 3 12B for advice, general questions and research. In our December test the small model gave wrong or empty advice, so it no longer gives any.
 - The reply passes the same checks as any other model's reply.
 - The owner's figures are sent only if the owner turned on Smart assist.
 - It works only while that computer is on and the program is running. At other times the chat uses its other models or the guide. Nothing a shop needs depends on it.
@@ -408,6 +408,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 25 Dec 2026 | Assistant tested with 414 hard questions and corrected; sums, bill order and false claims answered by code; pages open faster |
 | 14 Dec 2026 | Opens on the logo and loads faster; tidier phone layout; the last English labels translated to Bangla |
 | 13 Dec 2026 | New layout with Today first and the rest under More; shop counter, stock, goal boxes and month review; one shared reader for payment notes |
 | 13 Dec 2026 | Hisab-LM v3 replaces v2 after a 1,500-case exam; the chat gives the expected cash on a coming day and says who should pay and when |

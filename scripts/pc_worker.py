@@ -3,8 +3,8 @@
   python scripts/pc_worker.py init                     make the key once; prints the public half for CAPZORYX_PC_PUBLIC_KEY
   python scripts/pc_worker.py run                      ask the API for work until Ctrl+C
 
-Two models share the work. Hisab-LM v3 answers short questions about the owner's own figures, where it measured best. Gemma 3 12B
-writes long answers and general advice, where a small model knows too little. Both fit on a 16 GB card together.
+Two models share the work. Hisab-LM v3 answers "how much" questions about the owner's own figures, where it measured best. Gemma 3
+12B writes long answers and advice, where a small model knows too little. Both fit on a 16 GB card together.
 """
 import argparse
 import base64
@@ -21,6 +21,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.app.chat.prompts import FACTS_HEADER  # noqa: E402
+from api.app.chat.understand import wants_figure  # noqa: E402
 
 KEY = Path.home() / '.capzoryx' / 'pc-worker.key'
 API = 'https://capzoryx-staging-api.onrender.com'
@@ -43,8 +44,9 @@ def send(client, key, api, path, data):
 
 
 def choose(job, model, large):
-    """The small model for a short question with the owner's figures, the large one for the rest."""
-    return model if job['max_tokens'] <= 600 and FACTS_HEADER in job['messages'][0]['content'] else large
+    """The small model for a "how much" question with the owner's figures, the large one for advice and everything else."""
+    asked = job['messages'][-1]['content']
+    return model if job['max_tokens'] <= 600 and FACTS_HEADER in job['messages'][0]['content'] and wants_figure(asked) else large
 
 
 def generate(client, model, job):
