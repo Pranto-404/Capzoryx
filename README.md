@@ -108,7 +108,7 @@ Each promise in the submitted idea document, and where it is implemented.
   - The idea named Gemini Flash-Lite for photos. Free Gemini may keep what it is sent, so business records go only to
     the configured private provider.
   - The phone reads a photo first (Tesseract, offline).
-  - A free vision model (Groq Llama 4, then Gemini) is used only when the owner agrees for that photo.
+  - A free vision model (Qwen on Groq, then Gemini) is used only when the owner agrees for that photo.
   - The second checking pass and the arithmetic check are in `assist._scan_issues`.
 - **Voice.**
   - Voice uses Whisper large-v3, a dedicated multilingual speech model that supports Bangla (Groq, then Gemini, then

@@ -334,29 +334,44 @@ def _read_photo(db, business, image, today, previous=None, issues=None, free_ok=
     return cloud.parse_json_object(reply)
 
 
-VISION_MODELS = (('groq', ('meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct')),
-                 ('gemini', ('gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest')))
+# Providers retire models without notice: both Llama 4 names stopped in 2026 and every photo failed. Check these before a demo.
+VISION_MODELS = (('groq', ('qwen/qwen3.8-27b',)),
+                 ('gemini', ('gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite')))
+VISION_SECONDS = 50  # for all tries on one reading; the app itself waits 90 seconds
 
 
-def free_vision(messages, max_tokens=900, timeout=30):
-    """The first free vision model that answers with text: Groq Llama 4 (Scout, then Maverick), then Gemini."""
+def free_vision(messages, max_tokens=900, timeout=25):
+    """The first free vision model that answers with text: Qwen on Groq, then Gemini Flash."""
     import httpx
+    import logging
+    import time
     from api.app.chat import llm
+    end = time.monotonic() + VISION_SECONDS
+    def failed(why):
+        logging.getLogger('uvicorn.error').info('photo model failed: %s %s', model, why)  # the reason only, never the photo or its text
     for name, models in VISION_MODELS:
         provider = next((p for p in llm.PROVIDERS if p.name == name), None)
         if provider is None or not provider.key:
             continue
         for model in models:
-            payload = {'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens,
-                       'response_format': {'type': 'json_object'}}
+            left = end - time.monotonic()
+            if left < 3:
+                raise ProviderError('AI_PROVIDER_UNAVAILABLE')
+            # Gemini counts its hidden thinking against the limit; Qwen can switch thinking off.
+            payload = {'model': model, 'messages': messages, 'temperature': 0, 'max_tokens': max_tokens if name == 'groq' else 3 * max_tokens,
+                       'response_format': {'type': 'json_object'}, **({'reasoning_effort': 'none'} if name == 'groq' else {})}
             try:
-                with httpx.Client(transport=VISION_TRANSPORT, trust_env=False, follow_redirects=False, timeout=timeout) as client:
+                with httpx.Client(transport=VISION_TRANSPORT, trust_env=False, follow_redirects=False, timeout=min(timeout, left)) as client:
                     response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
-                    if response.status_code == 400:  # a model without JSON mode
+                    if response.status_code == 400:  # a model without JSON mode or that switch
                         payload.pop('response_format')
+                        payload.pop('reasoning_effort', None)
                         response = client.post(provider.url + '/chat/completions', json=payload, headers={'Authorization': 'Bearer ' + provider.key})
-            except httpx.HTTPError:
+            except httpx.HTTPError as error:
+                failed(type(error).__name__)
                 continue
+            if response.status_code != 200:
+                failed(response.status_code)
             if response.status_code == 429:
                 break  # this provider's free quota is used up: try the next provider
             if response.status_code != 200:
@@ -367,8 +382,10 @@ def free_vision(messages, max_tokens=900, timeout=30):
                 continue
             if isinstance(content, list):
                 content = ''.join(part.get('text', '') for part in content if isinstance(part, dict))
-            if content:
+            content = re.sub(r'<think>.*?</think>', '', content or '', flags=re.S)
+            if '{' in content:  # words with no reading in them: let the next model try
                 return content
+            failed('no reading')
     raise ProviderError('AI_PROVIDER_UNAVAILABLE')
 
 

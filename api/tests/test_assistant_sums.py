@@ -45,6 +45,18 @@ def test_what_is_left_after_payments(asked):
         assert left in asked(text), text
 
 
+def test_money_in_and_out_named_only_by_its_sum(asked):
+    """On the live site "If I take 20,000 for home, how much cash is left?" got today's balance back unchanged."""
+    for text, left in (('If I take 20,000 for home, how much cash is left?', '128400'), ('If I withdraw 20,000 for my family, what is my balance?', '128400'),
+                       ('বাসার জন্য ২০ হাজার নিলে হাতে কত নগদ থাকবে?', '128400'), ('If a customer pays me 25,000 today how much cash will I have?', '173400'),
+                       ('customer 25000 dile cash koto hobe?', '173400'), ('bhai ke 30 hajar dile hate koto thakbe?', '118400'),
+                       ('If I take 20,000 for home and 5,000 for rent how much is left?', '123400'), ('how much cash is left after paying 10,000 for electricity?', '138400'),
+                       ('If Karim pays 2 lakh and I take 30,000 for home, how much cash is left?', '318400'),
+                       ('if I sell 10 panjabi how much cash will I have?', '157400'), ('If I buy 20 sarees at 1,800 how much cash is left?', '112400')):
+        assert left in asked(text), (text, asked(text))
+    assert asked('how much cash is left?').count('148400') == 1
+
+
 def test_product_sums(asked):
     for text, figure in (('panjabi 850 te dile lav koto?', '200'), ('How many panjabis to cover this month rent?', '100 Panjabi'),
                          ('how many sarees must I sell to pay both my workers?', '45 Saree'), ('Padma 50% discount dile koto dite hobe', '210000'),
@@ -96,6 +108,12 @@ def test_reply_checks():
     assert llm.fits('A 5% discount is ৳30,000, so Karim pays ৳570,000.', 'Karim owes ৳600,000.', 'Should I give 5% discount to Karim?')
     assert not llm.fits('A 5% discount is ৳45,000.', 'Karim owes ৳600,000.', 'Should I give 5% discount to Karim?')
     assert llm.renumbered('1. a\n3. b\n## Next\n২. ক') == '1. a\n2. b\n## Next\n১. ক'
+
+
+def test_a_source_mark_without_a_name_is_removed():
+    assert llm.clean('স্টক দুই ধাপে কিনুন। (সূত্র [1])') == 'স্টক দুই ধাপে কিনুন।'
+    assert llm.clean('Call first (source: [2]).') == 'Call first.'
+    assert llm.clean('Call first. (Source: Getting paid sooner)') == 'Call first. (Source: Getting paid sooner)'
 
 
 def test_an_earlier_question_is_not_answered_again(monkeypatch):
