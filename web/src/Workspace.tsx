@@ -235,10 +235,11 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
   // Owners without a finished business profile get the setup wizard once per session; "Finish later" keeps a banner instead.
   const laterKey='capzoryx-setup-later:'+session.business_id;
   const [setup,setSetup]=useState<{step:number;completed:boolean;open:boolean}|null>(null);
+  const [answering]=useState(()=>!!storedShareCode());  // here to answer a bank's request: setup must not open over that form
   useEffect(()=>{
     if(session.role!=='owner')return;
     let later=false;try{later=sessionStorage.getItem(laterKey)==='1';}catch{/* optional */}
-    void request<{step:number;completed:boolean}>('/business').then(v=>setSetup({step:v.step,completed:v.completed,open:!v.completed&&!later})).catch(()=>undefined);
+    void request<{step:number;completed:boolean}>('/business').then(v=>setSetup({step:v.step,completed:v.completed,open:!v.completed&&!later&&!answering})).catch(()=>undefined);
   },[session.business_id,session.role]);// eslint-disable-line react-hooks/exhaustive-deps
   const setupLater=()=>{try{sessionStorage.setItem(laterKey,'1');}catch{/* optional */}setSetup(s=>s&&{...s,open:false});};
   const actionLock=useRef(false);

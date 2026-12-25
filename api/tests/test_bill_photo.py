@@ -157,3 +157,14 @@ def test_a_misread_digit_in_the_total_is_caught_by_the_lines():
     right, wrong = (dict(kind='invoice', vendor='Karim Store', date='2026-12-23', confidence=.95, total=t, line_items=lines) for t in ('7430', '7400'))
     assert 'ITEMS_DO_NOT_ADD_UP' in assist._scan_issues(wrong) and 'ITEMS_DO_NOT_ADD_UP' not in assist._scan_issues(right)
     assert assist._best(wrong, [right]) == assist._best(right, [wrong]) == assist._best(wrong, [right, wrong]) == (right, True)
+
+
+def test_lines_bent_to_fit_a_misread_total_do_not_win():
+    """Live on 26 Dec 2026 a handwritten ৭৪৩০ came back as 9,830, with nothing said about the lines. 60 kg at 38 is 2,280, not 2,680."""
+    def reading(total, sugar, flour):
+        lines = [dict(name='Sugar', amount=sugar), dict(name='Flour', quantity='60', rate='38', amount=flour), dict(name='Salt', amount='900')]
+        return dict(kind='invoice', vendor='Karim Store', date='2026-12-23', confidence=.95, total=total, line_items=lines)
+    right, bent, slip = reading('7430', '4250', '2280'), reading('9830', '6250', '2680'), reading('9830', '4250', '2280')
+    for readings in ((bent, right), (right, bent), (bent, right, slip), (slip, bent, right)):
+        assert assist._best(readings[0], list(readings[1:])) == (right, True)
+    assert 'add up to the total' not in assist.VERIFY_SYSTEM  # asking for sums that agree invites bent figures
