@@ -51,11 +51,25 @@ function dueDate(text:string):string|null{
 
 // Labels that name the amount actually paid or owed. "Subtotal", tax and discount lines are never the total.
 const TOTAL=/(?<![a-z])(?:grand\s+total|net\s+total|total\s+paid|total\s+payable|total\s+amount|total\s+due|total\s+bill|amount\s+paid|amount\s+due|amount\s+payable|net\s+payable|payable(?:\s+amount)?|total|সর্বমোট|মোট(?:\s+(?:টাকা|বিল|প্রদেয়))?|প্রদেয়(?:\s+টাকা)?)\s*(?:paid)?\s*[:=-]?\s*(?:(?:BDT|Tk\.?|৳|USD|EUR|GBP|[$€£])\s*)?([\d,]+(?:\.\d{1,2})?)(?![\d,])/gi;
+/** Do the lines above the total add up to it? If not, a digit was probably misread: a live test read 23,395 as 23,305. */
+export function linesMakeTotal(text:string,amount:number,currency:string):boolean{
+  const minors:number[]=[];
+  for(const line of plainNumbers(text).split('\n')){
+    const last=line.match(/([\d,]+(?:\.\d{1,2})?)\D*$/)?.[1];
+    let minor=0;try{minor=last?parseMinor(last.replaceAll(',',''),currency):0;}catch{continue;}
+    if(!minor)continue;
+    if(minor===amount)for(let i=minors.length-1,sum=0;i>=0&&sum<amount;i--){sum+=minors[i];if(sum===amount)return true;}
+    minors.push(minor);
+  }
+  return false;
+}
 const SUB=/(?:sub\s*-?\s*total|vat|tax|discount|ছাড়|ভ্যাট)\s*$/i;
 
+const plainNumbers=(text:string)=>text.normalize('NFC').replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)))
+  .replace(/(\d) ?, ?(?=(?:\d{2} ?, ?)*\d{3}(?!\d))/g, '$1,');  // a photo often splits one number: "12, 850"
+
 export function draftFromBill(text:string, currency:string):Draft|null {
-  const normalized = text.normalize('NFC').replace(/[০-৯]/g, digit => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)))
-    .replace(/(\d) ?, ?(?=(?:\d{2} ?, ?)*\d{3}(?!\d))/g, '$1,');  // a photo often splits one number: "12, 850"
+  const normalized = plainNumbers(text);
   const amounts = new Map<number,number>();  // amount -> how strongly it was labelled as the total
   for (const match of normalized.matchAll(TOTAL)) {
     const before = normalized.slice(Math.max(0, match.index! - 12), match.index!);

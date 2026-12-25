@@ -231,7 +231,7 @@ The real-browser check `scripts/check_voice_batch_browser.cjs` confirmed:
 | Claim | Test | Result |
 |---|---|---|
 | "9% flat" costs about 17.7% a year | `api/tests/test_idea_claims.py` | 17.74% (1,774 bps) |
-| Bill photos become drafts | `web/test/billPhoto.test.ts` (6), `api/tests/test_bill_photo.py` | passed |
+| Bill photos become drafts | `web/test/billPhoto.test.ts` (9), `api/tests/test_bill_photo.py` | passed |
 | Business records never reach a provider that may keep them without consent | `api/tests/test_fx_assist.py::test_free_provider_cannot_receive_records_even_after_opt_in`, `api/tests/test_bill_photo.py` | passed |
 | The AI cannot pay, and injected instructions gain no authority | `api/tests/test_security_execution.py` (60), `api/tests/test_agent.py::test_injection_task_never_adds_privileged_tool`, `api/tests/test_live_evaluation.py` | passed |
 | Answers cite the books and refuse off-topic requests | `api/tests/test_ask_books.py::test_sixty_questions_figures_citations_and_off_topic` | passed |
