@@ -444,4 +444,4 @@ button > span > .ui-icon:only-child { display: block; } button > span:has(> .ui-
 @media (min-width: 761px) { :root[data-theme] .shell > aside .identity select, :root[data-theme] .shell > aside .identity > button.secondary { height: 42px; min-height: 42px; margin: 0; } }
 
 /* Bangla letters join up; spacing them out breaks words. */
-:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }
+:root[data-theme]:lang(bn) .eyebrow { letter-spacing: 0; font-family: inherit; }
