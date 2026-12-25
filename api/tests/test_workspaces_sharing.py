@@ -17,7 +17,7 @@ def test_members_invite_join_roles_remove_and_leave(world):
     created = c.post('/api/account/invitations', json={'role': 'approver', 'hours': 24})
     assert created.status_code == 201 and created.json()['expires_in_seconds'] == 86400
     assert c.post('/api/account/invitations', json={'role': 'owner'}).status_code == 422
-    assert c.post('/api/account/invitations', json={'role': 'viewer', 'hours': 500}).status_code == 422
+    assert c.post('/api/account/invitations', json={'role': 'viewer', 'hours': 721}).status_code == 422
     listing = c.get('/api/account/members').json()
     assert [m['role'] for m in listing['members']] == ['owner'] and listing['members'][0]['display_name'] == 'Owner Person' and len(listing['invitations']) == 1
     code = created.json()['code']
@@ -151,3 +151,9 @@ def test_invitation_preview_names_inviter_without_signing_in(world):
     assert seen.json() == {'workspace_name': 'Rahim Traders', 'role': 'viewer', 'invited_by': 'Rahim Uddin', 'simulation_only': True}
     assert c.post('/api/invitations/preview', json={'code': 'x' * 30}).status_code == 404
     assert c.post('/api/invitations/preview', json={'code': 'short'}).status_code == 422
+
+
+def test_an_invitation_can_last_up_to_thirty_days(world):  # noqa: F811
+    c, _ = world
+    signup(c, 'share_month')
+    assert c.post('/api/account/invitations', json={'role': 'viewer', 'hours': 720}).json()['expires_in_seconds'] == 30 * 86400

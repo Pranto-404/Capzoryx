@@ -13,6 +13,11 @@ from api.tests.test_accounts import signup, world  # noqa: F401
 TODAY = date(2026, 11, 24)  # a Tuesday
 
 
+@pytest.fixture(autouse=True)
+def no_resting_speech_models(monkeypatch):
+    monkeypatch.setattr(vb, '_speech_rest', {})
+
+
 @pytest.mark.parametrize('text,amount', [
     ('rent 5000 dilam', 5000), ('৫০০০ টাকা ভাড়া', 5000), ('dui hajar pachsho taka', 2500), ('দুই হাজার পাঁচশো টাকা', 2500),
     ('দেড় হাজার', 1500), ('arai hajar', 2500), ('sare tin hajar', 3500), ('2.5k', 2500), ('1,20,000 taka', 120000),
@@ -123,10 +128,10 @@ def test_uncertain_bangla_audio_uses_a_second_provider_and_preserves_audio_forma
     monkeypatch.setenv('CAPZORYX_CHAT_GROQ_KEY', 'gsk_test')
     monkeypatch.setenv('CAPZORYX_CHAT_GEMINI_KEY', 'gm_test')
     assert vb.transcribe(b'x' * 2000, 'audio/wav', 'bn', 'বাংলা')[0] == 'রফিককে দুশো টাকা দিলাম।'
-    assert calls == ['api.groq.com', 'generativelanguage.googleapis.com']
+    assert calls[0] == 'api.groq.com' and set(calls[1:]) == {'generativelanguage.googleapis.com'}
     calls.clear()
     assert vb.transcribe(b'x' * 2000, 'audio/wav', 'bn', 'বাংলা', alternate=True)[0] == 'রফিককে দুশো টাকা দিলাম।'
-    assert calls == ['generativelanguage.googleapis.com']
+    assert calls and set(calls) == {'generativelanguage.googleapis.com'}
 
 
 @pytest.mark.parametrize('variant,expected', [
@@ -313,7 +318,7 @@ def test_speech_draft_holds_unreadable_partial_amounts_for_manual_review():
     note = 'করিম থেকে একসো কুডি তাকা পেলাম। আশাকে দুশো তলিষ তাকা দিলাম। হাসান থেকে চারসো আসিতা কা পেলাম।'
     drafts, _, _ = vb.split_note(note, TODAY, 'BDT', 2, use_ai=False, source='speech')
     assert [draft['amount_minor'] for draft in drafts] == [12000, 0, 0]
-    assert all(draft['needs_review'] for draft in drafts)
+    assert [draft['needs_review'] for draft in drafts] == [False, True, True]  # a clear amount is ready, a misheard one waits
     assert 'Part of the amount is unclear. Enter the amount you heard.' in drafts[1]['warnings']
 
 
@@ -470,3 +475,119 @@ def test_the_rest_a_customer_owes_is_not_the_owners_bill():
     drafts, dropped = vb.checked_drafts(vb.rule_entries(text), text, TODAY, 'BDT', 2, from_rules=True)
     assert [(d['entry_type'], d['amount_minor']) for d in drafts] == [('income', 200000)]
     assert [d['reason'] for d in dropped] == ['PLANNED']
+
+
+# ---------- goods on credit, spelling of what was heard, customers' dues ----------
+NIGHT = date(2026, 12, 26)
+SAID_BY_THE_OWNER = 'আমি 500 টাকা রহিমকে দিলাম গতকালকে, এবং রহিম বিল্ডার থেকে আমার কাছে 5,000 টাকার একটি মাল এসেছে। এইটা আমাকে দিতে হবে তাকে 28 ডিসেম্বর।'
+
+
+@pytest.mark.parametrize('note', [
+    SAID_BY_THE_OWNER,
+    'আমি ৫০০ টাকা রহিমকে দিলাম গতকালকে এবং রহিম বিল্ডার থেকে আমার কাছে ৫০০০ টাকার একটি মাল এসেছে এইটা আমাকে দিতে হবে তাকে ২৮ ডিসেম্বর',
+    'আমি পাঁচশ টাকা রহিমকে দিলাম গতকালকে এবং রহিম বিল্ডার থেকে আমার কাছে পাঁচ হাজার টাকার একটি মাল এসেছে। এটা আমাকে দিতে হবে তাকে আঠাশে ডিসেম্বর।',
+    'ami 500 taka rahim ke dilam gotokal, ebong rahim builder theke amar kache 5000 takar mal esheche. eita amake dite hobe 28 december',
+    'Yesterday I gave Rahim 500 taka, and goods worth 5000 taka came from Rahim Builders. I have to pay him on 28 December.'])
+def test_goods_that_came_and_the_day_they_must_be_paid_make_one_bill(note):
+    drafts, dropped, _ = vb.split_note(note, NIGHT, 'BDT', 2, use_ai=False, source='speech')
+    assert dropped == [] and not any(d['needs_review'] for d in drafts)
+    paid, bill = drafts
+    assert (paid['entry_type'], paid['amount_minor'], paid['effective_on']) == ('expense', 50000, '2026-12-25')
+    assert (bill['entry_type'], bill['amount_minor'], bill['due_on']) == ('bill', 500000, '2026-12-28')
+    assert paid['party'].lower() in ('রহিম', 'rahim') and bill['vendor_name'].lower() in ('রহিম বিল্ডার', 'rahim builder', 'rahim builders')
+
+
+@pytest.mark.parametrize('note, amount, due', [
+    ('করিম সাপ্লায়ার থেকে ১২ হাজার টাকার মাল আনলাম, টাকা দিব ৩০ তারিখ', 1200000, '2026-12-30'),
+    ('রহিম ট্রেডার্স থেকে ৫০০০ টাকার চাল বাকিতে কিনলাম, আগামী সপ্তাহে দিব', 500000, '2027-01-02'),
+    ('ঢাকা প্যাকেজিং থেকে ৩৫ হাজার টাকার মাল আনলাম, টাকা দিতে হবে পাঁচ দিন পরে', 3500000, '2026-12-31')])
+def test_a_promise_after_the_goods_sets_the_due_day(note, amount, due):
+    drafts, _, _ = vb.split_note(note, NIGHT, 'BDT', 2, use_ai=False)
+    assert [(d['entry_type'], d['amount_minor'], d['due_on'], d['effective_on']) for d in drafts] == [('bill', amount, due, '2026-12-26')]
+
+
+def test_goods_with_no_word_about_payment_wait_for_the_owner():
+    drafts, _, _ = vb.split_note('রহিম বিল্ডার থেকে ৫০০০ টাকার মাল এসেছে', NIGHT, 'BDT', 2, use_ai=False)
+    assert drafts[0]['entry_type'] == 'bill' and drafts[0]['needs_review']
+    drafts, _, _ = vb.split_note('৫০০০ টাকার মাল কিনলাম', NIGHT, 'BDT', 2, use_ai=False)
+    assert drafts[0]['entry_type'] == 'expense' and not drafts[0]['needs_review']
+
+
+@pytest.mark.parametrize('words, day', [
+    ('২৮ ডিসেম্বর', '2026-12-28'), ('১ জানুয়ারি', '2027-01-01'), ('২০ ডিসেম্বরে', '2027-12-20'), ('৩০ তারিখে', '2026-12-30'), ('৫ তারিখ', '2027-01-05'),
+    ('শুক্রবার', '2027-01-01'), ('শনিবার', '2027-01-02'), ('আগামীকাল', '2026-12-27'), ('পরশু', '2026-12-28'), ('next week', '2027-01-02'),
+    ('10 din pore', '2027-01-05'), ('মাসের শেষে', '2026-12-31'), ('তিরিশ তারিখে', '2026-12-30'), ('মাল', None)])
+def test_due_days_are_never_in_the_past(words, day):
+    found = vb.due_day(words, NIGHT)
+    assert (found and found.isoformat()) == day
+
+
+@pytest.mark.parametrize('heard, meant', [
+    ('পাছ হাজার টাকার একটি মাল এশেছে', 'পাঁচ হাজার টাকার একটি মাল এসেছে'), ('সাডে বারো হাজার টাকা', 'সাড়ে বারো হাজার টাকা'),
+    ('আঠারো স পনচাস টাকা', 'আঠারো শ পঞ্চাশ টাকা'), ('দেদ হাজাট টাকা', 'দেড় হাজার টাকা'), ('পোয়েত্রিশ হাজার তাকার মাল', 'পঁয়ত্রিশ হাজার টাকার মাল'),
+    # Real words that only sound like a number or like taka stay as they are.
+    ('থাকা খাওয়া ৫০০ টাকা', 'থাকা খাওয়া ৫০০ টাকা'), ('সার কিনলাম ২০০ টাকার', 'সার কিনলাম ২০০ টাকার'), ('পাশ থেকে মাছ কিনলাম', 'পাশ থেকে মাছ কিনলাম')])
+def test_misheard_spelling_is_mended_without_changing_other_words(heard, meant):
+    import unicodedata
+    assert vb.mend(heard) == unicodedata.normalize('NFC', meant)
+
+
+def test_a_misheard_amount_is_kept_for_the_owner_to_fill_in():
+    drafts, _, _ = vb.split_note('ঢাকা প্যাকেজিং থেকে তেশো টাকার মাল আনলাম', NIGHT, 'BDT', 2, use_ai=False, source='speech')
+    assert [(d['amount_minor'], d['needs_review']) for d in drafts] == [(0, True)]
+    drafts, _, _ = vb.split_note('রহিমকে পাঁচ টাকা দিলাম', NIGHT, 'BDT', 2, use_ai=False, source='speech')
+    assert drafts[0]['needs_review'] and 'This amount is very small. Check it against the recording.' in drafts[0]['warnings']
+
+
+def test_what_a_customer_owes_is_offered_as_a_due_and_not_as_cash():
+    def dues(note):
+        assert not any(d['entry_type'] in ('expense', 'bill') for d in vb.split_note(note, NIGHT, 'BDT', 2, use_ai=False)[0])
+        return [(d['name'], d['amount_minor'], d['due_on']) for d in vb.customer_dues(note, NIGHT, 2)]
+    assert dues('সালমা ৮০০ টাকা বাকিতে নিয়েছে, ১ জানুয়ারি দিবে') == [('সালমা', 80000, '2027-01-01')]
+    assert dues('করিম ভাই আমার থেকে তেইশশো টাকার মাল বাকিতে নিছে, বলছে শুক্রবার দিবে।') == [('করিম ভাই', 230000, '2027-01-01')]
+    assert dues('করিম ভাই ২০০০ টাকা দিয়ে গেল, আর ১৫০০ বাকি') == [('করিম ভাই', 150000, '2027-01-02')]
+    assert dues('Salma took goods on credit 800 taka, she will pay on 1 January') == [('Salma', 80000, '2027-01-01')]
+    assert vb.customer_dues('রহিমকে ৫০০ টাকা দিলাম', NIGHT, 2) == []
+
+
+def test_google_speech_model_is_asked_first_and_its_failure_is_remembered(monkeypatch):
+    seen = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        seen.append((request.url.path, body.get('model')))
+        if body.get('model') == 'gemini-transcribe-1':
+            return httpx.Response(404)
+        assert body['input'][0]['type'] == 'audio' and 'bn-BD' in body['generation_config']['transcription_config']['language_codes']
+        return httpx.Response(200, json={'steps': [{'type': 'model_output', 'content': [{'type': 'text', 'text': 'রহিমকে ৫০০ টাকা দিলাম'}]}]})
+    monkeypatch.setattr(vb, 'TRANSPORT', httpx.MockTransport(handle))
+    monkeypatch.setattr(vb, '_speech_rest', {})
+    monkeypatch.setenv('CAPZORYX_CHAT_GEMINI_KEY', 'gm_test')
+    for _ in range(2):
+        text, model = vb.gemini_transcript(b'x' * 2000, 'audio/webm;codecs=opus', 'bn', 'রহিম', vb.time.monotonic() + 30)
+        assert (text, model) == ('রহিমকে ৫০০ টাকা দিলাম', 'gemini-3.5-transcribe')
+    assert [model for _, model in seen] == ['gemini-transcribe-1', 'gemini-3.5-transcribe', 'gemini-3.5-transcribe']
+
+
+def test_payments_two_models_heard_are_confirmed_one_by_one():
+    chosen = 'আজ ভাড়া ৫০০০ টাকা দিলাম, নাস্তা ৬০ টাকা দিলাম'
+    other = 'আজ ভাড়া ৫০০০ টাকা দিলাম, নাস্তা ১৬০ টাকা দিলাম'
+    assert vb.confirmed_amounts(chosen, [other], 'BDT', NIGHT) == [['expense', 500000]]
+    assert vb.confirmed_amounts(chosen, [], 'BDT', NIGHT) == []
+
+
+def test_two_models_that_heard_the_same_money_outvote_the_third(monkeypatch):
+    heard = {vb.WHISPER_MODELS[0]: 'রহিমকে ৫০০ টাকা দিলাম', vb.WHISPER_MODELS[1]: 'রহিমকে পাঁচশ টাকা দিলাম'}
+    monkeypatch.setattr(vb, 'whisper', lambda *args, models: (heard[models[0]], models[0], False))
+    monkeypatch.setattr(vb, '_gemini_speech_key', lambda: 'k')
+    monkeypatch.setattr(vb, 'gemini_transcript', lambda *args: ('রহিমকে ৬০০ টাকা দিলাম', 'gemini-transcribe-1'))
+    text, model, others, agreement = vb.compare_transcriptions(b'a', 'audio/wav', 'bn', '', 'BDT', NIGHT)
+    assert (text, agreement) == ('রহিমকে ৫০০ টাকা দিলাম', 'agree') and len(others) == 2
+
+
+def test_ai_bill_takes_its_due_day_and_name_only_from_the_words(monkeypatch):
+    _ai(monkeypatch, [{'evidence': 'রহিম বিল্ডার থেকে আমার কাছে 5,000 টাকার একটি মাল এসেছে। এইটা আমাকে দিতে হবে তাকে 28 ডিসেম্বর', 'amount': 5000,
+                       'type': 'bill', 'due': '28 ডিসেম্বর', 'party': 'আকাশ স্টোর'}])
+    drafts, _, method = vb.split_note(SAID_BY_THE_OWNER, NIGHT, 'BDT', 2)
+    bill = next(d for d in drafts if d['entry_type'] == 'bill')
+    assert method == 'ai' and bill['due_on'] == '2026-12-28' and bill['vendor_name'] == 'রহিম বিল্ডার'  # the invented shop name is not used

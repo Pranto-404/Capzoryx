@@ -339,6 +339,14 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
     return ()=>{live=false;stops.forEach(stop=>stop());};
   },[smsOwner,session.business_id,session.user_id]);// eslint-disable-line react-hooks/exhaustive-deps
   const viewIn=<CurrencyControls key={currency} ready={!!snapshot}/>;
+  /** What a history line was about: the amount and the note of the record it added. */
+  const auditAmount=(kind:string,p:Record<string,unknown>)=>{
+    if(kind==='RECEIVABLE_ADDED'&&typeof p.amount_minor==='number')return ' · '+nativeMoney(p.amount_minor);
+    if(kind!=='RECORD_ADDED')return '';
+    const cash=events.find(e=>e.source_record_id===p.source_id),bill=invoices.find(i=>i.source_record_id===p.source_id);
+    if(cash)return ` · ${t(cash.direction==='inflow'?T('Money received'):T('Money paid'))} ${nativeMoney(cash.amount_minor)}${cash.note?' · '+cash.note:''}`;
+    return bill?` · ${t('Bill')} ${nativeMoney(bill.amount_minor)} · ${prettyVendor(bill.vendor_id)}`:'';
+  };
   const body=<>
       {offlineAt>0&&<p className="notice offline-data" role="status">{t('No connection. Showing your data saved on this phone at {time}. Records you add are kept on the phone and sent when you are back online.',{time:new Date(offlineAt).toLocaleString()})}</p>}
       <div aria-live="polite" role="status">{busy&&(snapshot?<p className="sync-line"><span className="sr-only">{t('Loading your latest data…')}</span></p>:<p className="notice">{t('Loading your latest data…')}</p>)}{message&&<p className="success">{message}</p>}</div>
@@ -399,24 +407,24 @@ function WorkspaceContent({token,session,logout,expired,changeSession,setCurrenc
         <BusinessSetup request={request} mode="edit" onDone={v=>setSetup(x=>x&&{...x,step:v.step,completed:v.completed})}/>
       </Suspense></LazyBoundary>}
       {tab==='Payroll'&&session.role==='owner'&&<LazyBoundary><Suspense fallback={<section className="panel" role="status">{t('Loading payroll…')}</section>}><Payroll request={request} onChanged={()=>void refresh()}/></Suspense></LazyBoundary>}
-      {/* Alerts and Passport have their own pages; on a phone Activity does not repeat them. */}
-      {(tab==='Alerts'||tab==='Audit'&&!phone)&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
+      {/* Alerts tells you what needs doing; Activity is the history of what was done. Neither repeats the other. */}
+      {tab==='Alerts'&&<NotificationInbox request={request} scope={session.business_id+':'+session.user_id} navigate={(page,kind)=>{
         if(kind==='collections_review')showDashboardDestination('Overview','agent-mode');
         else if(kind==='cash_breach')showDashboardDestination('Cash flow','collection-planner');
         else if(kind==='morning_briefing')showDashboardDestination('Overview','cash-briefing');
         else tourNavigate(page);
       }}/>}
-      {(tab==='Passport'||tab==='Audit'&&!phone) && session.role==='owner' && <PassportManager request={request}/>}
+      {tab==='Passport' && session.role==='owner' && <PassportManager request={request}/>}
       {tab==='Audit'&&<Panel title={t('Everything that happened')}>
         {audit?<><p className={audit.chain_verified?'success':'error'}>{audit.chain_verified?t('History verified: nothing has been changed or removed.'):t('History could not be verified. Contact support.')}</p>
           {!audit.events.length&&<p>{t('No activity yet.')}</p>}
-          <ol className="audit-list">{audit.events.slice().reverse().map(event=>{const p=(event.payload||{}) as Record<string,unknown>;const who=event.actor_id===session.user_id?t('You'):t('A teammate');return <li key={event.event_id}><strong>{t(AUDIT_TEXT[event.kind]||'')||event.kind.replaceAll('_',' ').toLowerCase()}</strong><small>{formatTime(event.created_at)} · {who}{typeof p.note==='string'&&p.note?` · ${p.note}`:''}{event.kind==='EXECUTED'&&typeof p.cash_delta_minor==='number'?` · ${nativeMoney(Math.abs(p.cash_delta_minor))}`:''}{event.kind==='DENIED'?' · '+t('blocked by a safety rule'):''}</small>{event.kind==='CASH_CORRECTED'&&<CorrectionSummary payload={p}/>}</li>;})}</ol>
+          <ol className="audit-list">{audit.events.slice().reverse().map(event=>{const p=(event.payload||{}) as Record<string,unknown>;const who=event.actor_id===session.user_id?t('You'):t('A teammate');return <li key={event.event_id}><strong>{t(AUDIT_TEXT[event.kind]||'')||event.kind.replaceAll('_',' ').toLowerCase()}</strong><small>{formatTime(event.created_at)} · {who}{typeof p.note==='string'&&p.note?` · ${p.note}`:''}{event.kind==='EXECUTED'&&typeof p.cash_delta_minor==='number'?` · ${nativeMoney(Math.abs(p.cash_delta_minor))}`:''}{auditAmount(event.kind,p)}{event.kind==='DENIED'?' · '+t('blocked by a safety rule'):''}</small>{event.kind==='CASH_CORRECTED'&&<CorrectionSummary payload={p}/>}</li>;})}</ol>
           <details className="advanced"><summary>{t('For auditors')}</summary><p className="muted small">{t('Each entry is linked to the one before it and signed by the server, so any later change is detectable.')} {t('This is not a claim of protection from the system administrator.')}</p><button className="secondary" onClick={()=>save(new Blob([JSON.stringify(audit,null,2)],{type:'application/json'}),'capzoryx-activity-log.json')}>{t('Download the full signed log')}</button></details></>:<p>{t('Activity is unavailable. Refresh to try again.')}</p>}</Panel>}
       {tab==='Data'&&session.role==='owner'&&snapshot?.currency==='BDT'&&(nativeBuild?<PhoneSms request={request} scope={session} onAdded={()=>void refresh()}/>:androidPhone&&<GetAndroidApp/>)}
       {tab==='Data'&&<>
         {canAddRecords&&snapshot&&<div role="group" className="jump-chips" aria-label={t('Ways to add a record')}>{([['mic','voice-note-title',T('Say it'),'say'],['camera','quick-add-title',T('Photo or message'),'photo'],['pen','record-form-title',T('Fill in a form'),'form'],['download','statement-review',T('From a file'),'file']] as const).filter(x=>x[3]!=='file'||phone&&session.role==='owner').map(([icon,id,label,kind])=><button type="button" className="secondary" key={id} aria-pressed={phone?way===kind:undefined} onClick={()=>{if(phone)setWay(kind);else document.getElementById(id)?.scrollIntoView({block:'start'});}}><Icon name={icon}/>{t(label)}</button>)}</div>}
         <div className="way" hidden={other('photo')}>{session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><KhataPage request={request} session={session} onSaved={refresh}/></Suspense></LazyBoundary>}</div>
-        <div className="way" hidden={other('say')}>{canAddRecords&&snapshot&&<LazyBoundary><Suspense fallback={null}><VoiceNote request={request} revision={revision} currency={snapshot.currency} onDues={session.role==='owner'?()=>openPage('Customers'):undefined} onSaved={async()=>{await refresh();}}/></Suspense></LazyBoundary>}</div>
+        <div className="way" hidden={other('say')}>{canAddRecords&&snapshot&&<LazyBoundary><Suspense fallback={null}><VoiceNote request={request} revision={revision} currency={snapshot.currency} ownsDues={session.role==='owner'} onDues={session.role==='owner'?()=>openPage('Customers'):undefined} onSaved={async()=>{await refresh();}}/></Suspense></LazyBoundary>}</div>
         <div className="way" hidden={other('photo')}>{canAddRecords&&<QuickAdd request={request} revision={revision} profile={profile} owner={session.role==='owner'} cloudAvailable={cloudAvailable} hisabAvailable={hisabAvailable} onSaved={async()=>{await refresh();}}/>}</div>
         <div className="way" hidden={other('form')}><DataEntry events={events} session={session} revision={revision} snapshot={snapshot} busy={busy} submit={async body=>{let saved=false;await run(async()=>{await request('/workspace/records',body);saved=true;await refresh();setMessage(t('Record saved. Your balance, forecast and activity are updated.'));});if(!saved)throw new Error(t('The record was not saved. Check the message above and try again.'));}}/>
         {session.role==='owner'&&snapshot&&<LazyBoundary><Suspense fallback={null}><CashCorrections session={session} events={events} request={request} onSaved={refresh}/></Suspense></LazyBoundary>}</div>

@@ -24,8 +24,8 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
       if(route.request().method()==='GET')return route.fulfill({json:{speech:true,cloud_allowed:true,max_seconds:180,simulation_only:true}});
       const capture=route.request().postDataJSON();
       assert.equal(capture.language,'bn');
-      if(capture.mode==='primary'){
-        primary++;
+      if(capture.mode==='compare'&&!primary){
+        primary++;  // the first recording, on the Add page: the service is down
         return route.fulfill({status:503,json:{error:{code:'SPEECH_SERVICE_BUSY'}}});
       }
       if(capture.mode==='compare'){
@@ -113,10 +113,10 @@ const NOTE='Shombar dokan bhara 5000 taka dilam. Tarpor transport e 300. Budhbar
     await panel.getByRole('button',{name:/^Stop \(/}).click();
     await panel.getByText(/recording is still available to replay or retry/i).waitFor();
     await panel.getByRole('button',{name:'Try another transcription'}).click();
-    await panel.getByRole('button',{name:'Make drafts'}).click();
-    await panel.getByLabel(/^Amount/).waitFor();
+    await panel.getByLabel(/^Amount/).waitFor();  // drafts appear by themselves after a recording
     assert.equal(await panel.getByLabel(/^Amount/).inputValue(),'50.00');
-    assert.equal(await panel.locator('.batch-list input[type=checkbox]').isChecked(),false);
+    assert.equal(await panel.locator('.batch-list input[type=checkbox]').isChecked(),true);
+    await panel.getByRole('button',{name:'Save 1 records'}).waitFor();
     assert.equal(primary,1);
     assert.equal(alternate,1);
     console.log('PASS Bangla recording retained after provider failure and retried without recording again');

@@ -198,11 +198,11 @@ T = {
         'bn': 'আমি টাকা পাঠাতে পারি না। আপনি নিজে পাঠানোর পর বলবেন, যেমন “রহিমকে ৫০০০ দিলাম”, আমি এন্ট্রি করে দেব।',
     },
     'order': {
-        'en': 'I cannot approve, pay or change anything. You decide: open Bills to pay to review a bill, or Activity to correct an entry. '
+        'en': 'I cannot approve, pay or change anything. You decide: open Bills to pay to review a bill, or Add records to correct an entry. '
               'I can tell you what is due first.',
-        'bl': 'Ami kichu approve, pay ba bodlate pari na. Shiddhanto apnar: bill dekhte Bills to pay, entry thik korte Activity kholun. '
+        'bl': 'Ami kichu approve, pay ba bodlate pari na. Shiddhanto apnar: bill dekhte Bills to pay, entry thik korte Add records kholun. '
               'Kon bill age dite hobe, sheta bolte pari.',
-        'bn': 'আমি কিছু অনুমোদন, পরিশোধ বা বদলাতে পারি না। সিদ্ধান্ত আপনার: বিল দেখতে Bills to pay, এন্ট্রি ঠিক করতে Activity খুলুন। '
+        'bn': 'আমি কিছু অনুমোদন, পরিশোধ বা বদলাতে পারি না। সিদ্ধান্ত আপনার: বিল দেখতে Bills to pay, এন্ট্রি ঠিক করতে Add records খুলুন। '
               'কোন বিল আগে দিতে হবে, সেটা বলতে পারি।',
     },
     'fraud': {
