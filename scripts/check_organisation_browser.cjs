@@ -42,15 +42,14 @@ const {chromium}=require('../web/node_modules/playwright');
     const owner=await visitor(390);
     assert.equal((await owner.request.post(origin+'/api/auth/signup',{headers,data:{username:'shop_owner',password}})).status(),201);
     await owner.goto(link);
-    const later=owner.getByRole('dialog',{name:'Set up your business'}).getByRole('button',{name:'Not now'});
     const asking=owner.locator('.lender-asking');
-    await Promise.race([later.waitFor(),asking.waitFor()]);
-    if(await later.isVisible())await later.click();
     await asking.getByText('Synthetic SME Foundation asks to see your shop’s summary').waitFor();
     await asking.getByText(/Capzoryx has not checked who they are/).waitFor();
     assert.equal(new URL(owner.url()).search,'');
     const card=owner.locator('#lender-access');
     await card.getByLabel('Your shop’s name, as they know it').fill('Synthetic Grocery');
+    // The setup window must stay away: opening late, it took the keyboard while the owner was typing.
+    await owner.waitForLoadState('networkidle');assert.equal(await owner.getByRole('dialog',{name:'Set up your business'}).count(),0);
     await card.scrollIntoViewIfNeeded();await shot(owner,'4-owner-asked');assert.ok(await narrow(owner));
     await card.getByRole('button',{name:'Agree and share'}).click();
     await card.getByText(/can now see your summary/).waitFor();
