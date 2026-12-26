@@ -10,11 +10,11 @@ import {hisabDraftMessage,hisabPrivacyNote,type HisabDraftResult} from './hisabD
 import type {Draft,Profile} from './types';
 import {t,useI18n} from './i18n';
 
-type Props={request:<T>(path:string,body?:unknown)=>Promise<T>;revision:string;onSaved:()=>Promise<void>|void;profile:Profile|null;owner:boolean;cloudAvailable:boolean;hisabAvailable:boolean};
+type Props={request:<T>(path:string,body?:unknown)=>Promise<T>;revision:string;onSaved:()=>Promise<void>|void;profile:Profile|null;owner:boolean;cloudAvailable:boolean;hisabAvailable:boolean;onSettings?:()=>void};
 type OnlineRead={sentence:string;source:'hisab'|'api'};
 
 /** The fast way to add records: photograph a bill or receipt, or just type or say what happened. */
-export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,hisabAvailable}:Props){
+export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,hisabAvailable,onSettings}:Props){
   const {currency,digits}=useCurrency();
   const {code}=useI18n();
   const [photoText,setPhotoText]=useState('');
@@ -23,6 +23,7 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
   const [onlineRead,setOnlineRead]=useState<OnlineRead|null>(null);
   const [draft,setDraft]=useState<Draft|null>(null);const [preview,setPreview]=useState('');
   const [photoOnline,setPhotoOnline]=useState(false);  // offer to read this photo with a free online vision model
+  const [offerSettings,setOfferSettings]=useState(false);  // the phone was not sure and online reading is switched off
   const [unsure,setUnsure]=useState<Draft|null>(null);  // what this phone read, when the lines do not confirm its total
   const file=useRef<HTMLInputElement>(null);const gallery=useRef<HTMLInputElement>(null);
   const smart=owner&&!!profile?.smart_assist&&cloudAvailable;
@@ -34,7 +35,7 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
     (onlineRead.source==='hisab'?canUseHisab:canUseRecordApi)?onlineRead.source:null;
   function updateText(value:string){setText(value);setOnlineRead(null);}
   async function scan(f:File|undefined){
-    if(!f)return;setPhotoOnline(false);setOnlineRead(null);setHisabDraft(null);setError('');setDraft(null);setUnsure(null);setPhotoText('');setPreview('');setBusy('photo');
+    if(!f)return;setPhotoOnline(false);setOfferSettings(false);setOnlineRead(null);setHisabDraft(null);setError('');setDraft(null);setUnsure(null);setPhotoText('');setPreview('');setBusy('photo');
     try{
       const image=await prepareDocumentPhoto(f);setPreview(image);
       const {readPhotoText,draftFromBill,linesMakeTotal}=await import('./billPhoto');
@@ -42,7 +43,9 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
       setPhotoText(recognized.trim().slice(0,3000));
       const result=draftFromBill(recognized,currency);
       const online=owner&&!!profile?.smart_assist&&navigator.onLine;
-      if(result&&(!online||linesMakeTotal(recognized,result.amount_minor,currency))){setDraft(result);setPhotoOnline(online&&result.kind==='invoice');}
+      const sure=!!result&&linesMakeTotal(recognized,result.amount_minor,currency);
+      setOfferSettings(!sure&&owner&&!!profile&&!profile.smart_assist&&cloudAvailable);
+      if(result&&(!online||sure)){setDraft(result);setPhotoOnline(online&&result.kind==='invoice');}
       else if(online){setUnsure(result);setPhotoOnline(true);}
       else setError(t('No unambiguous total in the workspace currency was found. Check the photo and enter the record manually.'));
     }catch(e){setError(e instanceof Error?e.message:t('The photo could not be read.'));}
@@ -58,7 +61,7 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
     finally{setBusy('');}
   }
   async function read(){
-    if(!sentence||busy)return;setHisabDraft(null);setError('');setDraft(null);setPhotoOnline(false);setPhotoText('');setPreview('');setBusy('text');
+    if(!sentence||busy)return;setHisabDraft(null);setError('');setDraft(null);setPhotoOnline(false);setOfferSettings(false);setPhotoText('');setPreview('');setBusy('text');
     try{
       if(online==='hisab'){
         const result=await request<HisabDraftResult>('/assist/hisab',{text:sentence,consent:true,...(allowHisabBackup?{allow_api_fallback:true}:{})});
@@ -91,6 +94,8 @@ export function QuickAdd({request,revision,onSaved,profile,owner,cloudAvailable,
         <div className="actions"><button id="capture-photo" disabled={busy!==''} onClick={()=>file.current?.click()}>{busy==='photo'?t('Reading your photo…'):t('Take a photo')}</button><button className="secondary" disabled={busy!==''} onClick={()=>gallery.current?.click()}>{t('Choose from gallery')}</button></div>
         {photoText&&<details><summary>{t('Text read from the photo')}</summary><p>{photoText}</p></details>}
         {preview&&busy==='photo'&&<img className="scan-preview" src={preview} alt={t('Your photo being read')}/>}
+        {offerSettings&&busy===''&&<div className="notice small" role="status"><p>{t('This device could not read the bill for certain. Online reading is much better, but Smart assist is off. Turn it on in Settings, then choose the photo again.')}</p>
+          {onSettings&&<div className="actions"><button type="button" onClick={onSettings}>{t('Open settings')}</button></div>}</div>}
         {photoOnline&&busy===''&&<div className="notice small" role="status"><p>{draft?t('This phone can read the total but not the supplier.'):t('This phone is not sure of the total.')} {t('Read the photo with a free online AI instead? The photo is sent to Groq and Google, which may keep it; nothing is saved until you check it.')}</p>
           <div className="actions"><button onClick={()=>void readOnline()}>{t('Read online')}</button><button className="secondary" onClick={()=>{setPhotoOnline(false);if(unsure)setDraft(unsure);else if(!draft)setError(t('Enter the record by typing it below.'));}}>{t('No, I will type it')}</button></div></div>}
       </div>

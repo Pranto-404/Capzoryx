@@ -74,6 +74,7 @@ export default function KhataPage({request,session,onSaved}:{request:Request;ses
   const names=new Map(book?.customers.map(c=>[c.id,c.name||t('Customer')]));
   return <details className="panel data-entry"><summary>{t('Photograph a khata page')}</summary>
     <p className="muted">{t('The photo is read on this device. Compare each line with the original and confirm it individually. Handwriting may need correction.')}</p>
+    <p className="notice small">{t('For a single bill or receipt, use “Photograph a bill or receipt” above. This part is for a notebook page with many lines.')}</p>
     <label>{t('Khata page photo')}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
       onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void scan(file);}}/></label>
     {busy&&<p role="status">{t('Working on this page…')}</p>}
