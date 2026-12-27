@@ -1,0 +1,46 @@
+{
+  "seed": 20261228,
+  "source": "made up",
+  "shops": 600,
+  "repaid_pct_by_band": {
+    "A": {
+      "shops": 515,
+      "repaid_pct": 99.0
+    },
+    "C": {
+      "shops": 81,
+      "repaid_pct": 30.9
+    },
+    "D": {
+      "shops": 4,
+      "repaid_pct": 0.0
+    }
+  },
+  "ranking_auc": {
+    "checks_passed": 0.946,
+    "cash_in_hand_only": 0.992
+  },
+  "by_kind_of_shop": {
+    "steady": {
+      "shops": 200,
+      "offered_pct": 88.0,
+      "repaid_pct": 90.0,
+      "offered_among_those_who_repaid_pct": 97.2
+    },
+    "seasonal": {
+      "shops": 200,
+      "offered_pct": 84.5,
+      "repaid_pct": 89.5,
+      "offered_among_those_who_repaid_pct": 92.2
+    },
+    "small": {
+      "shops": 200,
+      "offered_pct": 85.0,
+      "repaid_pct": 88.0,
+      "offered_among_those_who_repaid_pct": 96.6
+    }
+  },
+  "largest_gap_points": 5.0,
+  "same_books_other_label_changed": 0,
+  "gate_passed": true
+}

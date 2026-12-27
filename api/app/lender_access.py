@@ -80,12 +80,15 @@ def create_grant(body: Grant, actor=Depends(principal), db=Depends(db_connection
 def list_grants(actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db, actor) as owner:
         rows = db.execute("""SELECT g.id,g.lender_name,g.purpose,g.scopes,g.created_at,g.expires_at,g.revoked_at,
-                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),g.reads,s.status
-                             FROM lender_grants g LEFT JOIN lender_org_shops s ON s.grant_id=g.id WHERE g.business_id=? ORDER BY g.created_at DESC,g.id LIMIT 50""",
+                                    (SELECT MAX(at) FROM lender_reads r WHERE r.grant_id=g.id),g.reads,s.status,
+                                    CASE WHEN d.decision=s.status THEN d.reasons END,CASE WHEN d.decision=s.status THEN d.at END,d.asked_again
+                             FROM lender_grants g LEFT JOIN lender_org_shops s ON s.grant_id=g.id
+                             LEFT JOIN lender_org_decisions d ON d.grant_id=g.id WHERE g.business_id=? ORDER BY g.created_at DESC,g.id LIMIT 50""",
                           (owner.business_id,)).fetchall()
     return dict(grants=[dict(id=i, lender_name=name, purpose=purpose, scopes=json.loads(scopes), created_at=created,
-                             expires_at=expires, revoked_at=revoked, last_read_at=last, reads=reads, status=status)
-                        for i, name, purpose, scopes, created, expires, revoked, last, reads, status in rows],
+                             expires_at=expires, revoked_at=revoked, last_read_at=last, reads=reads, status=status,
+                             reasons=json.loads(reasons or '[]'), decided_at=decided, asked_again=bool(again))
+                        for i, name, purpose, scopes, created, expires, revoked, last, reads, status, reasons, decided, again in rows],
                 simulation_only=True)
 
 
@@ -160,6 +163,7 @@ def answer(facts, tool):
         # Bill totals have their own switch, so they are not slipped in here when the owner left that one off.
         view = {k: v for k, v in facts['credit'].items() if k != 'obligations'}
         view['checks'] = [dict(c, figure=None) if c['check'] == 'bills_paid_on_time' else c for c in view['checks']]
+        view['to_improve'] = [dict(check=c['check']) if c['check'] == 'bills_paid_on_time' else c for c in view['to_improve']]
         return dict(base, **view)
     if tool == 'monthly_cash_flow':
         return dict(base, months=facts['months'])

@@ -4,14 +4,12 @@ import {currencyDigits} from './api';
 import {formatDate,formatTime} from './format';
 import {Brand} from './Logo';
 import {LanguagePicker,t,T,useI18n} from './i18n';
-import {instalment,judge,largestLoan,lastRecordAge,sampleShops,STALE_DAYS,type Loan,type Report,type Verdict} from './lenderDesk';
+import {CREDIT_CHECKS as CHECKS,instalment,judge,largestLoan,lastRecordAge,loanResult,sampleShops,STALE_DAYS,toImprove,type Loan,type Report,type Verdict} from './lenderDesk';
 
 /* The page a loan officer opens. Each owner's key sits after the # in the link, so it never reaches a server log; it is taken out
    of the address bar at once and kept only in this tab's memory, unless the officer asks this computer to remember the list. */
 type Shop={id:string;name:string;key?:string;report?:Report;error?:string};
 const KEY=/^czl_[A-Za-z0-9_-]{43}$/;
-const CHECKS:Record<string,string>={steady_receipts:T('Money coming in is steady from month to month'),positive_surplus:T('An average month brings in more than it spends'),
-  few_loss_months:T('At most one full month spent more than it took in'),no_shortfall_30d:T('Cash stays above the owner’s reserve for the next 30 days'),bills_paid_on_time:T('Overdue supplier bills are small')};
 const BANDS:Record<string,string>={A:T('Passes every check'),B:T('Passes four of five checks'),C:T('Passes two or three of five checks'),D:T('Passes one check or none'),N:T('Fewer than three full months of records, so no band yet')};
 
 // React may throw a first render away while the language file loads, so the address is only read here and cleared after mounting.
@@ -130,10 +128,25 @@ export default function LenderView({organisation:org}:{organisation?:Organisatio
               <td>{s.report?<button type="button" className="secondary small" onClick={()=>show(s.id)} aria-label={t('Open the report of {name}',{name:s.name})}>{t('Open report')}</button>:!org&&<button type="button" className="secondary small" onClick={()=>forget(s)}>{t('Remove')}</button>}</td></tr>;})}</tbody></table></div>
         <details><summary>{t('How the answers are worked out')}</summary><ul>{ORDER.map(v=><li key={v}><b>{t(VERDICTS[v][0])}:</b> {t(VERDICTS[v][1])}</li>)}</ul>
           <p className="small muted">{t('The safe instalment is 40% of the average monthly surplus over the full months on record. The loan is repaid in equal monthly instalments on a reducing balance.')}</p></details>
+        {valid&&<LoanSum loan={loan} fits={count('fits')} money={money}/>}
         <p className="small muted lender-note">{t('This desk sorts shops for a first look. It is not a credit score or a lending decision. Compare with bank statements and your own checks before you lend.')}</p></section>}
       {org?.foot}
     </>}
   </main>;
+}
+
+/** Is a loan this small worth making? The lender types its own costs; nothing is filled in for them. */
+function LoanSum({loan,fits,money}:{loan:Loan;fits:number;money:(minor:number)=>string}){
+  const {code}=useI18n();const [funds,setFunds]=useState('');const [cost,setCost]=useState('');const [loss,setLoss]=useState('');
+  const num=(v:string)=>/^\d+(\.\d+)?$/.test(v.trim())?Number(v):NaN,values={funds:num(funds),cost_minor:Math.round(num(cost)*100),loss:num(loss)};
+  const ok=values.funds<=100&&values.loss<=100&&values.cost_minor<=1e11,r=ok?loanResult(loan,values):null;
+  const row=(label:string,minor:number)=><div><dt>{label}</dt><dd className={minor<0?'negative':undefined}>{money(minor)}</dd></div>;
+  return <details className="desk-sum"><summary>{t('What would one such loan leave us?')}</summary><p className="small muted">{t('Type your own figures. Capzoryx does not know them and does not guess.')}</p>
+    <div className="desk-loan"><label>{t('Your cost of money (% a year)')}<input inputMode="decimal" value={funds} onChange={e=>setFunds(e.target.value)}/></label>
+      <label>{t('Cost to check and serve one loan (BDT)')}<input inputMode="decimal" value={cost} onChange={e=>setCost(e.target.value)}/></label>
+      <label>{t('Money you expect to lose (% of the loan)')}<input inputMode="decimal" value={loss} onChange={e=>setLoss(e.target.value)}/></label></div>
+    {r&&<><dl className="lender-figures">{row(t('Interest you earn'),r.interest_minor)}{row(t('Cost of the money'),-r.funds_minor)}{row(t('Checking and serving'),-r.cost_minor)}{row(t('Expected loss'),-r.loss_minor)}{row(t('Left from one loan'),r.left_minor)}{fits>0&&row(t('Left from the {n} shops that fit',{n:new Intl.NumberFormat(code).format(fits)}),r.left_minor*fits)}</dl>
+      <p>{r.break_even_loss>0?t('It stops paying when more than {pct}% of the loan is lost.',{pct:new Intl.NumberFormat(code,{maximumFractionDigits:1}).format(r.break_even_loss)}):t('It loses money even if every shop repays.')}</p></>}</details>;
 }
 
 function ReportPanels({report,code}:{report:Report;code:string}){
@@ -151,6 +164,7 @@ function ReportPanels({report,code}:{report:Report;code:string}){
     {c&&<section className="panel"><div className="lender-band"><b aria-hidden="true" data-band={c.band}>{c.band}</b><div><h2>{t('Screening band {band}',{band:c.band})}</h2><p>{t(BANDS[c.band]??'')}</p></div></div>
       <ul className="lender-checks">{c.checks.map(x=><li key={x.check} className={x.passed?'ok':early(x.check)?undefined:'no'}><b>{x.passed?t('Yes'):early(x.check)?t('Not yet'):t('No')}</b><span>{t(CHECKS[x.check]??x.rule)}</span></li>)}</ul>
       <dl className="lender-figures">{pair(t('Average money in per month'),average(c.average_monthly_receipts_minor))}{pair(t('Average money out per month'),average(c.average_monthly_expenses_minor))}{pair(t('Average left over per month'),average(c.average_monthly_surplus_minor),c.average_monthly_surplus_minor<0)}{pair(t('Instalment the cash flow can carry'),c.suggested_max_instalment_minor===null?t('Not enough history'):money(c.suggested_max_instalment_minor))}{pair(t('Balance in the records'),money(c.balance_minor),c.balance_minor<0)}{pair(t('Lowest point in the next 30 days, without customer dues'),money(c.forecast_30d.minimum_balance_minor),c.forecast_30d.minimum_balance_minor<0)}</dl>
+      {!!c.to_improve?.length&&<details><summary>{t('What would change the answer')}</summary><ul>{c.to_improve.map(x=><li key={x.check}>{toImprove(x,money)}</li>)}</ul></details>}
       {c.band!=='N'&&<p className="small muted">{t('The instalment figure is 40% of the average monthly surplus over {n} full months.',{n:c.full_months})}</p>}</section>}
     {m&&<section className="panel"><h2>{t('Money in and out by month')}</h2>
       <div className="table-wrap"><table className="lender-months"><thead><tr><th>{t('Month')}</th><th>{t('Money in')}</th><th>{t('Money out')}</th><th>{t('Left over')}</th></tr></thead>

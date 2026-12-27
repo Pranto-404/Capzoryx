@@ -6,15 +6,16 @@ import {formatDate,formatTime} from './format';
 import {Icon} from './Icon';
 import {Brand} from './Logo';
 import {LanguagePicker,t,T,useI18n} from './i18n';
-import {ORGANISATION_KINDS} from './lenderDesk';
+import {DECLINE_REASONS,ORGANISATION_KINDS} from './lenderDesk';
 import LenderView from './LenderView';
 import {forgetAll} from './offlineCache';
 import {noteSignedIn} from './warm';
 import type {Report} from './lenderDesk';
 import type {Session} from './types';
+import './fin.css';
 
 /* The door for banks and SME foundations. Signing in here opens no shop's books: the desk lists only shops whose owner agreed. */
-type Shop={id:string;name:string;status:Status;shared_at:number;expires_at:number};
+type Shop={id:string;name:string;status:Status;reasons:string[];asked_again:boolean;shared_at:number;expires_at:number};
 type Organisation={name:string;kind:string;role:'admin'|'officer';two_step_required:boolean;two_step_on:boolean;shop_limit:number;share_code?:string;shops?:Shop[];
   members?:{username:string;role:string;two_step:boolean}[];log?:{at:number;username:string;action:string;detail:string}[]};
 type Status='new'|'reviewing'|'agreed'|'declined';
@@ -68,8 +69,8 @@ export default function PartnerPage(){
   const top=<>{recovery&&<RecoveryNotice code={recovery} done={()=>setRecovery('')}/>}{error&&<p className="error banner" role="alert">{error}</p>}</>;
   if(org?.shops)return <>{top}<LenderView organisation={{shops:org.shops,bar,
     load:id=>accountRequest<Report>('/organisation/shops/'+id),
-    label:id=>{const s=org.shops!.find(x=>x.id===id);return s?t(STATUS[s.status]):'';},
-    control:id=>{const s=org.shops!.find(x=>x.id===id);return s&&<label className="partner-status">{t('Where this request stands. The owner sees this.')}<select value={s.status} onChange={e=>void act('/shops/'+id+'/status',{status:e.target.value})}>{(Object.keys(STATUS) as Status[]).map(x=><option key={x} value={x}>{t(STATUS[x])}</option>)}</select></label>;},
+    label:id=>{const s=org.shops!.find(x=>x.id===id);return s?t(STATUS[s.status])+(s.asked_again&&s.status==='new'?' · '+t('asked to look again'):''):'';},
+    control:id=>{const s=org.shops!.find(x=>x.id===id);return s&&<Decision key={s.id+s.status} shop={s} act={act}/>;},
     head:<OrganisationHead org={org} act={act}/>,foot:org.role==='admin'?<Team org={org} act={act} reload={load}/>:<Leave org={org} act={act}/>}}/></>;
   return <main className="lender-page"><header><Brand/><div className="partner-bar"><LanguagePicker compact id="partner-language"/>{bar}</div></header>{top}
     {org===undefined?!error&&<p role="status">{t('Loading…')}</p>
@@ -79,6 +80,20 @@ export default function PartnerPage(){
         <div className="actions"><button type="button" onClick={()=>void act('/join',{code:team}).then(()=>{dropTeamCode();setTeam('');})}>{t('Join the team')}</button><button type="button" className="secondary" onClick={()=>{dropTeamCode();setTeam('');}}>{t('Not now')}</button></div></section>
       :<NewOrganisation act={act}/>}
   </main>;
+}
+
+/** The program sorts; a person decides. A yes or a no needs that said out loud, and a no needs reasons the owner can read. */
+function Decision({shop,act}:{shop:Shop;act:(path:string,body:unknown)=>Promise<boolean>}){
+  const [status,setStatus]=useState<Status>(shop.status);const [reasons,setReasons]=useState<string[]>(shop.reasons);const [person,setPerson]=useState(false);const [busy,setBusy]=useState(false);
+  const final=status==='agreed'||status==='declined',changed=status!==shop.status;
+  const save=(e:FormEvent)=>{e.preventDefault();setBusy(true);void act('/shops/'+shop.id+'/status',{status,...(final?{decided_by_person:person}:{}),...(status==='declined'?{reasons}:{})}).finally(()=>setBusy(false));};
+  return <form className="partner-status" onSubmit={save}>
+    {shop.asked_again&&shop.status!=='agreed'&&<p className="notice">{t('The owner asked you to look again. Please let a second person read it if you can.')}</p>}
+    <label>{t('Where this request stands. The owner sees this.')}<select value={status} onChange={e=>{setStatus(e.target.value as Status);setPerson(false);}}>{(Object.keys(STATUS) as Status[]).map(x=><option key={x} value={x}>{t(STATUS[x])}</option>)}</select></label>
+    {status==='declined'&&(changed?<fieldset className="fin-reasons"><legend>{t('Why? Choose up to four. The owner sees these words.')}</legend>{Object.entries(DECLINE_REASONS).map(([id,label])=><label className="check" key={id}><input type="checkbox" checked={reasons.includes(id)} disabled={!reasons.includes(id)&&reasons.length>3} onChange={e=>setReasons(e.target.checked?[...reasons,id]:reasons.filter(x=>x!==id))}/><span>{t(label)}</span></label>)}</fieldset>
+      :<ul className="fin-list">{shop.reasons.map(x=><li key={x}>{t(DECLINE_REASONS[x]??x)}</li>)}</ul>)}
+    {final&&changed&&<label className="check"><input type="checkbox" checked={person} onChange={e=>setPerson(e.target.checked)}/><span>{t('A person read this report and decided. The band alone did not.')}</span></label>}
+    {changed&&<button disabled={busy||final&&!person||status==='declined'&&!reasons.length}>{t('Save and tell the owner')}</button>}</form>;
 }
 
 function PartnerStory({team}:{team:boolean}){

@@ -9,6 +9,7 @@ People sign in with a normal Capzoryx account: one password, lockout and two-ste
 to an organisation gives no access to any shop's workspace.
 """
 import hashlib
+import json
 import secrets
 import uuid
 from typing import Annotated, Literal
@@ -33,6 +34,9 @@ Name = Annotated[str, Field(min_length=2, max_length=80, pattern=r'^[^<>\x00-\x1
 Code = Annotated[str, Field(min_length=CODE_LENGTH, max_length=CODE_LENGTH, pattern=f'^[{CODE_LETTERS}]+$')]
 Id = Annotated[str, ApiPath(pattern=r'^[a-f0-9]{32}$')]
 Status = Literal['new', 'reviewing', 'agreed', 'declined']
+# Said to the owner in plain words. Who the owner is, where they live or what they believe is not on the list, on purpose.
+Reason = Literal['thin_history', 'uneven_income', 'no_surplus', 'loss_months', 'cash_short', 'overdue_bills', 'amount_too_big',
+                 'papers_missing', 'outside_programme']
 
 
 def schema(db):
@@ -46,6 +50,8 @@ def schema(db):
       CREATE TABLE IF NOT EXISTS lender_org_shops(grant_id TEXT PRIMARY KEY,org_id TEXT NOT NULL,shop_name TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'new');
       CREATE INDEX IF NOT EXISTS lender_org_shops_org ON lender_org_shops(org_id);
+      CREATE TABLE IF NOT EXISTS lender_org_decisions(grant_id TEXT PRIMARY KEY,decision TEXT NOT NULL,reasons TEXT NOT NULL,
+        account_id TEXT NOT NULL,at INTEGER NOT NULL,asked_again INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS lender_org_log(org_id TEXT NOT NULL,at INTEGER NOT NULL,account_id TEXT NOT NULL,
         action TEXT NOT NULL,detail TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS lender_org_log_org ON lender_org_log(org_id,at);
@@ -77,6 +83,8 @@ class TwoStep(Contract):
 
 class Progress(Contract):
     status: Status
+    reasons: Annotated[list[Reason], Field(max_length=4)] = []
+    decided_by_person: bool = Field(default=False, strict=True)
 
 
 class Member(Contract):
@@ -138,8 +146,12 @@ def show(actor=Depends(principal), db=Depends(db_connection)):
                 two_step_on=two_step, shop_limit=SHOP_LIMIT)
     if org['two_step'] and not two_step:
         return dict(organisation=view, simulation_only=True)
+    decided = {i: (json.loads(reasons), at, bool(again)) for i, reasons, at, again in db.execute(
+        '''SELECT d.grant_id,d.reasons,d.at,d.asked_again FROM lender_org_decisions d JOIN lender_org_shops s ON s.grant_id=d.grant_id
+           WHERE s.org_id=?''', (org['id'],)).fetchall()}
     view.update(share_code=org['share_code'], shops=[
-        dict(id=i, name=name, status=status, shared_at=at, expires_at=ends)
+        dict(id=i, name=name, status=status, shared_at=at, expires_at=ends,
+             reasons=decided[i][0] if i in decided and status == 'declined' else [], asked_again=i in decided and decided[i][2])
         for i, name, status, at, ends, _ in live_shops(db, org['id'])])
     if org['role'] == 'admin':
         view['members'] = [dict(username=name, role=role, two_step=bool(on)) for name, role, on in db.execute(
@@ -187,6 +199,15 @@ def set_status(identity: Id, body: Progress, actor=Depends(principal), db=Depend
     with sec.transaction(db):
         org = member(db, actor)
         shop = next((s for s in live_shops(db, org['id']) if s[0] == identity), None) or sec.fail(404, 'SHOP_NOT_SHARED')
+        if body.status in ('agreed', 'declined'):
+            # The desk only screens. A yes or a no is somebody's decision, and a no owes the owner its reasons.
+            if not body.decided_by_person:
+                sec.fail(422, 'A_PERSON_MUST_DECIDE')
+            if body.status == 'declined' and not body.reasons:
+                sec.fail(422, 'DECLINE_REASON_REQUIRED')
+            db.execute('''INSERT INTO lender_org_decisions(grant_id,decision,reasons,account_id,at) VALUES (?,?,?,?,?) ON CONFLICT(grant_id)
+                          DO UPDATE SET decision=excluded.decision,reasons=excluded.reasons,account_id=excluded.account_id,at=excluded.at''',
+                       (identity, body.status, json.dumps(sorted(set(body.reasons)) if body.status == 'declined' else []), org['account'], sec.now()))
         db.execute('UPDATE lender_org_shops SET status=? WHERE grant_id=?', (body.status, identity))
         log(db, org, body.status, shop[1])
     return dict(simulation_only=True)
@@ -308,3 +329,19 @@ def share(body: ShopGrant, actor=Depends(principal), db=Depends(db_connection)):
         db.execute("INSERT INTO lender_org_shops VALUES (?,?,?,'new')", (made['id'], org_id, body.shop_name.strip()))
     # The key made with every grant is not returned: only the organisation's signed-in people can open this one.
     return dict(id=made['id'], expires_at=made['expires_at'], simulation_only=True)
+
+
+@router.post('/workspace/organisation-grants/{identity}/ask-again')
+def ask_again(identity: Id, body: Empty, actor=Depends(principal), db=Depends(db_connection)):
+    """One more look by a person after a no. The owner may ask once for each time they shared."""
+    with owner_transaction(db, actor) as owner:
+        row = db.execute("""SELECT s.status,d.asked_again,g.lender_name FROM lender_grants g JOIN lender_org_shops s ON s.grant_id=g.id
+                            LEFT JOIN lender_org_decisions d ON d.grant_id=g.id
+                            WHERE g.id=? AND g.business_id=? AND g.revoked_at IS NULL AND g.expires_at>?""",
+                         (identity, owner.business_id, sec.now())).fetchone() or sec.fail(404, 'LENDER_GRANT_NOT_FOUND')
+        if row[0] != 'declined' or row[1]:
+            sec.fail(409, 'CANNOT_ASK_AGAIN')
+        db.execute('UPDATE lender_org_decisions SET asked_again=1 WHERE grant_id=?', (identity,))
+        db.execute("UPDATE lender_org_shops SET status='new' WHERE grant_id=?", (identity,))
+        sec.audit(db, owner, identity, 'LENDER_ASKED_AGAIN', dict(lender=row[2]))
+    return dict(simulation_only=True)

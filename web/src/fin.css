@@ -1,0 +1,29 @@
+/* Usual trade, entries to check, the savings plan, paying abroad and "how a lender would read your books". */
+.fin { display: grid; gap: 18px; } .fin > .panel { margin: 0; } .fin h2 { margin-top: 0; }
+.fin-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; } .fin-head h2, .fin-head p { margin: 0; }
+.fin-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--ctl); }
+:root[data-theme] .fin-tabs button { min-height: 40px; margin: 0; padding: 6px 16px; border-radius: 10px; background: none; color: var(--ink-2); box-shadow: none; font-weight: 600; }
+:root[data-theme] .fin-tabs button[aria-pressed='true'] { background: var(--plate); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .22); }
+.fin-range { position: relative; height: 10px; margin: 12px 0 6px; border-radius: 10px; background: var(--ctl); }
+.fin-range i { position: absolute; top: 0; bottom: 0; left: var(--a); right: calc(100% - var(--b)); border-radius: inherit; background: rgba(var(--neon-rgb), .42); }
+.fin-range b { position: absolute; top: -4px; left: var(--m); width: 4px; height: 18px; margin-left: -2px; border-radius: 4px; background: var(--ink); }
+.fin-range s { position: absolute; top: -4px; left: var(--z); width: 0; height: 18px; border-left: 2px dashed var(--muted); }
+.fin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; margin: 16px 0; padding: 0; list-style: none; }
+.fin-card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; min-width: 0; } .fin-card h3, .fin-card p { margin: 0; } .fin-card > strong { font-size: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fin-card[data-state='wrong'], .fin-card[data-state='stop'] { border-color: var(--danger); } .fin-card[data-best='true'] { border-color: var(--neon-ink); box-shadow: inset 0 0 0 1px var(--neon-ink); }
+.fin-card ul, .fin-list { margin: 0; padding-inline-start: 20px; } .fin-card li + li, .fin-list li + li { margin-top: 4px; }
+.fin-cases { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.fin-case { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; }
+.fin-case[data-state='wrong'] { border-color: var(--danger); } .fin-case h3, .fin-case p { margin: 0; } .fin-case > strong { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.fin-case .fin-do { grid-column: 1 / -1; } .fin-case details { grid-column: 1 / -1; }
+.fin-do { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .fin-do button { margin: 0 !important; }
+:root[data-theme] .fin-do button[aria-pressed='true'] { background: rgba(var(--neon-rgb), .2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--neon-ink); }
+.fin-dl { display: grid; gap: 0; margin: 0; } .fin-dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); } .fin-dl div:last-child { border: 0; } .fin-dl dt { color: var(--ink-2); } .fin-dl dd { margin: 0; font-weight: 640; font-variant-numeric: tabular-nums; text-align: end; }
+.fin-quote { margin: 0 0 14px; padding: 14px 16px 6px; border: 1px solid var(--line); border-radius: 16px; } .fin-quote legend { padding: 0 8px; font-weight: 640; }
+.fin-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; }
+.fin-papers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 18px; margin: 8px 0; padding: 0; border: 0; } .fin-papers legend { margin-bottom: 4px; font-weight: 600; }
+.fin-years { width: 100%; } .fin-years td, .fin-years th { text-align: end; font-variant-numeric: tabular-nums; } .fin-years th:first-child { text-align: start; }
+.fin-note { max-width: 78ch; }
+.fin-reasons { display: grid; gap: 2px; margin: 12px 0; padding: 0; border: 0; } .fin-reasons legend { font-weight: 600; margin-bottom: 4px; } .fin-reasons .check { margin: 0; min-height: 40px; }
+@media (max-width: 760px) { .fin-three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fin-case { grid-template-columns: minmax(0, 1fr); } .fin-case > strong { text-align: start; } .fin-case .fin-do button { flex: 1 1 130px; } .fin-tabs { width: 100%; } .fin-tabs button { flex: 1; } }
+.fin .panel > .how-it-works:first-child { margin-top: 0; padding-top: 0; } .fin h3 .pill, .partner-status .pill { margin-inline-start: 6px; } .fin-list + .actions { margin-top: 18px; }

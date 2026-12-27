@@ -42,6 +42,18 @@ python -m evals.voice.run /path/to/independent-clips --training-manifest /path/t
 
 The output contains the corpus checksum, field accuracies, model, speech service and p95 latency. Set `SAFELEDGER_ASR_EVAL_JSON` to this measured report once the independent gate passes. The production API checks the same model and host, at least 90% amount and kind accuracy, 80% counterparty accuracy, and p95 below six seconds. Owners then enable Smart assist and explicitly send each reviewed clip. Audio stays in request memory. The transcript opens as editable text before record confirmation.
 
+## FinSphere: forecast, money watch, credit, names
+
+| Command | What it scores | What it cannot show |
+| --- | --- | --- |
+| `python -m evals.forecast` | The usual-trade forecast against a daily average and "same as last time", on one real shop and 80 made-up ones | How it does in a shop in Bangladesh |
+| `python -m evals.money_watch` | Eight kinds of trouble planted in 270 made-up shops | Tricks its author did not think of |
+| `python -m evals.credit` | Bands against repayment in 600 made-up shops, and whether kinds of shop are treated alike | Whether real shops repay |
+| `python -m evals.name_check` | Listed names written badly, and ordinary names that must pass | Lists other than the United Nations one |
+
+Each uses a fixed seed, prints a report and fails below a floor we set. The floors guard against getting worse. They are not proof of quality.
+Reports are kept in `results/finsphere_*.json`. The rule for the forecast was chosen on shops with another seed.
+
 ## Guide search
 
 `python -m evals.knowledge --set test` scores each retrieval step against the one before it. `--dense` adds question vectors from a local Ollama with `bge-m3`. The development set (60 questions, 12 off topic) was used for tuning. The test set (40 questions, 10 off topic) was written before it was first scored. After that, two rules changed using the development set only (Bangla word endings, and a match on a word that names one article), and the test set was scored again. The same author wrote the articles and the questions, so real owners will score lower.

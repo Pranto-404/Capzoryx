@@ -1,0 +1,35 @@
+{
+  "seed": 20261228,
+  "source": "made up",
+  "shops": 270,
+  "records": 60619,
+  "recall_pct": {
+    "DUPLICATE_BILL": 100.0,
+    "LOOKALIKE_NAME": 100.0,
+    "SPLIT_BILLS": 100.0,
+    "BILL_JUMP": 86.7,
+    "NEW_SUPPLIER_BIG": 100.0,
+    "UNUSUAL_AMOUNT": 100.0,
+    "PAID_TWICE": 100.0,
+    "QUIET_THIEF": 0.0
+  },
+  "overall": {
+    "recall_pct": 98.1,
+    "precision_pct": 67.9,
+    "honest_entries_flagged_pct": 0.24,
+    "false_flags_by_kind": {
+      "UNUSUAL_AMOUNT": 107,
+      "BILL_JUMP": 36,
+      "NEW_SUPPLIER_BIG": 3
+    }
+  },
+  "baseline_three_times_average": {
+    "recall_pct": 70.0,
+    "precision_pct": 3.8
+  },
+  "milliseconds": {
+    "median": 3.6,
+    "slowest": 10.8
+  },
+  "gate_passed": true
+}

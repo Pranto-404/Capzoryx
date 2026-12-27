@@ -62,7 +62,7 @@ def test_shop_appears_only_after_the_owner_agrees_and_disappears_when_stopped(de
     login(c, 'org_admin')
     assert c.get('/api/organisation').json()['organisation']['shops'] == []
     assert error(c.get('/api/organisation/shops/' + shop['id'])) == (404, 'SHOP_NOT_SHARED')
-    assert error(c.post(f"/api/organisation/shops/{shop['id']}/status", json={'status': 'agreed'})) == (404, 'SHOP_NOT_SHARED')
+    assert error(c.post(f"/api/organisation/shops/{shop['id']}/status", json={'status': 'agreed', 'decided_by_person': True})) == (404, 'SHOP_NOT_SHARED')
     actions = [x['action'] for x in c.get('/api/organisation').json()['organisation']['log']]
     assert actions == ['reviewing', 'opened', 'created']
 
@@ -75,7 +75,7 @@ def test_another_organisation_and_strangers_see_nothing(desk):
     signup(c, 'rival_admin')
     assert c.post('/api/organisation', json=dict(name='Rival Bank', kind='bank')).status_code == 201
     assert error(c.get('/api/organisation/shops/' + shop)) == (404, 'SHOP_NOT_SHARED')
-    assert error(c.post(f'/api/organisation/shops/{shop}/status', json={'status': 'agreed'})) == (404, 'SHOP_NOT_SHARED')
+    assert error(c.post(f'/api/organisation/shops/{shop}/status', json={'status': 'agreed', 'decided_by_person': True})) == (404, 'SHOP_NOT_SHARED')
     assert 'Rahim' not in json.dumps(c.get('/api/organisation').json())
     login(c, 'org_admin')
     assert c.get('/api/workspace').json()['snapshot']['balance_minor'] == 0
@@ -158,3 +158,32 @@ def test_limits_expiry_and_foreign_sites(desk, monkeypatch):
     with sqlite3.connect(path) as db:
         db.execute('UPDATE lender_grants SET expires_at=?', (now,))
     assert error(c.get('/api/organisation/shops/' + shop)) == (404, 'SHOP_NOT_SHARED')
+
+
+def test_a_no_needs_a_person_and_reasons_and_the_owner_may_ask_once_more(desk):
+    c, _, code = desk
+    share(c, code)
+    login(c, 'org_admin')
+    shop = c.get('/api/organisation').json()['organisation']['shops'][0]['id']
+    url = f'/api/organisation/shops/{shop}/status'
+    assert error(c.post(url, json={'status': 'declined', 'reasons': ['no_surplus']})) == (422, 'A_PERSON_MUST_DECIDE')
+    assert error(c.post(url, json={'status': 'declined', 'decided_by_person': True})) == (422, 'DECLINE_REASON_REQUIRED')
+    assert c.post(url, json={'status': 'declined', 'decided_by_person': True, 'reasons': ['because of her surname']}).status_code == 422
+    no = {'status': 'declined', 'decided_by_person': True, 'reasons': ['thin_history', 'no_surplus']}
+    assert c.post(url, json=no).status_code == 200
+
+    login(c, 'shop_owner')
+    row, = c.get('/api/workspace/lender-grants').json()['grants']
+    assert row['status'] == 'declined' and row['reasons'] == ['no_surplus', 'thin_history'] and not row['asked_again']
+    again = f'/api/workspace/organisation-grants/{shop}/ask-again'
+    assert c.post(again, json={}).status_code == 200
+    assert error(c.post(again, json={})) == (409, 'CANNOT_ASK_AGAIN')
+    row, = c.get('/api/workspace/lender-grants').json()['grants']
+    assert row['status'] == 'new' and row['asked_again'] and row['reasons'] == [] and row['decided_at'] is None
+
+    login(c, 'org_admin')
+    seen = c.get('/api/organisation').json()['organisation']['shops'][0]
+    assert seen['status'] == 'new' and seen['asked_again'] and seen['reasons'] == []
+    assert c.post(url, json=no).status_code == 200
+    login(c, 'shop_owner')
+    assert error(c.post(again, json={})) == (409, 'CANNOT_ASK_AGAIN')

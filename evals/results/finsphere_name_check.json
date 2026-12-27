@@ -1,0 +1,21 @@
+{
+  "seed": 20261228,
+  "list_date": "2026-12-27",
+  "entries": 1008,
+  "found_pct": {
+    "as written": 100.0,
+    "small letters": 100.0,
+    "other order": 100.0,
+    "letter lost": 95.0,
+    "letter doubled": 92.1,
+    "letters swapped": 97.0
+  },
+  "honest_names": 348,
+  "honest_stopped_pct": 0.0,
+  "examples": [],
+  "milliseconds": {
+    "median": 68,
+    "slowest": 238
+  },
+  "gate_passed": true
+}

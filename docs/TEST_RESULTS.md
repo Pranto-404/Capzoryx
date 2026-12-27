@@ -1,5 +1,18 @@
 # Test results
 
+## 28 December 2026: the five FinSphere AI challenges
+
+Money watch, usual-trade forecast, savings plan, payments abroad and lender decisions were built and measured. Every figure, with the
+simple alternative beside it and the places where we lose, is in [FINSPHERE.md](FINSPHERE.md). Reports: `evals/results/finsphere_*.json`.
+
+| Fault found while testing | Now |
+| --- | --- |
+| Seasonal shops that would repay were offered a loan far less often than steady ones (25.7 points) | 5.0 points: cash that covers the worst dry spell also passes |
+| Two swapped letters hid a listed name three times in ten | 97.0% found |
+| One wrong zero tripled the forecast of next month's costs | A day counts for at most ten usual days |
+| After asking a lender to look again, the owner could not see that they had asked | Shown |
+| The note after marking a bill as wrong vanished at once | It stays |
+
 ## 26 December 2026: full audit, handwriting and many shops at once
 
 **Every feature by hand.** A reviewer who had not written the code used all 20 pages like a shop owner on a local copy, in

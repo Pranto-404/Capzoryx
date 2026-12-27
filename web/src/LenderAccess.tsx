@@ -1,13 +1,13 @@
 import {useEffect,useState} from 'react';
 import {formatTime} from './format';
 import {nativeBuild} from './apiBase';
-import {ORGANISATION_KINDS} from './lenderDesk';
+import {DECLINE_REASONS,ORGANISATION_KINDS} from './lenderDesk';
 import {forgetShareCode,SHARE_CODE,storedShareCode} from './shareCode';
 import {t, T} from './i18n';
 
 type Request=<T,>(path:string,body?:unknown)=>Promise<T>;
 type Grant={id:string;lender_name:string;purpose:string;scopes:string[];created_at:number;expires_at:number;
-  revoked_at:number|null;last_read_at:number|null;reads:number;status:string|null};
+  revoked_at:number|null;last_read_at:number|null;reads:number;status:string|null;reasons:string[];decided_at:number|null;asked_again:boolean};
 type Organisation={code:string;name:string;kind:string;created_at:number};
 const PROGRESS:Record<string,string>={new:T('Not looked at yet'),reviewing:T('They are looking at it'),agreed:T('They marked it as agreed'),declined:T('They marked it as declined')};
 const SCOPES=[
@@ -76,7 +76,10 @@ export function LenderAccess({request}:{request:Request}){
     {grants&&(grants.length?<ul className="people">{grants.map(g=><li key={g.id}><div><strong>{g.lender_name}</strong>
       <small>{g.scopes.map(s=>t(SCOPES.find(x=>x[0]===s)?.[1]??s)).join(' · ')}</small>
       <small>{live(g)?t('Until {date}',{date:formatTime(g.expires_at)}):t('Stopped')}{' · '}
-        {g.reads?t('Last looked {date}',{date:formatTime(g.last_read_at!)}):t('Not opened yet')}{live(g)&&g.status&&<>{' · '}{t(PROGRESS[g.status]??g.status)}</>}</small></div>
+        {g.reads?t('Last looked {date}',{date:formatTime(g.last_read_at!)}):t('Not opened yet')}{live(g)&&g.status&&<>{' · '}{t(PROGRESS[g.status]??g.status)}</>}</small>
+      {live(g)&&g.status==='declined'&&!!g.reasons.length&&<small>{t('Their reasons:')} {g.reasons.map(r=>t(DECLINE_REASONS[r]??r)).join(' · ')}. {t('The Loans page shows what would change the answer.')}</small>}
+      {live(g)&&g.asked_again&&g.status!=='agreed'&&<small>{t('You asked them to look again once.')}</small>}
+      {live(g)&&g.status==='declined'&&!g.asked_again&&<button type="button" className="link" disabled={busy} onClick={()=>void run(async()=>{await request('/workspace/organisation-grants/'+g.id+'/ask-again',{});setMessage(t('Sent. They will see that you asked a person to look again.'));await load();})}>{t('Ask a person to look again')}</button>}</div>
       {live(g)&&<button className="secondary" disabled={busy} onClick={()=>void run(async()=>{await request('/workspace/lender-grants/'+g.id+'/revoke',{});setToken('');await load();})}>{t('Stop access')}</button>}
     </li>)}</ul>:<p>{t('No lender has access.')}</p>)}
     {message&&<p role="status">{message}</p>}

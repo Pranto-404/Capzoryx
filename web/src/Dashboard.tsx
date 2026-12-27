@@ -15,7 +15,7 @@ export function Dashboard({scope,more,simple,setSimple,openPage,role,nextCollect
  const total=(rows:Invoice[])=>rows.reduce((n,i)=>n+i.amount_minor,0);const recent=events.slice().sort((a,b)=>b.effective_on.localeCompare(a.effective_on)||b.event_id.localeCompare(a.event_id)).slice(0,5);
  const pending=proposals.filter(p=>p.state==='AWAITING_APPROVAL');
  const top=<TodayTop snapshot={snapshot} month={month} events={events} invoices={invoices} scope={scope} owner={role==='owner'} simple={simple} setSimple={setSimple} open={openPage} onSample={onSample}
-   decisions={[...homeDecisions({asOf:snapshot.as_of,forecast:month,invoices,proposals,nextCollection,role,navigate,nativeMoney}),...more]}/>;
+   decisions={[...more.filter(d=>d.id==='watch'),...homeDecisions({asOf:snapshot.as_of,forecast:month,invoices,proposals,nextCollection,role,navigate,nativeMoney}),...more.filter(d=>d.id!=='watch')]}/>;
  if(simple)return top;
  return <>{top}
  <div className="dashboard-intro"><div className="actions">{(role==='owner'||role==='bookkeeper')&&<><button onClick={()=>navigate('Data','quick-text')}><Icon name="Data"/>{t('Add a record')}</button><button className="secondary" onClick={()=>navigate('Data','capture-photo')}><Icon name="camera"/>{t('Scan a bill')}</button></>}<button className="secondary" onClick={openAssistant}><Icon name="spark"/>{t('Ask your assistant')}</button></div></div>
