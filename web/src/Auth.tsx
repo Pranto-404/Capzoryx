@@ -32,7 +32,7 @@ const waitText=(seconds:number)=>seconds<60?t('{n} seconds',{n:Math.max(1,Math.c
 function authMessage(e:unknown):string{
   if(!(e instanceof AuthError))return e instanceof Error?e.message:t('Could not connect. Please try again.');
   switch(e.code){
-    case 'INVALID_USERNAME_OR_PASSWORD':return t('Check your username and password. Usernames are not case sensitive.');
+    case 'INVALID_USERNAME_OR_PASSWORD':return t('Check your username or email and password.');
     case 'TOO_MANY_FAILED_ATTEMPTS':return e.retryAfter?t('Too many unsuccessful attempts. For your protection, try again in {time}.',{time:waitText(e.retryAfter)}):t('Too many unsuccessful attempts. For your protection, wait a few minutes and try again.');
     case 'REQUEST_BUDGET_EXCEEDED':return t('Too many requests. Please wait a minute before trying again.');
     case 'CONNECTION_FAILED':return t('Could not reach the server. Check your connection and try again.');
@@ -119,7 +119,7 @@ export function Auth({onAuthStart,onSession,joinCode,notice,door}:{door?:ReactNo
         <div className="auth-tabs" role="group" aria-label={t('Account access')}><button className={mode==='signup'?'active':''} aria-pressed={mode==='signup'} onClick={()=>go('signup')} disabled={busy}>{t('Create account')}</button><button className={mode==='login'?'active':''} aria-pressed={mode==='login'} onClick={()=>go('login')} disabled={busy}>{t('Sign in')}</button></div>
         {notice&&<p className="notice" role="status">{notice}</p>}
         <form key={mode+(challenge?'-code':'')} id={mode==='signup'?'signup-form':'login-form'} name={mode==='signup'?'signup':'login'} method="post" action={mode==='signup'?'/api/auth/signup':'/api/auth/login'} onSubmit={submit}>
-          {!challenge&&<><label htmlFor="username">{t('Username')}</label><input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={mode==='signup'?32:64} {...(mode==='signup'?{minLength:3,pattern:'[A-Za-z0-9_]{3,32}'}:{})} placeholder={t('letters, numbers, underscore')} required value={username} onChange={e=>setUsername(e.target.value)} disabled={busy}/>
+          {!challenge&&<><label htmlFor="username">{mode==='login'?t('Username or email'):t('Username')}</label><input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={mode==='signup'?32:254} {...(mode==='signup'?{minLength:3,pattern:'[A-Za-z0-9_]{3,32}'}:{})} placeholder={mode==='signup'?t('letters, numbers, underscore'):t('username or you@example.com')} required value={username} onChange={e=>setUsername(e.target.value)} disabled={busy}/>
             {mode==='signup'&&<><label htmlFor="signup-email">{t('Email')} <span className="muted">{t('(recommended, lets you reset your password)')}</span></label><input id="signup-email" type="email" autoComplete="email" maxLength={254} placeholder={t('you@example.com')} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></>}
             {passwordField('password',t('Password'),mode==='login'?'current-password':'new-password')}
             {mode==='login'&&<label className="check keep-signed-in" htmlFor="remember"><input id="remember" name="remember" type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)} disabled={busy}/><span>{t('Keep me signed in')}<small>{t('Stay signed in on this device for 30 days. Use only on your own device.')}</small></span></label>}

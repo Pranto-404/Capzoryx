@@ -206,9 +206,9 @@ class Credentials(Contract):
 
 
 class LoginCredentials(Contract):
-    """Sign-in is lenient about the username so that a typo is an ordinary wrong-credentials answer, never a format error."""
+    """Sign-in is lenient about the username/email so that a typo is an ordinary wrong-credentials answer, never a format error."""
     model_config = {"extra":"forbid", "str_strip_whitespace":False}
-    username: str = Field(min_length=1,max_length=64)
+    username: str = Field(min_length=1,max_length=254)
     password: str = Field(min_length=1,max_length=128,strict=True)
     remember: bool = False
 
@@ -274,7 +274,11 @@ def login(body:LoginCredentials,request:Request,response:Response,db=Depends(db_
     if limiter.failure_total(name_scope)>=name_limit:
         wait=limiter.space('login-slow:'+name_scope,SLOW_SECONDS)
         if wait:sec.fail(429,'TOO_MANY_FAILED_ATTEMPTS',wait)
-    row=db.execute('SELECT account_id,password_hash FROM auth_accounts WHERE username=? COLLATE NOCASE',(body.username,)).fetchone()
+    if '@' in body.username:
+        rows=db.execute('SELECT a.account_id,a.password_hash,e.verified FROM account_emails e JOIN auth_accounts a ON a.account_id=e.account_id WHERE e.email=? ORDER BY e.verified DESC',(body.username,)).fetchall()
+        row=rows[0][:2] if rows and (rows[0][2]==1 or len(rows)==1) else None
+    else:
+        row=db.execute('SELECT account_id,password_hash FROM auth_accounts WHERE username=? COLLATE NOCASE',(body.username,)).fetchone()
     stored=row[1] if row else 'scrypt-v1$'+DUMMY_SALT+'$'+'0'*64
     computed=password_hash(body.password,stored.split('$')[1])
     if not row or not hmac.compare_digest(computed,stored):

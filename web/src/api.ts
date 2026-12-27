@@ -109,7 +109,7 @@ const friendly: Record<string,string> = {
   INDICATOR_NOT_WATCHED:T('That price is not followed for this business.'),
   NAME_COLUMN_REQUIRED:T('The file needs a column called Product (or Name).'),
   EMPTY_FILE:T('The file is empty.'),
-  INVALID_USERNAME_OR_PASSWORD: 'Check your username and password. Usernames are not case sensitive.',
+  INVALID_USERNAME_OR_PASSWORD: 'Check your username or email and password.',
   USERNAME_UNAVAILABLE: 'That username is already in use. Try another one.',
   REQUEST_BUDGET_EXCEEDED: 'A few too many requests. Please wait a minute and try again.',
   INVITATION_INVALID_OR_EXPIRED: 'This invitation has expired or was already used. Ask the workspace owner for a new one.',

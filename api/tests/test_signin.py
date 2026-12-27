@@ -179,3 +179,33 @@ def test_no_account_enumeration_in_errors_or_lockouts(world, fast):
     a = c.post('/api/auth/login', json={'username': 'REAL_ACCOUNT', 'password': 'bad-password-x'}, headers=from_edge('198.51.100.142'))
     b = c.post('/api/auth/login', json={'username': 'GHOST_ACCOUNT', 'password': 'bad-password-x'}, headers=from_edge('198.51.100.143'))
     assert a.status_code == b.status_code == 401 and a.json() == b.json()
+
+
+def test_login_with_email_verified_and_unverified(world):
+    c, path = world
+    r = c.post('/api/auth/signup', json={'username': 'gmail_user', 'password': PASSWORD, 'email': 'Owner@Gmail.com'})
+    assert r.status_code == 201
+    c.post('/api/auth/logout', json={})
+
+    # Unverified unique email can sign in regardless of case or surrounding whitespace.
+    for typed in ('owner@gmail.com', 'Owner@Gmail.com', '  OWNER@gmail.com  '):
+        res = c.post('/api/auth/login', json={'username': typed, 'password': PASSWORD})
+        assert res.status_code == 200 and res.json()['username'] == 'gmail_user', typed
+        c.post('/api/auth/logout', json={})
+
+    # Wrong password with email returns ordinary 401.
+    bad = c.post('/api/auth/login', json={'username': 'owner@gmail.com', 'password': PASSWORD + 'wrong'})
+    assert bad.status_code == 401 and bad.json() == {'error': {'code': 'INVALID_USERNAME_OR_PASSWORD'}}
+
+    # If two accounts share the same unverified email, neither can sign in by that email until one verifies it.
+    assert c.post('/api/auth/signup', json={'username': 'other_user', 'password': PASSWORD, 'email': 'owner@gmail.com'}).status_code == 201
+    c.post('/api/auth/logout', json={})
+    ambig = c.post('/api/auth/login', json={'username': 'owner@gmail.com', 'password': PASSWORD})
+    assert ambig.status_code == 401 and ambig.json() == {'error': {'code': 'INVALID_USERNAME_OR_PASSWORD'}}
+
+    # Once one account verifies the email, email login resolves unambiguously to that verified owner.
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE account_emails SET verified=1 WHERE account_id=(SELECT account_id FROM auth_accounts WHERE username='gmail_user')")
+    ok = c.post('/api/auth/login', json={'username': 'owner@gmail.com', 'password': PASSWORD})
+    assert ok.status_code == 200 and ok.json()['username'] == 'gmail_user'
+
