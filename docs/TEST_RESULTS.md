@@ -18,7 +18,7 @@ defects. Both were AI agents, not people. What they found, and each fix has a te
 
 | Fault | Now |
 | --- | --- |
-| "No loan is needed" while a large bill was due in ten days | The need counts bills already written down, once |
+| "No loan is needed" while a large bill was due in ten days | The need counts bills and expected money already written down, once |
 | One look-alike letter hid a listed name; a name partly in another script passed as checked | Both are caught |
 | A bill on hold could not be released after the payment limit changed | The owner can always release it |
 | An entry with a wrong year made the forecast look certain, and slow | Records start afresh after a gap of 28 days |

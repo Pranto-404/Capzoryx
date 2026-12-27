@@ -57,8 +57,9 @@ def usual_trade(actor=Depends(principal), db=Depends(db_connection)):
     with owner_transaction(db, actor, write=False) as owner:
         ds = sec.runtime_dataset(db, owner.business_id)
         reserve, _ = _policy(db, owner.business_id)
+        receipts = open_receipts(db, owner.business_id)
     start = records_start(ds)
-    return dict(outlook.outlook(ds, start, snapshot(ds)['balance_minor'], reserve), currency=ds.currency, reserve_minor=reserve,
+    return dict(outlook.outlook(ds, start, snapshot(ds)['balance_minor'], reserve, receipts), currency=ds.currency, reserve_minor=reserve,
                 as_of=ds.as_of.isoformat(), simulation_only=True)
 
 

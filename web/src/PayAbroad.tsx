@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {fxRate} from './api';
 import {useCurrency} from './Currency';
 import {currencies} from './currencies';
 import {asciiDigits} from './digits';
@@ -50,14 +51,16 @@ export default function PayAbroad({request}:{request:Request}){
   async function run(task:()=>Promise<void>){setBusy(true);setError('');setSaid('');try{await task();}catch(e){setError(problem(e));}finally{setBusy(false);}}
   const compare=(e:FormEvent)=>{e.preventDefault();void run(async()=>{setCleared(false);setAnswer(await request<Answer>('/abroad/compare',body()));requestAnimationFrame(()=>result.current?.focus());});};
   const keep=(route:string)=>run(async()=>{await request('/abroad/payments',{...body(),route,checked_by_person:cleared});await load();setAnswer(null);setSaid(t('Kept below. After the bank has sent it, write what really happened.'));});
-  function fill(){
+  async function fill(){
+    // Made-up offers a little above today's market, so the hidden part of a rate looks the way it does in life.
+    const middle=await fxRate('CNY',home).then(x=>Number(x.rate)).catch(()=>16.67),near=(times:number)=>String(Number((middle*times).toPrecision(4)));
     setF(x=>({...x,payee:'Shenzhen Bright Textile Co Ltd',country:'CN',currency:'CNY',amount:'12000',purpose:'goods',needed_by:addDays(todayIso(),6)}));setPapers(['contract','payee_bank','tax_id']);
-    setQuotes([{label:t('Bank transfer'),rate:'17.10',fee:'1500',percent:'0.1',cut:'150',from:'2',to:'4'},{label:t('“No fee” app'),rate:'17.95',fee:'0',percent:'0',cut:'0',from:'0',to:'1'},{label:t('Letter of credit'),rate:'16.95',fee:'4000',percent:'0.6',cut:'0',from:'7',to:'12'}]);
+    setQuotes([{label:t('Bank transfer'),rate:near(1.026),fee:'1500',percent:'0.1',cut:'150',from:'2',to:'4'},{label:t('“No fee” app'),rate:near(1.077),fee:'0',percent:'0',cut:'0',from:'0',to:'1'},{label:t('Letter of credit'),rate:near(1.017),fee:'4000',percent:'0.6',cut:'0',from:'7',to:'12'}]);
     setExample(true);stale();
   }
   const s=answer?.screen,must=s?.state==='stop'||s?.state==='unread';
   return <div className="fin">
-    <section className="panel" aria-labelledby="abroad-title"><div className="fin-head"><h2 id="abroad-title">{t('Compare ways to pay abroad')}</h2><button type="button" className="secondary small" onClick={fill}>{t('Fill in an example')}</button></div>
+    <section className="panel" aria-labelledby="abroad-title"><div className="fin-head"><h2 id="abroad-title">{t('Compare ways to pay abroad')}</h2><button type="button" className="secondary small" onClick={()=>void run(fill)} disabled={busy}>{t('Fill in an example')}</button></div>
       <p className="muted fin-note">{t('Type the quotes you were given. Capzoryx shows what each one really costs. It does not send money: a licensed bank does that, and the bank decides what is allowed.')}</p>
       {example&&<p className="notice">{t('This example is made up. The rates are not today’s offers.')}</p>}
       <form onSubmit={compare}>
