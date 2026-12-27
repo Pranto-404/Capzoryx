@@ -12,7 +12,7 @@ import type {BusinessView} from './BusinessSetup';
 
 type Request=<T>(path:string,body?:unknown)=>Promise<T>;
 type Lists={workspaces:WorkspaceItem[];cleared:WorkspaceItem[]};
-export type SettingsProps={connections?:ReactNode;limits?:ReactNode;onBusinessSaved?:(view:BusinessView)=>void;session:Session;profile:Profile|null;request:Request;reloadProfile:()=>Promise<void>;changeSession:(s:Session)=>void;lists:Lists;reloadLists:()=>Promise<void>;onExportPdf:()=>Promise<void>;onExportJson:()=>Promise<void>;exporting:boolean;cloudAvailable:boolean;voiceNoteSpeech:boolean};
+export type SettingsProps={connections?:ReactNode;limits?:ReactNode;onBusinessSaved?:(view:BusinessView)=>void;session:Session;profile:Profile|null;request:Request;reloadProfile:()=>Promise<void>;changeSession:(s:Session)=>void;lists:Lists;reloadLists:()=>Promise<void>;onExportPdf:()=>Promise<void>;onExportJson:()=>Promise<void>;onExportJournal:()=>Promise<void>;exporting:boolean;cloudAvailable:boolean;voiceNoteSpeech:boolean};
 const tabs=['Profile','Connections','Security','Sharing','Data'] as const;
 type Tab=typeof tabs[number];
 const tabNames:Record<Tab,string>={Profile:T('Profile'),Connections:T('Connections'),Security:T('Password & 2-step'),Sharing:T('Sharing'),Data:T('Data & workspaces')};
@@ -189,7 +189,7 @@ function SharingTab({session,request,changeSession}:SettingsProps){
   </>;
 }
 
-function DataTab({session,request,changeSession,lists,reloadLists,onExportPdf,onExportJson,exporting}:SettingsProps){
+function DataTab({session,request,changeSession,lists,reloadLists,onExportPdf,onExportJson,onExportJournal,exporting}:SettingsProps){
   const msg=useMessage();const [busy,setBusy]=useState(false);
   const owned=lists.workspaces.filter(w=>w.role==='owner');
   const [picked,setPicked]=useState<string[]>([]);const [confirming,setConfirming]=useState(false);
@@ -200,8 +200,8 @@ function DataTab({session,request,changeSession,lists,reloadLists,onExportPdf,on
   const allPicked=owned.length>0&&picked.length===owned.length;
   return <>
     <Section title={t('Your reports')} hint={t('Download your records as a clean PDF with your balance, invoices, activity and payments.')}>
-      <div className="actions"><button disabled={exporting} onClick={()=>void onExportPdf()}>{exporting?t('Preparing…'):t('Download PDF report')}</button><button className="secondary" disabled={exporting} onClick={()=>void onExportJson()}>{t('Backup file (JSON)')}</button></div>
-      <p className="small muted">{t('The PDF uses this workspace’s own currency. The backup file is a complete copy of your records and history, for safekeeping.')}</p>
+      <div className="actions"><button disabled={exporting} onClick={()=>void onExportPdf()}>{exporting?t('Preparing…'):t('Download PDF report')}</button><button className="secondary" disabled={exporting} onClick={()=>void onExportJson()}>{t('Backup file (JSON)')}</button>{session.role==='owner'&&<button className="secondary" disabled={exporting} onClick={()=>void onExportJournal()}>{t('Accountant’s journal (CSV)')}</button>}</div>
+      <p className="small muted">{t('The PDF uses this workspace’s own currency. The backup file is a complete copy of your records and history, for safekeeping.')}{session.role==='owner'&&' '+t('The journal opens in Excel and can be loaded into accounting software. An accountant should check the account names first.')}</p>
     </Section>
     {session.role==='owner'&&<><WorkspaceFeatures request={request}/><ModelQuality request={request}/></>}
     <Section title={t('Switch data')} hint={t('Each workspace keeps one currency, so your records never get mixed. Switch any time from the menu at the top.')}>

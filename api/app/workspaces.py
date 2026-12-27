@@ -218,6 +218,8 @@ def clear(body: ClearRequest, request: Request, response: Response, actor=Depend
                 from api.app.shop import erase as erase_shop
                 erase_shop(db, business)
                 erase(db, business)  # sealed with the key just deleted, so it could never be read again anyway
+            from api.app.finsphere import erase as erase_abroad
+            erase_abroad(db, business)  # names of people abroad go whether or not customer details were kept
             db.execute('UPDATE api_tokens SET revoked_at=? WHERE business_id=? AND revoked_at IS NULL',(sec.now(),business))
             from api.app import lender_access, read_cache
             lender_access.revoke_all(db,business)

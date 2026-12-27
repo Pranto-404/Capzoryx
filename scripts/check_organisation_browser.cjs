@@ -58,7 +58,7 @@ const {chromium}=require('../web/node_modules/playwright');
     await officer.reload();
     await officer.getByRole('button',{name:'Open the report of Synthetic Grocery'}).click();
     await officer.getByRole('heading',{name:'Screening band N'}).waitFor();
-    await officer.getByLabel(/Where this request stands/).selectOption('reviewing');await shot(officer,'6-report');
+    await officer.getByLabel(/Where this request stands/).selectOption('reviewing');await officer.getByRole('button',{name:'Save and tell the owner'}).click();await officer.getByRole('button',{name:'Save and tell the owner'}).waitFor({state:'detached'});await shot(officer,'6-report');
     await officer.getByRole('button',{name:/All shops/}).click();
     await officer.getByText('Looking at it').first().waitFor();await shot(officer,'7-desk');
     await officer.getByRole('button',{name:'Invite a colleague'}).click();

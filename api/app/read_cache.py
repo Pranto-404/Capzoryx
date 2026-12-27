@@ -23,7 +23,7 @@ REVERIFY = 15 * 60
 MEMO_SIZE = 64
 _memo: OrderedDict = OrderedDict()
 _lock = threading.Lock()
-FORMAT = 'books-v2'
+FORMAT = 'books-v4'
 
 
 def schema(db):

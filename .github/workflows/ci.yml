@@ -69,6 +69,8 @@ jobs:
           node scripts/check_voice_batch_browser.cjs
           node scripts/check_lender_browser.cjs
           node scripts/check_organisation_browser.cjs
+          node scripts/check_finsphere_browser.cjs
+          for part in forecast money_watch credit name_check; do python -m evals.$part > /dev/null || exit 1; done
           CHROMIUM_PATH="$(command -v google-chrome)" xvfb-run -a node scripts/check_pwa.cjs
 
   dependency-audit:

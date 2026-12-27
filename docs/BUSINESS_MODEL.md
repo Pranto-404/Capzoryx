@@ -48,6 +48,38 @@ Tk 3,00,000 a month. These sums show the size of the plan. They are not a foreca
 We charge by active shop, not by loan. A fee on each loan would reward us for more debt, which is the wrong reason to
 advise a shop owner.
 
+## What USD 100 million a year would take
+
+The judging framework asks for this sum. It is arithmetic, not a forecast. Active shops needed = 100,000,000 ÷ yearly revenue from one
+shop, rounded up. We assume Tk 120 to the dollar.
+
+| Case | Assumption | Revenue a shop a year | Active shops needed |
+| --- | --- | ---: | ---: |
+| Conservative | Only the desk fee we plan: Tk 60 a shop a month | $6 | 16,666,667 |
+| Base | Desk fee plus Tk 90 a month on average from extras owners may buy. Not built, not priced | $15 | 6,666,667 |
+| Upside | $4 a shop a month in other countries. Not tested | $48 | 2,083,334 |
+
+Bangladesh has [11.72 million economic units of every kind](https://unb.com.bd/category/bangladesh/economic-census-2024-report-released-economic-units-grew-nearly-50-in-a-decade/183102).
+So **our planned price cannot reach this figure in Bangladesh, even if every one of them joined.** It would need a second product owners
+gladly pay for, other countries, or both. We would rather say this now than hide it in a growth curve.
+
+### What one shop costs us
+
+| Item | Today |
+| --- | --- |
+| Forecast, credit view, money watch, savings plan, payment routes | No AI call. A few milliseconds of computing each |
+| Voice notes, bill photos and open questions | Free AI quotas, with a daily limit for each workspace. Paid use at scale has not been measured |
+| Hosting | Two small services. The cost for each shop has not been measured under real use |
+| Support and sales | Not known. The pilot must measure hours for each shop |
+
+At Tk 60 a month, one hour of support a year could cost more than a small shop brings in. That is why the organisation, not our
+team, brings the shops and answers their first questions.
+
+### How sure is the revenue?
+
+Nobody has paid and nobody has signed. The desk, the price and the pilot plan exist. The next real step is a written yes from one
+organisation, and we will not count any revenue before that.
+
 ## Why a shop owner says yes
 
 The owner already uses Capzoryx for daily work. Sharing costs nothing, takes one page, and shows exactly what will be

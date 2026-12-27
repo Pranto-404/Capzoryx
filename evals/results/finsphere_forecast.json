@@ -1,0 +1,76 @@
+{
+  "seed": 20261228,
+  "real": {
+    "source": "UCI Online Retail, daily sales in pence, UK orders",
+    "days": 373,
+    "7": {
+      "weeks_tested": 49,
+      "error_pct": 21.6,
+      "baselines": {
+        "average": 22.2,
+        "repeat": 21.7
+      },
+      "range_tests": 43,
+      "range_held": 35
+    },
+    "30": {
+      "weeks_tested": 46,
+      "error_pct": 17.4,
+      "baselines": {
+        "average": 19.1,
+        "repeat": 15.9
+      },
+      "range_tests": 36,
+      "range_held": 26
+    }
+  },
+  "made_up": {
+    "7": {
+      "shops": 40,
+      "weeks_tested": 1289,
+      "error_pct": 16.5,
+      "baselines": {
+        "average": 16.6,
+        "repeat": 20.0
+      },
+      "range_tests": 1049,
+      "range_held": 820
+    },
+    "30": {
+      "shops": 40,
+      "weeks_tested": 1160,
+      "error_pct": 12.2,
+      "baselines": {
+        "average": 12.3,
+        "repeat": 13.3
+      },
+      "range_tests": 760,
+      "range_held": 629
+    }
+  },
+  "thin_books": {
+    "7": {
+      "shops": 40,
+      "weeks_tested": 192,
+      "error_pct": 18.6,
+      "baselines": {
+        "average": 18.8,
+        "repeat": 19.3
+      },
+      "range_tests": 3,
+      "range_held": 3
+    },
+    "30": {
+      "shops": 28,
+      "weeks_tested": 66,
+      "error_pct": 14.1,
+      "baselines": {
+        "average": 14.0,
+        "repeat": 14.2
+      },
+      "range_tests": 0,
+      "range_held": 0
+    }
+  },
+  "gate_passed": true
+}

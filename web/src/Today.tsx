@@ -90,8 +90,10 @@ function DecisionDeck({list,scope}:{list:Decision[];scope:string}){
     <div className="deck-act"><button type="button" className="secondary" tabIndex={k?-1:0} onClick={()=>decide('no')}>{t('Later')}</button><button type="button" tabIndex={k?-1:0} onClick={()=>decide('yes')}>{d.label}</button></div></article>)}</div>;
 }
 
-export function TodayTop({snapshot,month,events,invoices,decisions,scope,owner,simple,setSimple,open}:{snapshot:Snapshot;month:Forecast|null;events:CashEvent[];invoices:Invoice[];decisions:Decision[];scope:string;owner:boolean;simple:boolean;setSimple:(on:boolean)=>void;open:(page:Tab,target?:string)=>void}){
+export function TodayTop({snapshot,month,events,invoices,decisions,scope,owner,simple,setSimple,open,onSample}:{snapshot:Snapshot;month:Forecast|null;events:CashEvent[];invoices:Invoice[];decisions:Decision[];scope:string;owner:boolean;simple:boolean;setSimple:(on:boolean)=>void;open:(page:Tab,target?:string)=>void;onSample?:()=>void}){
   const {money}=useCurrency();
+  // Offered at the top of an empty workspace: further down, new owners never saw it.
+  const sample=onSample&&<button type="button" className="secondary" onClick={onSample} title={t('Fills this empty workspace with a fictional exporter so you can try every feature. Nothing real is used.')}><Icon name="spark"/>{t('Try a sample business')}</button>;
   const voice=useVoice();
   const [span,setSpan]=useState<7|30>(30);
   // The figure counts up the first time the app opens; after a refresh it is there at once.
@@ -103,7 +105,7 @@ export function TodayTop({snapshot,month,events,invoices,decisions,scope,owner,s
   if(simple)return <div className="today-simple">{figure}{voice.ask}
     <div className="lv-simple"><button type="button" onClick={()=>open(owner?'Counter':'Data')}><Icon name="down"/>{t('Money came in')}</button><button type="button" onClick={()=>open('Data','quick-text')}><Icon name="up"/>{t('Money went out')}</button>
       <button type="button" className={short?'warn':undefined} onClick={()=>open('Cash flow')}><Icon name={short?'alert':'Cash flow'}/>{t('What is ahead')}</button><button type="button" onClick={()=>voice.playing?voice.stop():void voice.say(say)}><Icon name={voice.playing?'stop':'speaker'}/>{voice.playing?t('Stop'):t('Listen')}</button></div>
-    <div className="lv-chips"><button type="button" onClick={()=>setSimple(false)}><Icon name="Insights"/>{t('Show the full page')}</button></div></div>;
+    <div className="lv-chips">{sample}<button type="button" onClick={()=>setSimple(false)}><Icon name="Insights"/>{t('Show the full page')}</button></div></div>;
   const shown=month&&{...month,days:month.days.slice(0,span===7?7:undefined)};
   const low=shown?shown.days.reduce((a,b)=>b.projected_balance_minor<a.projected_balance_minor?b:a):null;
   const list=month?moves(month,events,invoices):[];
@@ -113,7 +115,7 @@ export function TodayTop({snapshot,month,events,invoices,decisions,scope,owner,s
   return <div className="today"><div>
       {figure}{voice.ask}
       {month&&(short?<div className="warn-plate" role="status"><span className="warn-ic"><Icon name="alert"/></span><div><b>{t('Cash runs short on {date}',{date:formatDate(short.date)})}</b><p>{t('You would have {amount} that day.',{amount:money(short.projected_balance_minor)})}</p></div><button type="button" onClick={()=>open('Cash flow')}>{t('See the fix')} <Icon name="arrow"/></button></div>
-        :empty?<div className="warn-plate" role="status"><span className="warn-ic"><Icon name="Data"/></span><div><b>{t('Nothing here yet.')}</b></div><button type="button" onClick={()=>open('Data')}>{t('Add your first record')} <Icon name="arrow"/></button></div>
+        :empty?<div className="warn-plate" role="status"><span className="warn-ic"><Icon name="Data"/></span><div><b>{t('Nothing here yet.')}</b></div><button type="button" onClick={()=>open('Data')}>{t('Add your first record')} <Icon name="arrow"/></button>{sample}</div>
         :<div className="warn-plate is-safe" role="status"><span className="warn-ic"><Icon name="check"/></span><div><b>{t('Safe for the next 30 days')}</b><p>{t('Even on the lowest day you keep {amount}.',{amount:money(month.minimum_balance_minor)})}</p></div></div>)}
       <div className="lv-chips"><button type="button" onClick={()=>open('Assistant')}><Icon name="Assistant"/>{t('Ask your books')}</button>{owner&&<><button type="button" onClick={()=>open('Counter')}><Icon name="Counter"/>{t('Shop counter')}</button><button type="button" onClick={()=>open('Research')}><Icon name="Research"/>{t('Research')}</button><button type="button" onClick={()=>open('Story')}><Icon name="Story"/>{t('Your month')}</button></>}<button type="button" onClick={()=>setSimple(true)}><Icon name="grid"/>{t('Simple view')}</button></div>
       <section aria-labelledby="attention-title"><h2 id="attention-title">{t('Your decisions today')}</h2><DecisionDeck list={decisions} scope={scope}/></section>
