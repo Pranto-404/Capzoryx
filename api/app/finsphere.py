@@ -5,7 +5,7 @@ the books and writes down what the owner decided. Nothing here moves money, and 
 """
 import json
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from statistics import mean
 from typing import Annotated, Literal
@@ -42,6 +42,7 @@ def schema(db):
 
 def erase(db, business):
     db.execute('DELETE FROM abroad_payments WHERE business_id=?', (business,))
+    db.execute('DELETE FROM watch_cases WHERE business_id=?', (business,))
 
 
 def _policy(db, business):
@@ -70,9 +71,11 @@ class Verdict(Contract):
 def _findings(db, business):
     ds = sec.runtime_dataset(db, business)
     _, limit = _policy(db, business)
-    decided, answers = {}, {}
-    for key, kind, state, at in db.execute('SELECT case_id,kind,state,decided_at FROM watch_cases WHERE business_id=?', (business,)).fetchall():
+    decided, answers, held = {}, {}, {}
+    for key, kind, state, at, bills in db.execute('SELECT case_id,kind,state,decided_at,invoice_ids FROM watch_cases WHERE business_id=?', (business,)).fetchall():
         decided[key] = (state, at)
+        if state != 'fine':
+            held[key] = (kind, json.loads(bills))
         answers.setdefault(kind, {}).setdefault(state, 0)
         answers[kind][state] += 1
     found = watch.look(ds, limit, answers)
@@ -80,6 +83,15 @@ def _findings(db, business):
         # An answer that made a rule less strict must not make the answered entry vanish from the page.
         known = {c['id'] for c in found}
         found += [c for c in watch.look(ds, limit) if c['id'] in decided and c['id'] not in known]
+        # A changed limit or ninety days can end a finding. Whatever the owner is still holding stays, or nobody could let it go.
+        known = {c['id'] for c in found}
+        issued = {i.invoice_id: i for i in ds.invoices if i.status == 'open'}
+        for key, (kind, bills) in held.items():
+            group = [issued[i] for i in bills if i in issued]
+            if key not in known and group:
+                found.append(dict(id=key, kind=kind, level='look', amount_minor=sum(i.amount_minor for i in group), kept=True,
+                                  source_ids=sorted(i.source_record_id for i in group), invoice_ids=sorted(i.invoice_id for i in group),
+                                  facts=dict(name=group[0].vendor_id, count=len(group)), on=max(i.issued_on for i in group).isoformat()))
         found.sort(key=lambda c: (c['on'], c['level'] == 'high', c['amount_minor']), reverse=True)
     for case in found:
         case['state'], case['decided_at'] = decided.get(case['id'], ('open', None))
@@ -154,6 +166,8 @@ class DoneAbroad(Contract):
 
 def _compare(db, business, body, mid, rate):
     ds = sec.runtime_dataset(db, business)
+    if ds.as_of < today_bd():  # imported books keep their own date until something new is written down
+        ds = ds.model_copy(update=dict(as_of=today_bd()))
     first, last = ds.as_of + timedelta(days=1), ds.as_of + timedelta(days=30)
     if not today_bd() <= body.pay_on <= last:
         sec.fail(422, 'PAY_DAY_WITHIN_30_DAYS')
@@ -162,12 +176,16 @@ def _compare(db, business, body, mid, rate):
     reserve, _ = _policy(db, business)
     receipts, request = open_receipts(db, business), ScenarioRequest(as_of=ds.as_of, horizon_days=30, reserve_minor=reserve)
 
+    kept = [_open(business, i, box) for i, box in db.execute('SELECT id,data_enc FROM abroad_payments WHERE business_id=? AND closed_at IS NULL', (business,)).fetchall()]
+    before = [CashAdjustment(min(last, max(first, date.fromisoformat(p['pay_on']))), 'outflow', p['total_minor'], 'abroad') for p in kept]
+
     def room(day, amount):
-        out = project_cashflow(ds, request, receipts, [CashAdjustment(max(first, day), 'outflow', amount, 'abroad')])
+        out = project_cashflow(ds, request, receipts, [*before, CashAdjustment(max(first, day), 'outflow', amount, 'abroad')])
         return out['minimum_balance_minor'], out['first_shortfall_on'] is None and out['opening_balance_minor'] >= reserve, out['first_shortfall_on']
     found = abroad.compare(body, mid=mid, home_scale=scale(ds.currency), foreign_scale=scale(body.currency), room=room)
     return dict(found, screen=abroad.screen(body, names.check(body.payee)), rate=rate, home_currency=ds.currency, currency=body.currency,
-                arrive_minor=body.arrive_minor, reserve_minor=reserve)
+                arrive_minor=body.arrive_minor, reserve_minor=reserve,
+                kept_count=len(kept), kept_minor=sum(p['total_minor'] for p in kept))
 
 
 def _middle(db, actor, currency):

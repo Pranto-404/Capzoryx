@@ -175,6 +175,8 @@ def test_a_no_needs_a_person_and_reasons_and_the_owner_may_ask_once_more(desk):
     login(c, 'shop_owner')
     row, = c.get('/api/workspace/lender-grants').json()['grants']
     assert row['status'] == 'declined' and row['reasons'] == ['no_surplus', 'thin_history'] and not row['asked_again']
+    signed = next(e for e in c.get('/api/workspace').json()['audit']['events'] if e['kind'] == 'LENDER_DECIDED')
+    assert signed['payload']['decision'] == 'declined' and signed['payload']['decided_by_person'] and 'org_admin' not in json.dumps(signed)
     again = f'/api/workspace/organisation-grants/{shop}/ask-again'
     assert c.post(again, json={}).status_code == 200
     assert error(c.post(again, json={})) == (409, 'CANNOT_ASK_AGAIN')

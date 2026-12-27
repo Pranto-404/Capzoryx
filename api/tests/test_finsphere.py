@@ -1,6 +1,8 @@
 """Usual trade, entries to check, saving and paying abroad: the sums, the rules and who may ask."""
 import json
+import random
 import sqlite3
+import time
 from datetime import timedelta
 from decimal import Decimal
 
@@ -89,7 +91,32 @@ def test_outlook_needs_five_weeks_then_shows_its_own_past_error(shop):
     assert week['in']['weeks_tested'] > 5 and week['in']['error_pct'] < 5
     assert week['net']['low_minor'] <= week['net']['expected_minor'] <= week['net']['high_minor']
     assert abs(week['in']['expected_minor'] - 7 * 360_000) < 60_000
-    assert all(type(v) is int for v in (week['balance_expected_minor'], week['need_minor']))
+    assert all(type(v) is int for v in (week['lowest_minor'], week['need_minor'], week['due_minor']))
+
+
+def test_the_need_counts_bills_already_written_down_once():
+    owed = bill('big', 'one-shop', 30_000_000, -3) | {'due_on': day(10)}
+    calm = outlook.outlook(validated(books(events=trade())), today_bd() - timedelta(days=100), 10_000_000, 0)['horizons'][1]
+    short = outlook.outlook(validated(books([owed], trade())), today_bd() - timedelta(days=100), 10_000_000, 0)['horizons'][1]
+    assert calm['need_minor'] == 0 and calm['due_minor'] == 0 and calm['lowest_on'] == day(0)
+    assert short['lowest_on'] == day(10) and short['due_minor'] == 30_000_000
+    assert 30_000_000 - 10_000_000 - 10 * 160_000 <= short['need_minor'] <= 30_000_000 - 10_000_000 - 10 * 100_000
+    # A shop that pays such bills every week must not be charged for them twice.
+    weekly = [cash(f'w{n}', 700_000, -n) | {'invoice_id': f'p{n}'} for n in range(7, 99, 7)]
+    paid = [bill(f'p{n}', 'one-shop', 700_000, -n - 5) | {'status': 'paid'} for n in range(7, 99, 7)]
+    due = [bill(f'd{n}', 'one-shop', 700_000, -1) | {'due_on': day(n)} for n in (3, 10, 17, 24)]
+    made = [outlook.outlook(validated(books([*paid, *more], [*trade(), *weekly])), today_bd() - timedelta(days=100), 10_000_000, 0)['horizons'][1] for more in ((), due)]
+    assert abs(made[0]['lowest_minor'] - made[1]['lowest_minor']) <= 700_000 and made[1]['due_minor'] == 2_800_000
+
+
+def test_one_entry_with_a_wrong_year_does_not_make_the_guess_look_certain():
+    start = today_bd() - timedelta(days=100)
+    good = outlook.outlook(validated(books(events=trade())), start, 10_000_000, 0)
+    old = books(events=[*trade(), cash('typo', 5_000, -3650)]) | {'opening_on': day(-3700)}
+    odd = outlook.outlook(validated(old), today_bd() - timedelta(days=3700), 10_000_000, 0)
+    assert odd['horizons'] == good['horizons'] and odd['days_recorded'] == good['days_recorded']
+    stopped = books(events=[cash(f's{n}', 5_000, -n) for n in range(40, 120)])
+    assert outlook.outlook(validated(stopped), today_bd() - timedelta(days=120), 0, 0)['ready'] is False
 
 
 # ---------- entries to check ----------
@@ -144,6 +171,46 @@ def test_a_held_bill_cannot_be_paid_until_the_owner_lets_it_go(shop):
     assert error(c.post('/api/watch/' + 'f' * 32, json={'state': 'fine'})) == (404, 'FINDING_NOT_FOUND')
     log = [e for e in c.get('/api/workspace').json()['audit']['events'] if e['kind'] == 'ENTRY_CHECKED']
     assert len(log) == 3 and {e['payload']['decision'] for e in log} == {'fine', 'wrong', 'checking'}
+
+
+def test_a_hold_can_always_be_released_even_when_the_rule_no_longer_flags_it(shop):
+    c, _ = shop
+    load(c, invoices=[*[bill(f'a{n}', 'rahman-logistics', 100_000 + n, -80 + n) for n in range(6)], bill('x', 'rahman-logistics', 1_900_000, -3), bill('y', 'rahman-logistics', 1_800_000, -2)])
+    c.post('/api/workspace/vendor-permission', json={'vendor_id': 'rahman-logistics', 'enabled': True})
+    limit = lambda n: c.post('/api/workspace/limits', json=dict(reserve_minor=0, payment_limit_minor=n))  # noqa: E731
+    assert limit(2_500_000).status_code == 200, limit(2_500_000).text
+    case = next(x for x in c.get('/api/watch').json()['cases'] if x['kind'] == 'SPLIT_BILLS')
+    c.post('/api/watch/' + case['id'], json={'state': 'checking'})
+    assert limit(5_000_000).status_code == 200
+    kept = next(x for x in c.get('/api/watch').json()['cases'] if x['id'] == case['id'])
+    assert kept['kept'] and kept['state'] == 'checking' and kept['amount_minor'] == 3_700_000
+    assert error(c.post('/api/proposals', json={'invoice_id': 'x'})) == (409, 'BILL_ON_HOLD')
+    assert c.post('/api/watch/' + case['id'], json={'state': 'fine'}).status_code == 200
+    assert c.post('/api/proposals', json={'invoice_id': 'x'}).status_code == 201
+
+
+def test_a_copied_name_holds_every_bill_and_two_real_bills_can_be_let_go(shop):
+    c, _ = shop
+    load(c, invoices=[*[bill(f'a{n}', 'rahman-logistics', 100_000 + n, -80 + n) for n in range(6)],
+                      bill('f1', 'rahman-logistic', 90_000, -5), bill('n1', 'one-shop', 50_000, -4, 'INV-1001'), bill('n2', 'one-shop', 50_000, -4, 'INV-1002')])
+    for vendor in ('rahman-logistic', 'one-shop'):
+        c.post('/api/workspace/vendor-permission', json={'vendor_id': vendor, 'enabled': True})
+    seen = {x['kind']: x for x in c.get('/api/watch').json()['cases']}
+    c.post('/api/watch/' + seen['LOOKALIKE_NAME']['id'], json={'state': 'wrong'})
+    assert error(c.post('/api/proposals', json={'invoice_id': 'f1'})) == (409, 'BILL_ON_HOLD')
+    assert error(c.post('/api/proposals', json={'invoice_id': 'n1'})) == (409, 'DUPLICATE_INVOICE_BLOCKED')
+    c.post('/api/watch/' + seen['DUPLICATE_BILL']['id'], json={'state': 'fine'})
+    assert c.post('/api/proposals', json={'invoice_id': 'n1'}).status_code == 201
+    later = found(books([bill('a', 'rahman-logistics', 9_000, -9), bill('f1', 'rahman-logistic', 90_000, -5), bill('f2', 'rahman-logistic', 80_000, -1)]))
+    assert later['LOOKALIKE_NAME']['invoice_ids'] == ['f1', 'f2']
+
+
+def test_a_thousand_suppliers_are_checked_quickly():
+    rng = random.Random(7)
+    many = [bill(f'b{n}', '-'.join(''.join(rng.choices('abdehiklmnorstu', k=6)) for _ in range(2)), 100_000 + n, -60 + n % 50) for n in range(1000)]
+    ds, began = validated(books(many)), time.perf_counter()
+    watch.look(ds)
+    assert time.perf_counter() - began < 4  # the most suppliers the books can hold; it took 7 s before
 
 
 # ---------- a savings plan ----------
@@ -216,6 +283,9 @@ def test_a_free_transfer_with_a_poor_rate_loses():
                                quotes=[quote(label='Free app', rate='17.60', fee_minor=0, fee_bps=0, cut_minor=0), quote(), quote(label='Slow', rate='16.0', days_max=20)])
     out = abroad.compare(req, mid=Decimal('16.50'), home_scale=100, foreign_scale=100, room=lambda d, a: (1, True, None))
     assert [r['label'] for r in out['routes']] == ['Bank', 'Free app', 'Slow'] and out['best'] == 'Bank' and out['routes'][2]['on_time'] is False
+    upside = req.model_copy(update=dict(quotes=[*req.quotes, quote(label='Typed upside down', rate='0.06')]))
+    out = abroad.compare(upside, mid=Decimal('16.50'), home_scale=100, foreign_scale=100, room=lambda d, a: (1, True, None))
+    assert out['best'] == 'Bank' and out['routes'][-1]['odd_rate'] and not out['routes'][0]['odd_rate']
     broke = abroad.compare(req, mid=None, home_scale=100, foreign_scale=100, room=lambda d, a: (-1, False, day(2)))
     assert broke['best'] is None and broke['saved_minor'] is None
 
@@ -223,11 +293,13 @@ def test_a_free_transfer_with_a_poor_rate_loses():
 def test_names_close_to_the_un_list_stop_and_ordinary_ones_pass():
     listed = names.book()
     assert listed['entries'] > 900 and names.check(listed['rows'][0][3])['matches'][0]['reference'] == listed['rows'][0][0]
-    for name in ('badege eric', 'Eric Badgee', 'ERIC BADEG'):
+    for name in ('badege eric', 'Eric Badgee', 'ERIC BADEG', 'Еric Badege', 'Eriс Bаdege', 'Er1c Badege', 'Er\u200bic Badege'):
         assert names.check(name)['matches'], name
     for name in ('Mohammad Abdur Rahman', 'Md Rahim Uddin', 'Shenzhen Bright Textile Co Ltd', 'Ali'):
         assert not names.check(name)['matches'], name
-    assert names.check('রহিম স্টোর')['readable'] is False
+    for name in ('রহিম স্টোর', 'Эрик Бадеге Ltd', '深圳光明纺织 Co., Ltd', '12345', 'Trading Co Ltd'):
+        assert names.check(name)['readable'] is False, name
+    assert names.check('Łukasz Kowalski')['readable'] and names.words('Łukasz Đorđe') == ['LUKASZ', 'DORDE']
 
 
 BODY = dict(payee='Shenzhen Bright Textile', country='CN', currency='CNY', arrive_minor=100_000, purpose='goods', papers=['contract'],
@@ -261,6 +333,23 @@ def test_compare_save_and_settle(shop, rates):
         dump = str(db.execute('SELECT * FROM abroad_payments').fetchall()) + str(db.execute('SELECT * FROM audit_events').fetchall())
     assert 'Shenzhen Bright' not in dump
     assert c.get('/api/workspace').json()['snapshot']['balance_minor'] == 10_000_000  # nothing was paid
+
+
+def test_kept_plans_count_and_books_with_an_old_date_still_work(shop, rates):
+    c, _ = shop
+    load(c, opening=2_500_000)
+    body = {**BODY, 'pay_on': day(2)}
+    assert c.post('/api/abroad/payments', json={**body, 'route': 'Bank'}).status_code == 201
+    seen = c.post('/api/abroad/compare', json=body).json()
+    assert seen['best'] is None and (seen['kept_count'], seen['kept_minor']) == (1, 1_730_000)
+    assert seen['routes'][0]['lowest_minor'] == 2_500_000 - 2 * 1_730_000
+
+
+def test_paying_abroad_from_books_last_dated_a_month_ago(shop, rates):
+    c, _ = shop
+    assert c.post('/api/workspace/import', json=books() | {'as_of': day(-40)}).status_code == 201
+    seen = c.post('/api/abroad/compare', json={**BODY, 'pay_on': day(28)})
+    assert seen.status_code == 200 and seen.json()['best'] == 'Bank', seen.text
 
 
 def test_a_listed_name_or_country_needs_a_person(shop, rates):

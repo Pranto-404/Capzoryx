@@ -12,7 +12,7 @@ export const problem=(e:unknown)=>e instanceof Error?e.message:t('Request failed
 // ---------- if trade goes on as usual ----------
 
 type Guess={expected_minor:number;low_minor:number|null;high_minor:number|null;weeks_tested:number;error_pct:number|null;baselines:{average:number|null;repeat:number|null};range_tests:number;range_held:number};
-type Horizon={days:number;in:Guess;out:Guess;net:Guess;balance_expected_minor:number;balance_low_minor:number|null;need_minor:number};
+type Horizon={days:number;in:Guess;out:Guess;net:Guess;due_minor:number;lowest_minor:number;lowest_on:string;need_minor:number};
 type OutlookData={ready:boolean;days_recorded:number;days_needed:number;horizons:Horizon[];reserve_minor:number};
 
 /** The forecast above it counts only what is already written down. This one adds the trade that usually comes, and shows how wrong it has been. */
@@ -34,25 +34,25 @@ export function Outlook({request,openLoans}:{request:Request;openLoans:()=>void}
     <p className="muted fin-note">{t('The forecast above counts only money already written down. This one also expects the sales and costs you usually have, from your own past weeks.')}</p>
     {!data.ready?<p className="notice">{t('This needs {need} days of records. You have {have}.',{need:formatCount(data.days_needed),have:formatCount(data.days_recorded)})}</p>:<>
       <div className="metrics">{([['in',T('Money coming in')],['out',T('Money going out')],['net',T('Left over')]] as const).map(([key,label])=><article className="metric" key={key}><p>{t(label)}</p><strong className={h[key].expected_minor<0?'negative':undefined}>{money(h[key].expected_minor)}</strong>{bar(h[key])}<small>{range(h[key])}</small></article>)}</div>
-      <p className={h.need_minor>0?'notice':'success'}>{h.need_minor>0?t('In a weak {n} days you would be {amount} short of your safety reserve. That is the most you would need to find.',{n:formatCount(h.days),amount:money(h.need_minor)})
-        :h.balance_low_minor===null?t('With usual trade your balance would be about {amount}.',{amount:money(h.balance_expected_minor)}):t('Even in a weak {n} days your balance would stay near {amount}, above your safety reserve. No loan is needed for this.',{n:formatCount(h.days),amount:money(h.balance_low_minor)})}{h.need_minor>0&&<> <button type="button" className="link" onClick={openLoans}>{t('Compare loan offers')}</button></>}</p>
+      <p className={h.need_minor>0?'notice':'success'}>{h.need_minor>0?t('With your usual trade and the bills already written down, you could be {amount} short of your safety reserve around {date}. That is about what you would need to find.',{amount:money(h.need_minor),date:formatDate(h.lowest_on)})
+        :h.net.low_minor===null?t('With your usual trade and the bills already written down, your cash would go no lower than about {amount}.',{amount:money(h.lowest_minor)}):t('Even in a weak {n} days, after the bills already written down, your cash would stay near {amount} or more. No loan is needed for this.',{n:formatCount(h.days),amount:money(h.lowest_minor)})}{h.need_minor>0&&<> <button type="button" className="link" onClick={openLoans}>{t('Compare loan offers')}</button></>}</p>
       <details className="how-it-works"><summary>{t('How often has this been right?')}</summary>
         {h.in.error_pct===null?<p>{t('There are not enough finished weeks to check it yet.')}</p>:<>
           <p>{t('We went back through your records and made the same guess {n} times, each time using only what was known that day. On average the guess for money coming in missed by this much:',{n:formatCount(h.in.weeks_tested)})}</p>
           <dl className="fin-dl">{([[T('This forecast'),h.in.error_pct],[T('Just using your daily average'),h.in.baselines.average],[T('Repeating the last {n} days'),h.in.baselines.repeat]] as [string,number|null][]).map(([label,v])=><div key={label}><dt>{t(label,{n:formatCount(h.days)})}</dt><dd>{v===null?'—':formatCount(v)+'%'}</dd></div>)}</dl>
           {h.in.range_tests>0&&<p>{t('What really came in was inside the likely range {n} of {total} times.',{n:formatCount(h.in.range_held),total:formatCount(h.in.range_tests)})}</p>}</>}
-        <p className="muted small">{t('It knows only your past weeks. It does not know about Eid, a strike or a new shop next door.')} {t('One day counts for at most ten usual days, so that a wrong zero does not bend the guess.')}</p></details></>}
+        <p className="muted small">{t('It knows only your past weeks. It does not know about Eid, a strike or a new shop next door.')} {t('One day counts for at most ten usual days, so that a wrong zero does not bend the guess.')} {t('A planned cost that is also part of your usual spending may be counted twice, to be on the safe side.')}</p></details></>}
   </section>;
 }
 
 // ---------- money watch ----------
 
 type State='open'|'fine'|'checking'|'wrong';
-type Case={id:string;kind:string;level:'high'|'look';amount_minor:number;source_ids:string[];invoice_ids:string[];on:string;state:State;decided_at:number|null;
+type Case={id:string;kind:string;level:'high'|'look';amount_minor:number;source_ids:string[];invoice_ids:string[];on:string;kept?:boolean;state:State;decided_at:number|null;
   facts:{name?:string;like?:string;usual_minor?:number;limit_minor?:number;count?:number}};
 type WatchData={cases:Case[];answers:Record<'fine'|'checking'|'wrong',number>;by_kind:Record<string,{steps:number}>;records:number;window_days:number;spending:{usual_now_minor:number;usual_before_minor:number;moved:boolean}|null};
 const KINDS:Record<string,[string,string,string]>={
-  DUPLICATE_BILL:[T('The same bill twice'),T('{name} has {count} bills with the same number and amount.'),T('Look at both papers. Pay one, and mark the other as wrong.')],
+  DUPLICATE_BILL:[T('The same bill twice'),T('{name} has {count} bills with the same number and amount.'),T('Look at both papers before you pay. If they are two real bills with different numbers, say it is fine.')],
   LOOKALIKE_NAME:[T('A name that looks like another'),T('“{name}” is almost the same as your supplier “{like}”.'),T('Thieves copy a supplier’s name and change one letter. Call the supplier on the number you already have, not the one on the bill.')],
   SPLIT_BILLS:[T('Bills just under your limit'),T('{name} sent {count} bills within three days. Together they pass your payment limit of {limit}.'),T('Ask why it was split. One large bill would have needed a closer look.')],
   BILL_JUMP:[T('A much bigger bill than usual'),T('{name} usually bills about {usual}.'),T('Check the order and the goods that came before you pay.')],
@@ -69,7 +69,7 @@ export function MoneyWatch({request,onChanged}:{request:Request;onChanged:()=>Pr
   useEffect(()=>{void load().catch(e=>setError(problem(e)));},[load]);
   async function answer(c:Case,state:State){
     setBusy(c.id);setError('');setSaid('');
-    try{await request('/watch/'+c.id,{state});await load();setSaid(state==='fine'?t('Noted as fine. Similar entries will be flagged less often.'):c.invoice_ids.length?t('Noted. This bill cannot be paid from Capzoryx until you say it is fine.'):t('Noted. It stays on this page until you say it is fine.'));void onChanged();}
+    try{await request('/watch/'+c.id,{state});await load();setSaid(state==='fine'?t(['DUPLICATE_BILL','LOOKALIKE_NAME','SPLIT_BILLS'].includes(c.kind)?T('Noted as fine.'):T('Noted as fine. Similar entries will be flagged less often.')):c.invoice_ids.length?t('Noted. This bill cannot be paid from Capzoryx until you say it is fine.'):t('Noted. It stays on this page until you say it is fine.'));void onChanged();}
     catch(e){setError(problem(e));}finally{setBusy('');}
   }
   if(!data)return <section className="panel">{error?<p className="error" role="alert">{error}</p>:<p role="status">{t('Loading…')}</p>}</section>;
@@ -77,12 +77,12 @@ export function MoneyWatch({request,onChanged}:{request:Request;onChanged:()=>Pr
   const card=(c:Case)=>{const [title,why,next]=KINDS[c.kind]??[c.kind,'',''],f=c.facts;
     return <li key={c.id} className="fin-case" data-state={c.state}>
       <div><h3>{t(title)} {c.level==='high'&&<span className="pill level-3">{t('Look first')}</span>}{c.state==='checking'&&<span className="pill level-2">{t('You are checking')}</span>}{c.state==='wrong'&&<span className="pill level-3">{t('Marked wrong')}</span>}</h3>
-        <p>{t(why,{name:prettyVendor(f.name??''),like:prettyVendor(f.like??''),count:formatCount(f.count??0),usual:money(f.usual_minor??0),limit:money(f.limit_minor??0)})}</p>
-        <p className="muted">{t(next)}</p><small className="muted">{formatDate(c.on)}</small></div>
+        <p>{c.kept?t('{name}: you put this on hold. The rule no longer flags it, but the bill stays on hold until you say it is fine.',{name:prettyVendor(f.name??'')}):t(why,{name:prettyVendor(f.name??''),like:prettyVendor(f.like??''),count:formatCount(f.count??0),usual:money(f.usual_minor??0),limit:money(f.limit_minor??0)})}</p>
+        <p className="muted">{!c.kept&&t(next)}</p><small className="muted">{formatDate(c.on)}</small></div>
       <strong>{money(c.amount_minor)}</strong>
       <div className="fin-do" role="group" aria-label={t(title)}>{([['fine',T('It is fine')],['checking',T('I will check')],['wrong',T('Something is wrong')]] as [State,string][]).map(([s,label])=><button type="button" key={s} className="secondary small" disabled={!!busy} aria-pressed={c.state===s} onClick={()=>void answer(c,s)}>{t(label)}</button>)}</div></li>;};
   return <div className="fin">
-    <section className="panel" aria-labelledby="watch-title"><div className="fin-head"><h2 id="watch-title">{open.length?open.length===1?t('1 entry to look at'):t('{n} entries to look at',{n:formatCount(open.length)}):t('Nothing looks out of place')}</h2>
+    <section className="panel" aria-labelledby="watch-title"><div className="fin-head"><h2 id="watch-title">{open.length?open.length===1?t('1 entry to look at'):t('{n} entries to look at',{n:formatCount(open.length)}):data.records?t('Nothing looks out of place'):t('Nothing to check yet')}</h2>
         <small className="muted">{t('Checked {n} records. Showing the last {days} days.',{n:formatCount(data.records),days:formatCount(data.window_days)})}</small></div>
       <p className="muted fin-note">{t('These entries do not look like the rest of your books. Most have an honest reason. You decide; Capzoryx never blocks or accuses anyone by itself.')}</p>
       <div role="status">{said&&<p className="success">{said}</p>}</div>{error&&<p className="error" role="alert">{error}</p>}

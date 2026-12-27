@@ -42,5 +42,9 @@
   },
   "largest_gap_points": 5.0,
   "same_books_other_label_changed": 0,
+  "milliseconds": {
+    "median": 3.7,
+    "slowest": 4.8
+  },
   "gate_passed": true
 }

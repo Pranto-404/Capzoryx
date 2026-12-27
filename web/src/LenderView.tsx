@@ -1,10 +1,14 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {apiFetch} from './apiBase';
 import {currencyDigits} from './api';
+import {plainAmount} from './digits';
 import {formatDate,formatTime} from './format';
 import {Brand} from './Logo';
 import {LanguagePicker,t,T,useI18n} from './i18n';
 import {CREDIT_CHECKS as CHECKS,instalment,judge,largestLoan,lastRecordAge,loanResult,sampleShops,STALE_DAYS,toImprove,type Loan,type Report,type Verdict} from './lenderDesk';
+
+/** A typed figure, in English or Bangla digits, with or without commas. */
+const num=(v:string)=>{const x=plainAmount(v);return /^\d+(\.\d+)?$/.test(x)?Number(x):NaN;};
 
 /* The page a loan officer opens. Each owner's key sits after the # in the link, so it never reaches a server log; it is taken out
    of the address bar at once and kept only in this tab's memory, unless the officer asks this computer to remember the list. */
@@ -68,7 +72,6 @@ export default function LenderView({organisation:org}:{organisation?:Organisatio
   const show=(id:string)=>{setOpen(id);requestAnimationFrame(()=>{scrollTo({top:0,behavior:'instant'});top.current?.focus({preventScroll:true});});};
   const forget=(s:Shop)=>{asked.current.delete(s.id);setShops(all=>all.filter(x=>x.id!==s.id));if(open===s.id)setOpen('');};
 
-  const num=(v:string)=>/^\d+(\.\d+)?$/.test(v.trim())?Number(v):NaN;
   const loan:Loan={principal_minor:Math.round(num(amount)*100),rate:num(rate),months:num(months)};
   const valid=loan.principal_minor>=100000&&loan.principal_minor<=100000000000&&loan.rate<=100&&Number.isInteger(loan.months)&&loan.months>=1&&loan.months<=120;
   const each=valid?instalment(loan):0;
@@ -138,7 +141,7 @@ export default function LenderView({organisation:org}:{organisation?:Organisatio
 /** Is a loan this small worth making? The lender types its own costs; nothing is filled in for them. */
 function LoanSum({loan,fits,money}:{loan:Loan;fits:number;money:(minor:number)=>string}){
   const {code}=useI18n();const [funds,setFunds]=useState('');const [cost,setCost]=useState('');const [loss,setLoss]=useState('');
-  const num=(v:string)=>/^\d+(\.\d+)?$/.test(v.trim())?Number(v):NaN,values={funds:num(funds),cost_minor:Math.round(num(cost)*100),loss:num(loss)};
+  const values={funds:num(funds),cost_minor:Math.round(num(cost)*100),loss:num(loss)};
   const ok=values.funds<=100&&values.loss<=100&&values.cost_minor<=1e11,r=ok?loanResult(loan,values):null;
   const row=(label:string,minor:number)=><div><dt>{label}</dt><dd className={minor<0?'negative':undefined}>{money(minor)}</dd></div>;
   return <details className="desk-sum"><summary>{t('What would one such loan leave us?')}</summary><p className="small muted">{t('Type your own figures. Capzoryx does not know them and does not guess.')}</p>

@@ -13,6 +13,21 @@ simple alternative beside it and the places where we lose, is in [FINSPHERE.md](
 | After asking a lender to look again, the owner could not see that they had asked | Shown |
 | The note after marking a bill as wrong vanished at once | It stays |
 
+Before release, two reviewers who had not written the code went through it: one as a judge using the app, one looking only for
+defects. Both were AI agents, not people. What they found, and each fix has a test:
+
+| Fault | Now |
+| --- | --- |
+| "No loan is needed" while a large bill was due in ten days | The need counts bills already written down, once |
+| One look-alike letter hid a listed name; a name partly in another script passed as checked | Both are caught |
+| A bill on hold could not be released after the payment limit changed | The owner can always release it |
+| An entry with a wrong year made the forecast look certain, and slow | Records start afresh after a gap of 28 days |
+| A mistyped exchange rate won the comparison; kept payments were not counted | A far-off rate cannot win; kept payments come off the cash |
+| A copied supplier name was flagged on its first bill only | Every bill from that name is held |
+| 1,000 suppliers took 7 seconds to check | 0.3 seconds |
+| A loan was called the best match when none was needed | The page says so first |
+| Bangla digits were refused in the loan rate, loan term and lender desk | Read |
+
 ## 26 December 2026: full audit, handwriting and many shops at once
 
 **Every feature by hand.** A reviewer who had not written the code used all 20 pages like a shop owner on a local copy, in

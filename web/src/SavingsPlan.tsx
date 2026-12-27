@@ -37,7 +37,8 @@ export default function SavingsPlan({request,openGoals}:{request:Request;openGoa
     e.preventDefault();setBusy(true);setError('');
     try{
       const years=Number(asciiDigits(f.years));if(!(years>=.5&&years<=20))throw new Error(t('Choose a time between half a year and 20 years.'));
-      setPlan(await request<Plan>('/plan/savings',{goal_minor:parseMinor(f.goal),start_minor:parseMinor(f.start||'0'),monthly_minor:parseMinor(f.monthly||'0'),months:Math.round(years*12),cushion_months:Number(f.cushion),
+      const goal=parseMinor(f.goal);if(goal<=0)throw new Error(t('Amount must be greater than zero.'));
+      setPlan(await request<Plan>('/plan/savings',{goal_minor:goal,start_minor:parseMinor(f.start||'0'),monthly_minor:parseMinor(f.monthly||'0'),months:Math.round(years*12),cushion_months:Number(f.cushion),
         needed_soon:f.soon==='yes',if_it_fell:f.fell,loan_rate_bps:f.loan.trim()?parseBps(f.loan):0,deposit_bps:parseBps(f.deposit),risky_low_bps:parseBps(f.low),risky_mid_bps:parseBps(f.mid),risky_high_bps:parseBps(f.high),inflation_bps:parseBps(f.inflation||'0')}));
       requestAnimationFrame(()=>result.current?.focus());
     }catch(x){setError(problem(x));}finally{setBusy(false);}

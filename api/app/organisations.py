@@ -12,6 +12,7 @@ import hashlib
 import json
 import secrets
 import uuid
+from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path as ApiPath
@@ -208,6 +209,9 @@ def set_status(identity: Id, body: Progress, actor=Depends(principal), db=Depend
             db.execute('''INSERT INTO lender_org_decisions(grant_id,decision,reasons,account_id,at) VALUES (?,?,?,?,?) ON CONFLICT(grant_id)
                           DO UPDATE SET decision=excluded.decision,reasons=excluded.reasons,account_id=excluded.account_id,at=excluded.at''',
                        (identity, body.status, json.dumps(sorted(set(body.reasons)) if body.status == 'declined' else []), org['account'], sec.now()))
+            # The table keeps the latest answer. The owner's signed history keeps every one, under the organisation's name only.
+            sec.audit(db, SimpleNamespace(business_id=shop[5], user_id='organisation:' + org['id']), identity, 'LENDER_DECIDED',
+                      dict(lender=org['name'], decision=body.status, reasons=sorted(set(body.reasons)) if body.status == 'declined' else [], decided_by_person=True))
         db.execute('UPDATE lender_org_shops SET status=? WHERE grant_id=?', (body.status, identity))
         log(db, org, body.status, shop[1])
     return dict(simulation_only=True)
@@ -341,7 +345,8 @@ def ask_again(identity: Id, body: Empty, actor=Depends(principal), db=Depends(db
                          (identity, owner.business_id, sec.now())).fetchone() or sec.fail(404, 'LENDER_GRANT_NOT_FOUND')
         if row[0] != 'declined' or row[1]:
             sec.fail(409, 'CANNOT_ASK_AGAIN')
-        db.execute('UPDATE lender_org_decisions SET asked_again=1 WHERE grant_id=?', (identity,))
+        # Shops declined before reasons were kept have no row yet.
+        db.execute("INSERT INTO lender_org_decisions(grant_id,decision,reasons,account_id,at,asked_again) VALUES (?,'declined','[]','',?,1) ON CONFLICT(grant_id) DO UPDATE SET asked_again=1", (identity, sec.now()))
         db.execute("UPDATE lender_org_shops SET status='new' WHERE grant_id=?", (identity,))
         sec.audit(db, owner, identity, 'LENDER_ASKED_AGAIN', dict(lender=row[2]))
     return dict(simulation_only=True)

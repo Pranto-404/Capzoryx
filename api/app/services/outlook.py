@@ -7,22 +7,27 @@ Integers in, integers out; no model, no network.
 """
 from datetime import timedelta
 from fractions import Fraction
+from math import isqrt
 from statistics import median_low
+
+from api.app.services.finance import scheduled_movements
 
 HORIZONS = (7, 30)
 WARM_UP = 28       # days of records before the first guess
 STEP = 7           # one test guess per week
+BROKEN = 28        # after this many days without one entry the books start afresh
+LONGEST = 400      # days looked back; older trade says little about next month
 ENOUGH = 6         # finished test guesses before a range is shown
 # Aimed at four of five. Month-long guesses overlap and share their luck, so on made-up shops they needed a wider net.
 COVER = {7: Fraction(4, 5), 30: Fraction(9, 10)}
 BASELINES = ('average', 'repeat')   # what anyone could do on paper: the usual pace, or the same as last time
 
 
-def daily(events, direction, start, end):
-    """Cleared money per calendar day, quiet days as zero."""
+def daily(events, direction, start, end, billed=False):
+    """Cleared money per calendar day, quiet days as zero. `billed` keeps only money paid against a supplier bill."""
     out = [0] * ((end - start).days + 1)
     for e in events:
-        if e.status == 'cleared' and e.direction == direction and start <= e.effective_on <= end:
+        if e.status == 'cleared' and e.direction == direction and start <= e.effective_on <= end and (e.invoice_id or not billed):
             out[(e.effective_on - start).days] += e.amount_minor
     return out
 
@@ -94,16 +99,52 @@ def score(tests):
                 range_tests=len(ranged), range_held=sum(t['held'] for t in ranged))
 
 
+def kept_since(ds, start, end):
+    """The first day of unbroken records. One entry with a wrong year must not pass for years of quiet, exact guesses."""
+    days = sorted({e.effective_on for e in ds.events if e.status == 'cleared' and start <= e.effective_on <= end})
+    for before, after in zip(days, days[1:]):
+        if (after - before).days > BROKEN:
+            start = after
+    if days and (end - days[-1]).days > BROKEN:
+        return None
+    return max(start, days[0] if days and (days[0] - start).days > BROKEN else start, end - timedelta(days=LONGEST - 1))
+
+
+def lowest(ds, h, balance_minor, net, billed, spread):
+    """Walk the days ahead with usual trade and the bills already written down, and keep the worst day.
+
+    Usual trade includes paying ordinary bills. So on each day the larger of the two is taken, usual bill payments or
+    the bills that fall due by then, never both. Money customers owe is left out: usual sales already hold it.
+    """
+    due = [0] * (h + 1)
+    for day, moves in scheduled_movements(ds).items():
+        ahead = (day - ds.as_of).days
+        if ahead <= h:
+            due[ahead] += sum(amount for direction, amount, _ in moves if direction == 'outflow')
+    worst, on, owed = balance_minor, 0, 0
+    for d in range(1, h + 1):
+        owed += due[d]
+        usual = billed * d / h
+        # A bad week costs less than a bad month, but more than its share of one.
+        margin = 0 if spread is None else isqrt(int(spread * spread) * d // h)
+        left = round(balance_minor + net * d / h + usual - max(usual, owed)) - margin
+        if left < worst:
+            worst, on = left, d
+    return worst, on, owed
+
+
 def outlook(ds, start, balance_minor, reserve_minor):
     """The next 7 and 30 days if trade goes on as usual, with the error of the same guess on past weeks."""
     # Today is still being written down, so it would look like a bad day.
     end = ds.as_of - timedelta(days=1)
-    days = (end - start).days + 1
+    start = kept_since(ds, start, end)
+    days = 0 if start is None else (end - start).days + 1
     if days < WARM_UP + HORIZONS[0]:
         return dict(ready=False, days_recorded=max(0, days), days_needed=WARM_UP + HORIZONS[0], horizons=[])
     flows = {'in': daily(ds.events, 'inflow', start, end), 'out': daily(ds.events, 'outflow', start, end)}
     flows['net'] = [a - b for a, b in zip(flows['in'], flows['out'])]
     steady = {name: calm(flows[name]) for name in ('in', 'out')}
+    billed = calm(daily(ds.events, 'outflow', start, end, billed=True))
     steady['net'] = [a - b for a, b in zip(steady['in'], steady['out'])]
     horizons = []
     for h in HORIZONS:
@@ -114,9 +155,9 @@ def outlook(ds, start, balance_minor, reserve_minor):
             low = None if spread is None else round(middle - spread)
             row[name] = dict(expected_minor=middle, high_minor=None if spread is None else round(middle + spread),
                              low_minor=low if low is None or name == 'net' else max(0, low), **score(tests))
-        weak = row['net']['low_minor']
-        row['balance_expected_minor'] = balance_minor + row['net']['expected_minor']
-        row['balance_low_minor'] = None if weak is None else balance_minor + weak
-        row['need_minor'] = max(0, reserve_minor - (balance_minor + (row['net']['expected_minor'] if weak is None else weak)))
+        spread = _spread(walk(flows['net'], h, steady['net']), len(flows['net']), h)
+        worst, on, owed = lowest(ds, h, balance_minor, guess(steady['net'], h), min(guess(billed, h), guess(steady['out'], h)), spread)
+        row.update(due_minor=owed, lowest_minor=worst, lowest_on=(ds.as_of + timedelta(days=on)).isoformat(),
+                   need_minor=max(0, reserve_minor - worst))
         horizons.append(row)
     return dict(ready=True, days_recorded=days, days_needed=WARM_UP + HORIZONS[0], horizons=horizons)

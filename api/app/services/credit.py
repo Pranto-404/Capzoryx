@@ -92,7 +92,7 @@ def to_improve(checks, *, avg_net, avg_out, negative, reserve_minor, forecast, o
     if 'steady_receipts' in failed:
         out.append(dict(check='steady_receipts', now_pct=None if failed['steady_receipts']['figure'] is None
                         else round(100 * failed['steady_receipts']['figure']), need_pct=round(100 * STEADY_RECEIPTS_CV)))
-    if 'positive_surplus' in failed:
+    if 'positive_surplus' in failed and full_months:
         out.append(dict(check='positive_surplus', need_minor=1 - avg_net))
     if 'few_loss_months' in failed and full_months:
         out.append(dict(check='few_loss_months', now_count=negative, need_count=1))

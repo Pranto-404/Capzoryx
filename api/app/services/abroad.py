@@ -23,6 +23,7 @@ PAPERS = {
     'software': ('contract', 'tax_id', 'payee_bank'),
     'other': ('contract', 'tax_id', 'payee_bank', 'reason_letter'),
 }
+FAR_BPS = 2000  # a rate this far from the market is more likely a slip of the hand than an offer
 SHOCKS = (0, 200, 500)  # the foreign currency gets dearer by 0, 2 and 5 percent before you pay
 
 
@@ -67,13 +68,13 @@ def price(quote, arrive_minor, mid, home_scale, foreign_scale):
         percent = -(-exchanged * quote.fee_bps // 10000)
         total = exchanged + percent + quote.fee_minor
         row = dict(label=quote.label, send_minor=send, exchanged_minor=exchanged, fees_minor=percent + quote.fee_minor,
-                   cut_home_minor=None, rate_margin_minor=None, extra_minor=None, extra_bps=None, total_minor=total,
+                   cut_home_minor=None, rate_margin_minor=None, extra_minor=None, extra_bps=None, total_minor=total, odd_rate=False,
                    days_min=quote.days_min, days_max=quote.days_max)
         if mid is not None:
             fair = int(home(arrive_minor, mid).to_integral_value(ROUND_HALF_UP))
             cut = int(home(quote.cut_minor, mid).to_integral_value(ROUND_HALF_UP))
             extra = total - fair
-            row.update(cut_home_minor=cut, extra_minor=extra, extra_bps=round(extra * 10000 / fair) if fair else None,
+            row.update(odd_rate=abs(Decimal(quote.rate) - mid) * 10000 > mid * FAR_BPS, cut_home_minor=cut, extra_minor=extra, extra_bps=round(extra * 10000 / fair) if fair else None,
                        rate_margin_minor=extra - row['fees_minor'] - cut)  # the four parts always add up to the total
         return row
 
@@ -108,9 +109,9 @@ def compare(req, *, mid, home_scale, foreign_scale, room):
                    lowest_minor=low, keeps_reserve=safe, short_on=on,
                    if_dearer=[dict(move_bps=s, total_minor=row['total_minor'] + -(-row['exchanged_minor'] * s // 10000)) for s in SHOCKS])
         rows.append(row)
-    rows.sort(key=lambda r: (r['on_time'] is False, not r['keeps_reserve'], r['total_minor'], r['days_max'], r['label']))
-    best = rows[0] if rows[0]['on_time'] is not False and rows[0]['keeps_reserve'] else None
-    return dict(routes=rows, best=best and best['label'], saved_minor=max(r['total_minor'] for r in rows) - best['total_minor'] if best else None)
+    rows.sort(key=lambda r: (r['odd_rate'], r['on_time'] is False, not r['keeps_reserve'], r['total_minor'], r['days_max'], r['label']))
+    best = rows[0] if not rows[0]['odd_rate'] and rows[0]['on_time'] is not False and rows[0]['keeps_reserve'] else None
+    return dict(routes=rows, best=best and best['label'], saved_minor=max(r['total_minor'] for r in rows if not r['odd_rate']) - best['total_minor'] if best else None)
 
 
 def settle(expected_total, expected_arrive, paid_minor, arrived_minor):

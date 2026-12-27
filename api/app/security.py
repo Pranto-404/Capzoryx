@@ -472,9 +472,14 @@ def check_invoice_policy(db, principal, invoice_id):
     if invoice.status!='open' or db.execute('SELECT 1 FROM postings WHERE business_id=? AND invoice_id=?',(principal.business_id,invoice_id)).fetchone():
         fail(409,'INVOICE_ALREADY_PAID')
     flags=analyze_duplicates(ds)
-    if any(invoice_id in flag['invoice_ids'] for flag in flags):fail(409,'DUPLICATE_INVOICE_BLOCKED')
-    held=db.execute("SELECT invoice_ids FROM watch_cases WHERE business_id=? AND state IN ('checking','wrong')",(principal.business_id,)).fetchall()
-    if any(invoice_id in json.loads(row[0]) for row in held):fail(409,'BILL_ON_HOLD')
+    answers=[(kind,state,json.loads(ids)) for kind,state,ids in db.execute('SELECT kind,state,invoice_ids FROM watch_cases WHERE business_id=?',(principal.business_id,)).fetchall()]
+    # Two bills that only look alike may be two real bills: the owner can say so. The very same bill number twice stays blocked.
+    cleared=[set(ids) for kind,state,ids in answers if kind=='DUPLICATE_BILL' and state=='fine']
+    if any(invoice_id in flag['invoice_ids'] and not (flag['risk']=='DUPLICATE_POSSIBLE' and set(flag['invoice_ids']) in cleared) for flag in flags):
+        fail(409,'DUPLICATE_INVOICE_BLOCKED')
+    vendor_of={x.invoice_id:x.vendor_id for x in ds.invoices}
+    if any(state!='fine' and (invoice_id in ids or kind=='LOOKALIKE_NAME' and invoice.vendor_id in {vendor_of.get(i) for i in ids}) for kind,state,ids in answers):
+        fail(409,'BILL_ON_HOLD')
     vendor=db.execute('SELECT enabled FROM trusted_vendors WHERE business_id=? AND vendor_id=?',(principal.business_id,invoice.vendor_id)).fetchone()
     if vendor is None or vendor[0]!=1:fail(409,'PAYEE_NOT_ALLOWLISTED')
     policy=db.execute('SELECT reserve_minor,payment_limit_minor FROM security_policies WHERE business_id=?',(principal.business_id,)).fetchone()

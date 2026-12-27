@@ -12,8 +12,8 @@ import './fin.css';
 
 type Match={reference:string;kind:string;regime:string;name:string;matched:string;score:number};
 type Screen={state:'stop'|'unread'|'papers'|'ask_bank';why:string[];papers:{paper:string;have:boolean}[];name_check:{list_date:string;list_entries:number;matches:Match[];readable:boolean};country_check:{listed:boolean;list_date:string}};
-type Route={label:string;total_minor:number;exchanged_minor:number;fees_minor:number;cut_home_minor:number|null;rate_margin_minor:number|null;extra_minor:number|null;extra_bps:number|null;lands_from:string;lands_by:string;on_time:boolean|null;lowest_minor:number;keeps_reserve:boolean;short_on:string|null;if_dearer:{move_bps:number;total_minor:number}[]};
-type Answer={routes:Route[];best:string|null;saved_minor:number|null;screen:Screen;rate:{value:string;source:string|null;as_of:string|null;stale:boolean}|null;currency:string;arrive_minor:number};
+type Route={label:string;total_minor:number;odd_rate:boolean;exchanged_minor:number;fees_minor:number;cut_home_minor:number|null;rate_margin_minor:number|null;extra_minor:number|null;extra_bps:number|null;lands_from:string;lands_by:string;on_time:boolean|null;lowest_minor:number;keeps_reserve:boolean;short_on:string|null;if_dearer:{move_bps:number;total_minor:number}[]};
+type Answer={routes:Route[];best:string|null;saved_minor:number|null;screen:Screen;rate:{value:string;source:string|null;as_of:string|null;stale:boolean}|null;currency:string;arrive_minor:number;kept_count:number;kept_minor:number};
 type Saved={id:string;payee:string;country:string;currency:string;arrive_minor:number;pay_on:string;route:string;total_minor:number;lands_by:string;screen:string;created_at:number;done:null|{paid_minor:number;arrived_minor:number;paid_gap_minor:number;arrived_gap_minor:number;matches:boolean}};
 type Quote={label:string;rate:string;fee:string;percent:string;cut:string;from:string;to:string};
 const blank=():Quote=>({label:'',rate:'',fee:'0',percent:'0',cut:'0',from:'1',to:'3'});
@@ -41,7 +41,8 @@ export default function PayAbroad({request}:{request:Request}){
   function body(){
     const whole=(v:string)=>{const n=Number(asciiDigits(v));if(!Number.isInteger(n)||n<0||n>60)throw new Error(t('Write the days as whole numbers up to 60.'));return n;};
     const used=quotes.filter(q=>q.label.trim()||q.rate.trim());if(!used.length)throw new Error(t('Add at least one quote with its rate.'));
-    return {payee:f.payee.trim(),country:f.country,currency:f.currency,arrive_minor:parse(f.amount,f.currency),pay_on:f.pay_on,...(f.needed_by?{needed_by:f.needed_by}:{}),purpose:f.purpose,papers:papers.filter(p=>NEEDED[f.purpose].includes(p)),
+    const arrive=parse(f.amount,f.currency);if(arrive<=0)throw new Error(t('Amount must be greater than zero.'));
+    return {payee:f.payee.trim(),country:f.country,currency:f.currency,arrive_minor:arrive,pay_on:f.pay_on,...(f.needed_by?{needed_by:f.needed_by}:{}),purpose:f.purpose,papers:papers.filter(p=>NEEDED[f.purpose].includes(p)),
       quotes:used.map(q=>{const rate=asciiDigits(q.rate).trim();if(!/^\d{1,9}(\.\d{1,8})?$/.test(rate)||!Number(rate))throw new Error(t('Write the rate as {home} for one {foreign}, for example 16.80.',{home,foreign:f.currency}));
         const from=whole(q.from),to=whole(q.to);if(to<from)throw new Error(t('The longest time cannot be shorter than the shortest.'));
         return {label:q.label.trim()||t('Quote'),rate,fee_minor:parseMinor(q.fee||'0'),fee_bps:parseBps(q.percent||'0'),cut_minor:parse(q.cut||'0',f.currency),days_min:from,days_max:to};})};
@@ -91,7 +92,8 @@ export default function PayAbroad({request}:{request:Request}){
         {s.papers.some(p=>!p.have)&&<><p>{t('Get these before you go to the bank:')}</p><ul className="fin-list">{s.papers.filter(p=>!p.have).map(p=><li key={p.paper}>{t(PAPERS[p.paper]??p.paper)}</li>)}</ul></>}
         {must&&<label className="check"><input type="checkbox" checked={cleared} onChange={e=>setCleared(e.target.checked)}/><span>{t('My bank, or someone who knows these rules, has checked this payee.')}</span></label>}</section>
       <section className="panel"><h2>{answer.best?t('{route} costs the least of those that work',{route:answer.best}):t('None of these works as it is')}</h2>
-        <p>{answer.best&&!!answer.saved_minor?t('It costs {amount} less than the dearest quote.',{amount:nativeMoney(answer.saved_minor)}):!answer.best&&t('Each one arrives too late or takes your cash below your safety reserve. Try another day, or a smaller amount.')} {answer.rate?.source&&t('Middle market rate: {rate} ({source}).',{rate:Number(answer.rate.value).toFixed(4),source:answer.rate.source})}{!answer.rate&&t('Today’s market rate could not be loaded, so the hidden part of the rate is not shown.')}</p>
+        <p>{answer.best&&!!answer.saved_minor?t('It costs {amount} less than the dearest quote.',{amount:nativeMoney(answer.saved_minor)}):!answer.best&&t('Each one arrives too late, takes your cash below your safety reserve, or has a rate that looks wrong. Try another day, or a smaller amount.')} {answer.rate?.source&&t('Middle market rate: {rate} ({source}).',{rate:Number(answer.rate.value).toFixed(4),source:answer.rate.source})}{!answer.rate&&t('Today’s market rate could not be loaded, so the hidden part of the rate is not shown.')}</p>
+        {answer.kept_count>0&&<p>{t('Your cash below already leaves out {amount} for payments abroad you kept and have not finished.',{amount:nativeMoney(answer.kept_minor)})}</p>}
         <ul className="fin-cards">{answer.routes.map(r=><li key={r.label} className="fin-card" data-best={r.label===answer.best}><h3>{r.label} {r.label===answer.best&&<span className="pill paid">{t('Best')}</span>}</h3><strong>{nativeMoney(r.total_minor)}</strong>
           <dl className="fin-dl"><div><dt>{t('Fees you can see')}</dt><dd>{nativeMoney(r.fees_minor)}</dd></div>
             {r.rate_margin_minor!==null&&<div><dt>{t('Hidden in the rate')}</dt><dd>{nativeMoney(r.rate_margin_minor)}</dd></div>}
@@ -100,6 +102,7 @@ export default function PayAbroad({request}:{request:Request}){
             <div><dt>{t('Arrives')}</dt><dd className={r.on_time===false?'negative':undefined}>{r.lands_from===r.lands_by?formatDate(r.lands_by):formatDate(r.lands_from)+' – '+formatDate(r.lands_by)}</dd></div>
             <div><dt>{t('Your lowest cash in 30 days')}</dt><dd className={r.keeps_reserve?undefined:'negative'}>{nativeMoney(r.lowest_minor)}</dd></div>
             {r.if_dearer.filter(x=>x.move_bps).map(x=><div key={x.move_bps}><dt>{t('If {currency} gets {n}% dearer first',{currency:answer.currency,n:formatCount(x.move_bps/100)})}</dt><dd>{nativeMoney(x.total_minor)}</dd></div>)}</dl>
+          {r.odd_rate&&<p className="negative">{t('This rate is far from the market rate of about {rate}. Check that you typed {home} for one {foreign}.',{rate:Number(answer.rate?.value).toFixed(4),home,foreign:answer.currency})}</p>}
           {r.on_time===false&&<p className="negative">{t('Too late for the day you need it.')}</p>}{!r.keeps_reserve&&<p className="negative">{t('Takes your cash below your safety reserve.')}</p>}
           <button type="button" className={r.label===answer.best?undefined:'secondary'} disabled={busy||must&&!cleared} onClick={()=>void keep(r.label)}>{t('Keep this plan')}</button></li>)}</ul>
         <p className="muted small">{t('Rates move and banks add conditions. Ask for the final figure in writing before you pay.')}</p></section></>}

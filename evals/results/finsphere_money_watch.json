@@ -28,8 +28,8 @@
     "precision_pct": 3.8
   },
   "milliseconds": {
-    "median": 3.6,
-    "slowest": 10.8
+    "median": 3.1,
+    "slowest": 7.5
   },
   "gate_passed": true
 }

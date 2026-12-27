@@ -11,6 +11,8 @@ import json
 import re
 import unicodedata
 
+from api.app.services.watch import ALIKE
+
 FILE = Path(__file__).resolve().parents[1] / 'un_list.json'
 # Words that say nothing about who it is: titles, company forms, and the small words inside Arabic and Bengali names.
 PLAIN = set('AL EL UL BIN IBN ABU ABD MD MOHD MR MRS MS DR SHEIKH HAJI THE OF AND FOR CO COMPANY LTD LIMITED INC LLC PLC CORP '
@@ -22,10 +24,21 @@ COMMON = {'MOHAMMED', 'AHMED', 'HUSSEIN', 'ABDUL', 'ALI', 'KHAN', 'RAHMAN', 'HAS
 CLOSE = .87
 
 
+# Latin letters that do not come apart into a plain letter and a mark, and digits typed in place of letters.
+SPELLED = {**ALIKE, **str.maketrans({'ł': 'l', 'ø': 'o', 'đ': 'd', 'ð': 'd', 'ı': 'i', 'æ': 'ae', 'œ': 'oe', 'þ': 'th', 'ə': 'e'})}
+AS_LETTERS = str.maketrans('01345', 'OIEAS')
+
+
+def plain(name):
+    """The name in plain Latin capitals. A letter borrowed from another alphabet because it looks the same is read as it looks."""
+    text = unicodedata.normalize('NFKD', name.replace('-', ' ').replace("'", '').replace('’', '')).casefold()
+    text = ''.join(c for c in text if not unicodedata.combining(c) and unicodedata.category(c) != 'Cf')
+    return text.translate(SPELLED).upper()
+
+
 def words(name):
-    text = unicodedata.normalize('NFKD', name.replace('-', ' ').replace("'", '').replace('’', ''))
-    text = ''.join(c for c in text if not unicodedata.combining(c)).upper()
-    return [VARIANTS.get(w, w) for w in re.findall(r'[A-Z0-9]+', text)]
+    found = (w.translate(AS_LETTERS) if re.search('[A-Z]', w) else w for w in re.findall(r'[A-Z0-9]+', plain(name)))
+    return [VARIANTS.get(w, w) for w in found]
 
 
 @lru_cache(maxsize=1)
@@ -77,11 +90,11 @@ def check(name, most=5):
     base = dict(list='UN Security Council Consolidated List', list_date=listed['date'], list_entries=listed['entries'], source=listed['source'])
     asked = [w for w in words(name) if w not in PLAIN and len(w) > 1]
     joined = ''.join(words(name))
-    if not joined:
-        return dict(base, readable=False, matches=[])
+    # A name partly in another script, or with nothing in it but "Trading Co Ltd", has not been checked at all.
+    readable = any(re.search('[A-Z]{2}', w) for w in asked) and not any(c.isalpha() and not 'A' <= c <= 'Z' for c in plain(name))
     found = {}
     for reference, kind, regime, main, alias, telling, squeezed in listed['rows']:
         score = 1.0 if joined == squeezed and len(joined) >= 5 else compare(asked, telling) if asked else 0.0
         if score >= .8 and score > found.get(reference, {}).get('score', 0):
             found[reference] = dict(reference=reference, kind=kind, regime=regime, name=main, matched=alias, score=round(score, 2))
-    return dict(base, readable=True, matches=sorted(found.values(), key=lambda x: (-x['score'], x['reference']))[:most])
+    return dict(base, readable=readable, matches=sorted(found.values(), key=lambda x: (-x['score'], x['reference']))[:most])

@@ -7,6 +7,7 @@ fine asks for a bigger surprise next time. A finding is a question, never an acc
 from collections import defaultdict
 from datetime import timedelta
 from difflib import SequenceMatcher
+from functools import lru_cache
 from hashlib import sha256
 from math import log
 from statistics import median
@@ -21,13 +22,28 @@ LEARNING = ('BILL_JUMP', 'NEW_SUPPLIER_BIG', 'UNUSUAL_AMOUNT', 'PAID_TWICE')  # 
 START, PER_STEP, MOST_STEPS = 3.5, 1.0, 3
 WINDOW = 90
 # Letters drawn alike in other alphabets. A name that only looks the same is the oldest trick in the book.
-ALIKE = str.maketrans('авеікмнорстухѕјαβεικνορτυχ', 'abeikmhopctyxsjabeiknoptux')
+ALIKE = str.maketrans('авеікмнорстухѕјһӏԁαβεικνορτυχ', 'abeikmhopctyxsjhldabeiknoptux')
 
 
+@lru_cache(maxsize=4096)
 def skeleton(name):
     text = unicodedata.normalize('NFKC', name).casefold().translate(ALIKE)
     text = text.replace('0', 'o').replace('1', 'l').replace('rn', 'm').replace('vv', 'w')
     return ''.join(c for c in text if unicodedata.category(c)[0] in 'LMN')
+
+
+CLOSE = .88
+
+
+@lru_cache(maxsize=4096)
+def _letters(text):
+    """Which letters occur, as bits. A cheap first look before the slow comparison."""
+    return sum(1 << b for b in {ord(c) % 191 for c in text})
+
+
+def _could_match(x, y):
+    p, q, enough = _letters(x), _letters(y), CLOSE / 2 * (len(x) + len(y))
+    return len(x) - (p & ~q).bit_count() >= enough and len(y) - (q & ~p).bit_count() >= enough
 
 
 def lookalike(a, b):
@@ -35,8 +51,10 @@ def lookalike(a, b):
     x, y = skeleton(a), skeleton(b)
     if x == y:
         return True
-    return (min(len(x), len(y)) >= 5 and re.sub(r'\D', '', a) == re.sub(r'\D', '', b)
-            and SequenceMatcher(None, x, y, autojunk=False).ratio() >= .88)
+    if min(len(x), len(y)) < 5 or not _could_match(x, y):
+        return False
+    return (re.sub(r'\D', '', a) == re.sub(r'\D', '', b)
+            and SequenceMatcher(None, x, y, autojunk=False).ratio() >= CLOSE)
 
 
 def steps(answers):
@@ -58,18 +76,20 @@ def _case(kind, amount, sources, invoices=(), key=None, **facts):
 
 
 def bills(ds, limit_minor, bar):
-    found, seen, by_vendor, everyone, names = [], set(), defaultdict(list), [], set()
+    found, seen, by_vendor, everyone, names, twins = [], set(), defaultdict(list), [], {}, {}
     for inv in sorted(ds.invoices, key=lambda i: (i.issued_on, i.source_record_id)):
         if invoice_key(inv) in seen:  # the same bill again is the duplicate rule's business
             continue
         seen.add(invoice_key(inv))
         mine, a = by_vendor[inv.vendor_id], inv.amount_minor
-        if not mine:
-            twin = next((v for v in names if v != inv.vendor_id and lookalike(v, inv.vendor_id)), None)
-            if twin:
-                found.append((inv.issued_on, _case('LOOKALIKE_NAME', a, [inv.source_record_id], [inv.invoice_id],
-                                                   key=sorted([twin, inv.vendor_id]), name=inv.vendor_id, like=twin)))
-            elif len(everyone) >= 8:
+        if not mine and (twin := next((v for v in names if lookalike(v, inv.vendor_id)), None)):
+            twins[inv.vendor_id] = twin
+        if inv.vendor_id in twins:  # every bill from the copied name, not only the first
+            group, twin = [*mine, inv], twins[inv.vendor_id]
+            found.append((inv.issued_on, _case('LOOKALIKE_NAME', sum(x.amount_minor for x in group), [x.source_record_id for x in group],
+                                               [x.invoice_id for x in group], key=sorted([twin, inv.vendor_id]), name=inv.vendor_id, like=twin)))
+        elif not mine:
+            if len(everyone) >= 8:
                 usual = sorted(everyone)[-(-len(everyone) * 9 // 10) - 1]
                 if a > usual * (3 + bar['NEW_SUPPLIER_BIG']) // 2:
                     found.append((inv.issued_on, _case('NEW_SUPPLIER_BIG', a, [inv.source_record_id], [inv.invoice_id],
@@ -89,7 +109,7 @@ def bills(ds, limit_minor, bar):
                 found.append((inv.issued_on, _case('SPLIT_BILLS', sum(x.amount_minor for x in group),
                                                    [x.source_record_id for x in group], [x.invoice_id for x in group],
                                                    name=inv.vendor_id, limit_minor=limit_minor, count=len(group))))
-        names.add(inv.vendor_id)
+        names.setdefault(inv.vendor_id)
         mine.append(inv)
         everyone.append(a)
     return found
