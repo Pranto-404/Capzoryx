@@ -110,30 +110,31 @@ def kept_since(ds, start, end):
     return max(start, days[0] if days and (days[0] - start).days > BROKEN else start, end - timedelta(days=LONGEST - 1))
 
 
-def lowest(ds, h, balance_minor, net, billed, spread):
-    """Walk the days ahead with usual trade and the bills already written down, and keep the worst day.
+def lowest(ds, receipts, h, balance_minor, usual_in, usual_out, billed, spread):
+    """Walk the days ahead with usual trade and what is already written down, and keep the worst day.
 
     Usual trade includes paying ordinary bills. So on each day the larger of the two is taken, usual bill payments or
-    the bills that fall due by then, never both. Money customers owe is left out: usual sales already hold it.
+    the bills that fall due by then, never both. Money coming in is read the same way: usual sales, or what is written
+    down to arrive by then.
     """
-    due = [0] * (h + 1)
-    for day, moves in scheduled_movements(ds).items():
+    due, coming = [0] * (h + 1), [0] * (h + 1)
+    for day, moves in scheduled_movements(ds, receivables=receipts).items():
         ahead = (day - ds.as_of).days
         if ahead <= h:
-            due[ahead] += sum(amount for direction, amount, _ in moves if direction == 'outflow')
-    worst, on, owed = balance_minor, 0, 0
+            for direction, amount, _ in moves:
+                (due if direction == 'outflow' else coming)[ahead] += amount
+    worst, on, owed, expected = balance_minor, 0, 0, 0
     for d in range(1, h + 1):
-        owed += due[d]
-        usual = billed * d / h
+        owed, expected = owed + due[d], expected + coming[d]
         # A bad week costs less than a bad month, but more than its share of one.
         margin = 0 if spread is None else isqrt(int(spread * spread) * d // h)
-        left = round(balance_minor + net * d / h + usual - max(usual, owed)) - margin
+        left = round(balance_minor + max(usual_in * d / h, expected) - (usual_out - billed) * d / h - max(billed * d / h, owed)) - margin
         if left < worst:
             worst, on = left, d
     return worst, on, owed
 
 
-def outlook(ds, start, balance_minor, reserve_minor):
+def outlook(ds, start, balance_minor, reserve_minor, receipts=()):
     """The next 7 and 30 days if trade goes on as usual, with the error of the same guess on past weeks."""
     # Today is still being written down, so it would look like a bad day.
     end = ds.as_of - timedelta(days=1)
@@ -156,7 +157,8 @@ def outlook(ds, start, balance_minor, reserve_minor):
             row[name] = dict(expected_minor=middle, high_minor=None if spread is None else round(middle + spread),
                              low_minor=low if low is None or name == 'net' else max(0, low), **score(tests))
         spread = _spread(walk(flows['net'], h, steady['net']), len(flows['net']), h)
-        worst, on, owed = lowest(ds, h, balance_minor, guess(steady['net'], h), min(guess(billed, h), guess(steady['out'], h)), spread)
+        into, out = guess(steady['in'], h), guess(steady['out'], h)
+        worst, on, owed = lowest(ds, receipts, h, balance_minor, into, out, min(guess(billed, h), out), spread)
         row.update(due_minor=owed, lowest_minor=worst, lowest_on=(ds.as_of + timedelta(days=on)).isoformat(),
                    need_minor=max(0, reserve_minor - worst))
         horizons.append(row)

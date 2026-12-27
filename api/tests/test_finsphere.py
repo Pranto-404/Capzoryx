@@ -109,6 +109,17 @@ def test_the_need_counts_bills_already_written_down_once():
     assert abs(made[0]['lowest_minor'] - made[1]['lowest_minor']) <= 700_000 and made[1]['due_minor'] == 2_800_000
 
 
+def test_the_need_counts_money_already_written_down_to_arrive():
+    owed = bill('big', 'one-shop', 30_000_000, -3) | {'due_on': day(10)}
+    start = today_bd() - timedelta(days=100)
+    need = lambda offset, amount: outlook.outlook(validated(books([owed], [*trade(), cash('sure', amount, offset, 'inflow', 'scheduled')])), start, 10_000_000, 0)['horizons'][1]  # noqa: E731
+    alone = outlook.outlook(validated(books([owed], trade())), start, 10_000_000, 0)['horizons'][1]
+    # Money due before the bill helps, money due after it does not, and a sum below usual sales is already in them.
+    assert need(5, 40_000_000)['need_minor'] == 0
+    assert need(20, 40_000_000)['need_minor'] == alone['need_minor'] > 0
+    assert need(5, 1_000_000)['need_minor'] == alone['need_minor']
+
+
 def test_one_entry_with_a_wrong_year_does_not_make_the_guess_look_certain():
     start = today_bd() - timedelta(days=100)
     good = outlook.outlook(validated(books(events=trade())), start, 10_000_000, 0)
