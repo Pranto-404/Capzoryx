@@ -150,7 +150,8 @@ def savings_plan(body: plan.PlanRequest, actor=Depends(principal), db=Depends(db
         ds, means = _means(db, owner)
     full = means.pop('full_months')
     # The real years are Bangladesh's, in taka. They would say nothing about a plan in another money.
-    return dict(plan.build(body, history=ds.currency == 'BDT', **means), full_months=full, basis=means, currency=ds.currency, simulation_only=True)
+    known = means if full else {**means, 'surplus_minor': None}  # nothing is not the same as an average of zero
+    return dict(plan.build(body, history=ds.currency == 'BDT', **known), full_months=full, basis=means, currency=ds.currency, simulation_only=True)
 
 
 # ---------- paying abroad ----------

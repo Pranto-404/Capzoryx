@@ -114,7 +114,7 @@ def build(req, *, expenses_minor, surplus_minor, spare_minor, history=True):
         steps.append(dict(step='cushion', missing_minor=cushion - max(0, spare_minor), target_minor=cushion))
     if req.loan_rate_bps > max(req.deposit_bps, 0):
         steps.append(dict(step='loan', loan_bps=req.loan_rate_bps, deposit_bps=req.deposit_bps))
-    if req.monthly_minor > max(0, surplus_minor):
+    if surplus_minor is not None and req.monthly_minor > max(0, surplus_minor):  # None: no full month to judge by yet
         steps.append(dict(step='too_much', surplus_minor=surplus_minor, monthly_minor=req.monthly_minor))
     mixes = []
     for share, name in MIXES:
