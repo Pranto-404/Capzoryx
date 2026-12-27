@@ -12,6 +12,7 @@ from api.app import finsphere, fx
 from api.app import security as sec
 from api.app.accounts import today_bd
 from api.app.services import abroad, names, outlook, plan, watch
+from api.app.services.credit import obligations
 from api.app.services.finance import validated
 from api.tests.test_accounts import signup, world  # noqa: F401
 from api.tests.test_organisations import error
@@ -214,6 +215,19 @@ def test_a_copied_name_holds_every_bill_and_two_real_bills_can_be_let_go(shop):
     assert c.post('/api/proposals', json={'invoice_id': 'n1'}).status_code == 201
     later = found(books([bill('a', 'rahman-logistics', 9_000, -9), bill('f1', 'rahman-logistic', 90_000, -5), bill('f2', 'rahman-logistic', 80_000, -1)]))
     assert later['LOOKALIKE_NAME']['invoice_ids'] == ['f1', 'f2']
+
+
+def test_a_shop_without_a_full_month_is_not_told_that_it_earns_nothing(shop):
+    c, _ = shop
+    load(c, events=trade(3))
+    made = c.post('/api/plan/savings', json=ask().model_dump()).json()
+    assert made['full_months'] == 0 and 'too_much' not in [x['step'] for x in made['first']]
+
+
+def test_the_very_same_bill_twice_is_one_debt_for_a_lender():
+    twice = [bill('a', 'one-shop', 35_000, -90, 'DP-1182'), bill('b', 'one-shop', 35_000, -90, 'DP 1182'), bill('c', 'one-shop', 20_000, -90, 'DP-9')]
+    owed = obligations(validated(books(twice)), [])
+    assert (owed['open_bills_count'], owed['overdue_bills_minor']) == (2, 55_000)
 
 
 def test_a_thousand_suppliers_are_checked_quickly():

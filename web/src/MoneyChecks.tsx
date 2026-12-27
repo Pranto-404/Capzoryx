@@ -52,7 +52,7 @@ type Case={id:string;kind:string;level:'high'|'look';amount_minor:number;source_
   facts:{name?:string;like?:string;usual_minor?:number;limit_minor?:number;count?:number}};
 type WatchData={cases:Case[];answers:Record<'fine'|'checking'|'wrong',number>;by_kind:Record<string,{steps:number}>;records:number;window_days:number;spending:{usual_now_minor:number;usual_before_minor:number;moved:boolean}|null};
 const KINDS:Record<string,[string,string,string]>={
-  DUPLICATE_BILL:[T('The same bill twice'),T('{name} has {count} bills with the same number and amount.'),T('Look at both papers before you pay. If they are two real bills with different numbers, say it is fine.')],
+  DUPLICATE_BILL:[T('The same bill twice'),T('{name} has {count} bills that look like the same one. Their numbers are the same, or nearly the same.'),T('Look at both papers before you pay. If they are two real bills with different numbers, say it is fine.')],
   LOOKALIKE_NAME:[T('A name that looks like another'),T('“{name}” is almost the same as your supplier “{like}”.'),T('Thieves copy a supplier’s name and change one letter. Call the supplier on the number you already have, not the one on the bill.')],
   SPLIT_BILLS:[T('Bills just under your limit'),T('{name} sent {count} bills within three days. Together they pass your payment limit of {limit}.'),T('Ask why it was split. One large bill would have needed a closer look.')],
   BILL_JUMP:[T('A much bigger bill than usual'),T('{name} usually bills about {usual}.'),T('Check the order and the goods that came before you pay.')],

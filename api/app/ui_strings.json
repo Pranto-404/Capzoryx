@@ -70,7 +70,7 @@
  "{name} arrived",
  "{name} asks to see your shop’s summary",
  "{name} can now see your summary. You can stop it below.",
- "{name} has {count} bills with the same number and amount.",
+ "{name} has {count} bills that look like the same one. Their numbers are the same, or nearly the same.",
  "{name} has run out",
  "{name} invited you",
  "{name} is {days} days overdue.",

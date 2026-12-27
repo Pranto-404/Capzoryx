@@ -7,6 +7,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 from statistics import mean, pstdev
 
+from api.app.services.finance import invoice_key
+
 MONTHS = 12
 HISTORY_NEEDED = 3            # months of records before a band is given
 STEADY_RECEIPTS_CV = 0.35     # month-to-month variation in receipts we still call steady
@@ -60,7 +62,11 @@ def masked(months: list[dict], fewest: int = 3) -> list[dict]:
 
 def obligations(ds, receipts) -> dict:
     """Open supplier bills and money still to come in, as totals only."""
-    open_bills = [i for i in ds.invoices if i.status == 'open']
+    # The very same bill entered twice is one debt, as in the forecast.
+    once = {}
+    for bill in sorted(ds.invoices, key=lambda x: x.invoice_id):
+        once.setdefault(invoice_key(bill), bill)
+    open_bills = [i for i in once.values() if i.status == 'open']
     overdue = [i for i in open_bills if i.due_on < ds.as_of]
     soon = [i for i in open_bills if ds.as_of <= i.due_on <= ds.as_of + timedelta(days=30)]
     incoming = [r for r in receipts if ds.as_of <= r.due_on <= ds.as_of + timedelta(days=30)]
