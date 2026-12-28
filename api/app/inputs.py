@@ -117,6 +117,31 @@ def append_record(db, current, body, *, manual_entry=False):
     return dict(source_id=record_id,replayed=False,simulation_only=True)
 
 
+def append_cash_rows(db, current, rows):
+    """Many cleared cash rows [(request_id, day, signed_minor)] in the caller's transaction: one new version of the books, or none."""
+    ds=sec.original_dataset(db,current.business_id);raw=ds.model_dump(mode='json')
+    if any(not ds.opening_on<=day<=today_bd() for _,day,_ in rows):sec.fail(422,'DATE_OUTSIDE_WORKSPACE')
+    for n in range(0,len(rows),200):
+        ids=[r[0] for r in rows[n:n+200]]
+        if db.execute(f"SELECT 1 FROM workspace_input_requests WHERE business_id=? AND request_id IN ({','.join('?'*len(ids))}) LIMIT 1",  # noqa: S608
+                      (current.business_id,*ids)).fetchone():sec.fail(409,'CASH_REQUEST_ALREADY_USED')
+    for request,day,signed in rows:
+        identity='manual-'+request
+        raw['events'].append(dict(source_record_id=identity,event_id=identity,direction='inflow' if signed>0 else 'outflow',status='cleared',
+                                  effective_on=day.isoformat(),amount_minor=abs(signed),currency=ds.currency,invoice_id=None))
+    raw['as_of']=max(ds.as_of,today_bd()).isoformat()
+    try:new=validated(raw)
+    except ValueError:sec.fail(422,'INVALID_FINANCIAL_RECORD')
+    added=new.events[-len(rows):]
+    db.execute('INSERT OR IGNORE INTO dataset_versions VALUES (?,?,?)',(current.business_id,fingerprint(ds),ds.model_dump_json()))
+    db.execute('UPDATE financial_datasets SET dataset_sha256=?,payload=? WHERE business_id=?',(fingerprint(new),new.model_dump_json(),current.business_id))
+    db.executemany('INSERT INTO source_records VALUES (?,?,?,?,?,?)',
+                   [(current.business_id,e.source_record_id,'event',e.event_id,fingerprint(e),e.model_dump_json()) for e in added])
+    db.executemany('INSERT INTO workspace_input_requests VALUES (?,?,?)',[(current.business_id,r[0],fingerprint(e)) for r,e in zip(rows,added)])
+    if len(sec.runtime_dataset(db,current.business_id).events)>2000:sec.fail(409,'RUNTIME_EVENT_CAPACITY_EXCEEDED')
+    return [e.source_record_id for e in added],dict(previous_revision=fingerprint(ds),dataset_sha256=fingerprint(new))
+
+
 class RecordBatch(Contract):
     expected_revision: str = Field(pattern=r'^[a-f0-9]{64}$')
     records: list[RecordFields] = Field(min_length=1, max_length=40)

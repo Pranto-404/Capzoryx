@@ -66,6 +66,8 @@ def propose(db, actor, dataset, receipts, scenario):
     plan = best_plan(dataset, scenario, receipts, baseline)
     if plan and actor.role == 'owner':
         store_proposal(db, actor.business_id, dataset, receipts, scenario, plan)
+    if plan:
+        plan.pop('adjustments')
     return dict(result, plan=plan, simulation_only=True)
 
 
@@ -74,7 +76,8 @@ class Accept(Contract):
 
 
 def tasks(db, business, plan_id=None):
-    sql = 'SELECT id,payload_json,due_on,status FROM copilot_tasks WHERE business_id=?'
+    """Early collections only. Other follow-ups from a cash gap plan are listed by capital.py."""
+    sql = "SELECT id,payload_json,due_on,status FROM copilot_tasks WHERE business_id=? AND kind='collect_early'"
     params = [business]
     if plan_id is None:
         sql += " AND status='open'"

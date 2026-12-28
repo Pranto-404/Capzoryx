@@ -63,6 +63,8 @@ Bangladesh has [11.72 million economic units of every kind](https://unb.com.bd/c
 So **our planned price cannot reach this figure in Bangladesh, even if every one of them joined.** It would need a second product owners
 gladly pay for, other countries, or both. We would rather say this now than hide it in a growth curve.
 
+Three cases for the first three years, and a pilot protocol, are in [judging/COMMERCIAL_READINESS.md](judging/COMMERCIAL_READINESS.md).
+
 ### What one shop costs us
 
 | Item | Today |
@@ -72,7 +74,7 @@ gladly pay for, other countries, or both. We would rather say this now than hide
 | Hosting | Two small services. The cost for each shop has not been measured under real use |
 | Support and sales | Not known. The pilot must measure hours for each shop |
 
-At Tk 60 a month, one hour of support a year could cost more than a small shop brings in. That is why the organisation, not our
+At Tk 60 a month a shop brings in Tk 720 a year. One hour of support a year would take Tk 300 of that, before anything else. That is why the organisation, not our
 team, brings the shops and answers their first questions.
 
 ### How sure is the revenue?

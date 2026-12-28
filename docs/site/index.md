@@ -104,6 +104,8 @@ A small shop should know about a cash gap weeks before it happens, and should be
 | Cash Radar with per-customer payment habits | Live | `api/app/services/radar.py` |
 | Gap plan: code searches for up to three early collections and runs each choice through the forecast | Live | `api/app/copilot/gapfix.py` |
 | Invoice review agent: a model picks typed tools, code runs them and checks the result | Built and tested with synthetic providers; live inference requires a permitted provider and owner consent | `api/app/agents/` |
+| Close a cash gap: how much is short, on which day, and the ways to cover it, no loan first | Live | `api/app/services/capital.py`, `web/src/CashGap.tsx` |
+| Bank statement and CSV journal import, reconciled, saved all or nothing | Live | `api/app/statements.py`, `web/src/StatementImport.tsx` |
 | Usual-trade forecast for 7 and 30 days, with a likely range and its own past error | Live | `api/app/services/outlook.py` |
 | Money watch: seven kinds of entry that do not look right; the owner decides | Live | `api/app/services/watch.py` |
 | Savings plan: three ways to a goal, replayed on real years, no product named | Live | `api/app/services/plan.py` |
@@ -376,6 +378,7 @@ The [README](https://github.com/Pranto-404/Capzoryx#run-it-locally) covers the s
 
 | Date | Change |
 | --- | --- |
+| 28 Dec 2026 | Close a cash gap from need to follow-up list, all-or-nothing file import, a check of how complete the books are, and a 30-day forecast only after 93 days of records. [Evidence for judges](https://github.com/Pranto-404/Capzoryx/blob/main/docs/judging/CHALLENGE_COVERAGE.md) |
 | 28 Dec 2026 | Money watch, usual-trade forecast, savings plan, payments abroad, an accountant's journal, and lender decisions that a person must make and explain. [What is measured and what is not](https://github.com/Pranto-404/Capzoryx/blob/main/docs/FINSPHERE.md) |
 | 26 Dec 2026 | Banks and SME foundations get their own sign-in; untidy handwritten bills are read better; fixes from a security test and a full audit |
 | 25 Dec 2026 | Assistant tested with 414 hard questions and corrected; sums, bill order and false claims answered by code; pages open faster |

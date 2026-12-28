@@ -3,7 +3,7 @@ import json
 import random
 import sqlite3
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -129,6 +129,62 @@ def test_one_entry_with_a_wrong_year_does_not_make_the_guess_look_certain():
     assert odd['horizons'] == good['horizons'] and odd['days_recorded'] == good['days_recorded']
     stopped = books(events=[cash(f's{n}', 5_000, -n) for n in range(40, 120)])
     assert outlook.outlook(validated(stopped), today_bd() - timedelta(days=120), 0, 0)['ready'] is False
+
+
+def seen_in(days=100, **kw):
+    return outlook.outlook(validated(books(events=trade(days), **kw)), today_bd() - timedelta(days=days), 10_000_000, 0)
+
+
+def test_next_month_waits_for_thirteen_weeks_and_what_is_written_down_never_waits():
+    owed = [bill('big', 'one-shop', 30_000_000, -3) | {'due_on': day(10)}]
+    new = outlook.outlook(validated(books(owed, trade(10))), today_bd() - timedelta(days=10), 10_000_000, 0)
+    assert not new['ready'] and [w['days_needed'] for w in new['waiting']] == [35, 93]
+    assert [(c['days'], c['need_minor']) for c in new['confirmed']] == [(7, 0), (30, 20_000_000)]
+    some = seen_in(60)
+    assert some['ready'] and [h['days'] for h in some['horizons']] == [7] and some['waiting'] == [dict(days=30, days_needed=93)]
+    assert [h['days'] for h in seen_in(93)['horizons']] == [7, 30] and [h['days'] for h in seen_in(92)['horizons']] == [7]
+
+
+def test_another_method_is_used_only_after_it_has_been_clearly_better():
+    grown = [round(100_000 * 1.02 ** n) for n in range(200)]
+    tests = outlook.walk(grown, 7)
+    assert {t['method'] for t in tests[:10]} == {'blend'} and tests[-1]['method'] == 'repeat'
+    assert outlook.score(tests, 7)['error_pct'] < outlook.score(tests, 7)['baselines']['average']
+    # The choice for a week is made before that week: changing later days changes no earlier choice.
+    bent = outlook.walk([*grown[:150], *[1] * 50], 7)
+    assert [t['method'] for t in tests if t['origin'] <= 150] == [t['method'] for t in bent if t['origin'] <= 150]
+    assert {t['method'] for t in outlook.walk([500] * 200, 7)} == {'blend'}
+
+
+def test_the_three_figures_add_up_and_a_range_that_failed_is_not_called_checked():
+    for h in seen_in()['horizons']:
+        assert abs(h['in']['expected_minor'] - h['out']['expected_minor'] - h['net']['expected_minor']) <= 1
+    tests = [dict(ours=100, actual=100, average=100, repeat=100, spread=5, held=n % 2 == 0) for n in range(12)]
+    assert outlook.score(tests, 7)['range_checked'] is False
+    assert outlook.score([t | {'held': True} for t in tests], 7)['range_checked'] is True
+    assert outlook.score([t | {'held': True} for t in tests[:3]], 7)['range_checked'] is False
+
+
+def test_days_without_records_are_counted_and_a_weekly_day_off_is_not_called_missing():
+    off, lost = today_bd() - timedelta(days=7), {20, 25, 26}
+    kept = [e for e in trade() if (off - date.fromisoformat(e['effective_on'])).days % 7 and (today_bd() - date.fromisoformat(e['effective_on'])).days not in lost]
+    said = outlook.outlook(validated(books(events=kept)), today_bd() - timedelta(days=100), 0, 0)['records']
+    assert (said['blank_days'], said['closed_days']) == (3, 14) and said['days_since_last'] == 0
+    big = outlook.outlook(validated(books(events=[*trade(), cash('machine', 90_000_000, -5)])), today_bd() - timedelta(days=100), 0, 0)['records']
+    assert big['large_days'] == 1 and big['blank_days'] == 0
+    # A late receipt changes what is written down, not the usual trade.
+    late = lambda n: outlook.outlook(validated(books(events=[*trade(), cash('late', 5_000_000, n, 'inflow', 'scheduled')])), today_bd() - timedelta(days=100), 0, 0)['horizons'][0]['in']  # noqa: E731
+    assert late(2) == late(20)
+
+
+def test_the_published_forecast_report_belongs_to_this_data_and_code():
+    import json
+    from pathlib import Path
+    from evals import forecast
+    kept = json.loads((Path(forecast.__file__).parent / 'results' / 'finsphere_forecast.json').read_text(encoding='utf-8'))
+    assert kept['dataset']['made_up_sha256'] == forecast.fingerprint(forecast.holdout(kept['dataset']['seed']))
+    assert kept['dataset']['real_sha256'] == forecast.fingerprint(forecast.real()) and kept['real']['clean_holdout'] is False
+    assert kept['real']['7'] == outlook.score(outlook.walk(forecast.real(), 7), 7)
 
 
 # ---------- entries to check ----------

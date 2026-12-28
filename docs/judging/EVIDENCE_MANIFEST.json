@@ -1,0 +1,601 @@
+{
+ "about": "Our own list of claims and the proof behind each. The ids are ours, not the organiser’s. No outside person has reviewed it.",
+ "generated_at": "2026-12-28T09:31:21+00:00",
+ "statuses": {
+  "IMPLEMENTED": "Built and in use; this record has no automatic check of its own",
+  "TESTED": "The command beside it passed at the commit shown",
+  "DEMONSTRATED": "A script walked through it in a real browser and the pictures were looked at",
+  "CUSTOMER_VALIDATED": "A real customer confirmed it. No record has this status",
+  "PLANNED": "Not built or not started",
+  "INSUFFICIENT_EVIDENCE": "We cannot support this claim yet"
+ },
+ "records": [
+  {
+   "requirement_id": "LOCAL-2.4-FORECAST",
+   "challenge_id": "2.4",
+   "claim": "7 and 30-day usual-trade forecast, scored against two simple methods",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/outlook.py",
+   "symbol": "outlook",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/outlook.py#L198",
+   "evidence": "evals/results/finsphere_forecast.json",
+   "evidence_sha256": "ea1fc92287c066b63de5bfc774deddfa1a1b3e3a212b7af42800f6387d837b0c",
+   "test_command": "python -m evals.forecast",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "passed"
+   },
+   "dataset": {
+    "kind": "REAL_AND_SYNTHETIC",
+    "version": "ea1fc92287c0"
+   },
+   "limitations": [
+    "The one real shop is a UK online shop and has sales only",
+    "On ordinary shops it is about as good as a daily average; it wins when trade changes",
+    "No cash results from a shop in Bangladesh"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-READINESS",
+   "challenge_id": "2.4",
+   "claim": "No 7-day view before 35 days of records and no 30-day view before 93",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/outlook.py",
+   "symbol": "kept_since",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/outlook.py#L148",
+   "evidence": "api/tests/test_finsphere.py",
+   "evidence_sha256": "c7c3bfd454f39724fef62d66ace5eeca0619c246272e21191aae2f2fed8e0024",
+   "test_command": "python -m pytest api/tests/test_finsphere.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:29:26+00:00",
+    "passed": true,
+    "result": "36 passed, 1 warning in 60.42s (0:01:00)"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "c7c3bfd454f3"
+   },
+   "limitations": [
+    "Shops and people in the tests are made up"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-NEED",
+   "challenge_id": "2.4",
+   "claim": "The amount short, the first and the worst day, in four views",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/capital.py",
+   "symbol": "peak",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/capital.py#L64",
+   "evidence": "api/tests/test_capital.py",
+   "evidence_sha256": "c713c22defd11a0f7f8fc4ea44e4a117dbcb0caebc05ef073f10de943f330779",
+   "test_command": "python -m pytest api/tests/test_capital.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:31+00:00",
+    "passed": true,
+    "result": "17 passed, 1 warning in 14.88s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "c713c22defd1"
+   },
+   "limitations": [
+    "Shops and people in the tests are made up",
+    "It counts only what is written down and what is usual"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-OPTIONS",
+   "challenge_id": "2.4",
+   "claim": "Collect early, pay later, wait or split a purchase, then the smallest loan that still helps",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/capital.py",
+   "symbol": "assess",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/capital.py#L129",
+   "evidence": "api/tests/test_capital.py",
+   "evidence_sha256": "c713c22defd11a0f7f8fc4ea44e4a117dbcb0caebc05ef073f10de943f330779",
+   "test_command": "python -m pytest api/tests/test_capital.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:31+00:00",
+    "passed": true,
+    "result": "17 passed, 1 warning in 14.88s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "c713c22defd1"
+   },
+   "limitations": [
+    "The owner says which bill can wait; the app does not ask the supplier",
+    "Loan offers are typed in by the owner"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-LOAN-COST",
+   "challenge_id": "2.4",
+   "claim": "True yearly cost of an offer, checked against hand-worked cases",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/financing.py",
+   "symbol": "effective_annual_rate_bps",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/financing.py#L115",
+   "evidence": "api/tests/test_financing.py",
+   "evidence_sha256": "dc7175b7fd85a5bfe06a35dc3586e2bbdd738f82a4264ab78909fddc79fd45d1",
+   "test_command": "python -m pytest api/tests/test_financing.py api/tests/test_financing_fuzz.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:29:08+00:00",
+    "passed": true,
+    "result": "25 passed, 1 warning in 18.30s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "dc7175b7fd85"
+   },
+   "limitations": [
+    "It compares offers and does not arrange a loan"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-FOLLOW-UP",
+   "challenge_id": "2.4",
+   "claim": "Accepting a plan writes follow-ups once and moves no money",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/capital.py",
+   "symbol": "accept",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/capital.py#L98",
+   "evidence": "api/tests/test_capital.py",
+   "evidence_sha256": "c713c22defd11a0f7f8fc4ea44e4a117dbcb0caebc05ef073f10de943f330779",
+   "test_command": "python -m pytest api/tests/test_capital.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:31+00:00",
+    "passed": true,
+    "result": "17 passed, 1 warning in 14.88s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "c713c22defd1"
+   },
+   "limitations": [
+    "Shops and people in the tests are made up"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-JOURNEY",
+   "challenge_id": "2.4",
+   "claim": "The cash gap page works from question to follow-up on a computer and a phone, in English and Bangla",
+   "status": "DEMONSTRATED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "web/src/CashGap.tsx",
+   "symbol": "CashGap",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/web/src/CashGap.tsx#L40",
+   "evidence": "scripts/check_capital_browser.cjs",
+   "evidence_sha256": "5c2c348aa79697cd048e0502d87ab3841a178e5c8f05f0f8f5d42e169e261f7f",
+   "test_command": "node scripts/check_capital_browser.cjs",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "passed"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "5c2c348aa796"
+   },
+   "limitations": [
+    "A script used it, not a shop owner"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-IMPORT",
+   "challenge_id": "2.4",
+   "claim": "Bank statement and CSV journal import, reconciled and saved all or nothing",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/statements.py",
+   "symbol": "confirm_all",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/statements.py#L332",
+   "evidence": "api/tests/test_data_quality.py",
+   "evidence_sha256": "6cb24151088d647c2d04dffbd43e3319379c698d363eb25eb1871d587ee009ec",
+   "test_command": "python -m pytest api/tests/test_data_quality.py api/tests/test_statements.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:47+00:00",
+    "passed": true,
+    "result": "30 passed, 1 warning in 48.48s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "6cb24151088d"
+   },
+   "limitations": [
+    "A file has to be exported first; nothing connects to accounting software",
+    "No file from a real bank was used"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-SCREENING",
+   "challenge_id": "2.4",
+   "claim": "Five plain checks and a band as a screening aid, treated alike across kinds of shop",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/credit.py",
+   "symbol": "credit_profile",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/credit.py#L113",
+   "evidence": "evals/results/finsphere_credit.json",
+   "evidence_sha256": "9d851d39e55266c730e401d21ef29890baeb666d9439bffab67c46359316aa64",
+   "test_command": "python -m evals.credit",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "passed"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "9d851d39e552"
+   },
+   "limitations": [
+    "The 600 shops and their repayments are made up, so this is not creditworthiness",
+    "No real repayment records"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-CONSENT",
+   "challenge_id": "2.4",
+   "claim": "A lender sees totals only after the owner agrees, until a date, and the owner can stop it",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/lender_access.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/lender_access.py",
+   "evidence": "api/tests/test_lender_access.py",
+   "evidence_sha256": "c4279abd5ce8f76e0a3b3a1c0587124962d327b9f54e69288cad2067adb75355",
+   "test_command": "python -m pytest api/tests/test_lender_access.py api/tests/test_organisations.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:29:27+00:00",
+    "passed": true,
+    "result": "11 passed, 1 warning in 57.71s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "c4279abd5ce8"
+   },
+   "limitations": [
+    "No lender uses it yet"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.2-WATCH",
+   "challenge_id": "2.2",
+   "claim": "Seven rules find odd entries; precision and recall are measured",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/watch.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/watch.py",
+   "evidence": "evals/results/finsphere_money_watch.json",
+   "evidence_sha256": "9902d741e4c66bab449a82e47dc03bfe09cb371937196ee2613b88db0895ff0e",
+   "test_command": "python -m evals.money_watch",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "passed"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "9902d741e4c6"
+   },
+   "limitations": [
+    "One flag in three is honest trade",
+    "Small daily theft is not found"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.5-NAMES",
+   "challenge_id": "2.5",
+   "claim": "Payee names compared with the United Nations list",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/names.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/names.py",
+   "evidence": "evals/results/finsphere_name_check.json",
+   "evidence_sha256": "89a5c84e84208e3a792c7ac9ac33d43829f1d049aa9cdddc50cdf3fddbe302a9",
+   "test_command": "python -m evals.name_check",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "passed"
+   },
+   "dataset": {
+    "kind": "REAL_AND_SYNTHETIC",
+    "version": "89a5c84e8420"
+   },
+   "limitations": [
+    "One list, refreshed by hand",
+    "No match is not a clearance"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-AI-DRAFTS",
+   "challenge_id": "AI",
+   "claim": "One voice note becomes separate drafts that a person checks",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/voice_batch.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/voice_batch.py",
+   "evidence": "api/tests/test_voice_batch.py",
+   "evidence_sha256": "b490411fa3873ee91767de9e5797c640e1ce1da4b8bc3563cd804e1c380beade",
+   "test_command": "python -m pytest api/tests/test_voice_batch.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:30:00+00:00",
+    "passed": true,
+    "result": "124 passed, 1 warning in 22.17s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "b490411fa387"
+   },
+   "limitations": [
+    "Real speech has not been measured"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-AI-GUARD",
+   "challenge_id": "AI",
+   "claim": "A reply with an amount that is not in the books is dropped",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/chat/llm.py",
+   "symbol": "grounded",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/chat/llm.py#L306",
+   "evidence": "api/tests/test_chat_llm.py",
+   "evidence_sha256": "b92983bc1d536cfd8177f87d8a6e5d7a6eb7ce7a08c27338b678da000f564277",
+   "test_command": "python -m pytest api/tests/test_chat_llm.py api/tests/test_adversarial_release.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:31+00:00",
+    "passed": true,
+    "result": "54 passed, 1 warning in 53.29s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "b92983bc1d53"
+   },
+   "limitations": [
+    "It checks amounts, not the meaning of a sentence"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-AI-MODELS",
+   "challenge_id": "AI",
+   "claim": "Eight models compared on the same 60 cases, our own among them",
+   "status": "IMPLEMENTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "evals/models.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/evals/models.py",
+   "evidence": "evals/results/models.json",
+   "evidence_sha256": "0a6bba5b9018dd4ccebf0e2d295c02eb0b546f84b99c7d002ba9cf676a456b57",
+   "test_command": null,
+   "run": null,
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "0a6bba5b9018"
+   },
+   "limitations": [
+    "Run on 13 December 2026 on one computer with a graphics card; not run again here",
+    "We wrote the cases"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-GOV-TENANT",
+   "challenge_id": "Governance",
+   "claim": "One shop cannot open another shop by its ids",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/routes.py",
+   "symbol": "principal",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/routes.py#L28",
+   "evidence": "api/tests/test_access_sweep.py",
+   "evidence_sha256": "d7cefaf2a8f6a2a210920b741d4776adc4d3c41fb39efd029f14f48c154316db",
+   "test_command": "python -m pytest api/tests/test_access_sweep.py api/tests/test_security_hardening.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:24+00:00",
+    "passed": true,
+    "result": "35 passed, 2 warnings in 128.81s (0:02:08)"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "d7cefaf2a8f6"
+   },
+   "limitations": [
+    "Our own tests; no outside security review"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-GOV-AUDIT",
+   "challenge_id": "Governance",
+   "claim": "Money entries are only added, and the signed history shows a change",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/security.py",
+   "symbol": "audit",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/security.py#L274",
+   "evidence": "api/tests/test_audit_checkpoint.py",
+   "evidence_sha256": "7353a38306c5f8ff2d6f2efdc9db4064cb090fbb92d7b9c8344acfbda4751854",
+   "test_command": "python -m pytest api/tests/test_audit_checkpoint.py api/tests/test_security_execution.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:28:26+00:00",
+    "passed": true,
+    "result": "62 passed, 1 warning in 173.36s (0:02:53)"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "7353a38306c5"
+   },
+   "limitations": [
+    "The team holds the signing key"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-GOV-MCP",
+   "challenge_id": "Governance",
+   "claim": "Outside AI tools can read with a token the owner gives, and cannot write",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/mcp_read.py",
+   "symbol": "rpc",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/mcp_read.py#L149",
+   "evidence": "api/tests/test_read_mcp.py",
+   "evidence_sha256": "229f23a2d3634781d6298ccc9cf0b2d2310b70e038d805409fbbcaaa30d0b7fc",
+   "test_command": "python -m pytest api/tests/test_read_mcp.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:29:37+00:00",
+    "passed": true,
+    "result": "2 passed, 1 warning in 11.59s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "229f23a2d363"
+   },
+   "limitations": [
+    "An outside tool sees what the owner shares with it"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-GOV-RESTORE",
+   "challenge_id": "Governance",
+   "claim": "A copy of the database brings back the same balance and verified history",
+   "status": "TESTED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/database.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/database.py",
+   "evidence": "api/tests/test_restore_drill.py",
+   "evidence_sha256": "8e33a06988669f072bbcfbe212a16abb267e2c7527777721180f70f45cdcfe9d",
+   "test_command": "python -m pytest api/tests/test_restore_drill.py api/tests/test_key_versions.py -q",
+   "run": {
+    "ran_at": "2026-12-28T09:29:50+00:00",
+    "passed": true,
+    "result": "4 passed, 1 warning in 20.55s"
+   },
+   "dataset": {
+    "kind": "SYNTHETIC",
+    "version": "8e33a0698866"
+   },
+   "limitations": [
+    "A local file database, not the hosted one"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-BIZ-MODEL",
+   "challenge_id": "Business",
+   "claim": "Three-year sums from stated assumptions",
+   "status": "PLANNED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "scripts/business_scenarios.py",
+   "symbol": "scenarios",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/scripts/business_scenarios.py#L31",
+   "evidence": "docs/judging/COMMERCIAL_READINESS.md",
+   "evidence_sha256": "835f0843991cbf835c128f2c8236546e0f755f7716c8c83bb1ec74ee59c1d96a",
+   "test_command": null,
+   "run": null,
+   "dataset": {
+    "kind": "ASSUMPTIONS",
+    "version": "835f0843991c"
+   },
+   "limitations": [
+    "Nobody has paid"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-BIZ-PILOT",
+   "challenge_id": "Business",
+   "claim": "Pilot with 10 to 15 shops and one organisation",
+   "status": "PLANNED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "docs/judging/COMMERCIAL_READINESS.md",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/docs/judging/COMMERCIAL_READINESS.md",
+   "evidence": "docs/judging/COMMERCIAL_READINESS.md",
+   "evidence_sha256": "835f0843991cbf835c128f2c8236546e0f755f7716c8c83bb1ec74ee59c1d96a",
+   "test_command": null,
+   "run": null,
+   "dataset": {
+    "kind": "NONE",
+    "version": null
+   },
+   "limitations": [
+    "Not started"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-BIZ-REPAYMENT",
+   "challenge_id": "2.4",
+   "claim": "The bands predict real repayment",
+   "status": "INSUFFICIENT_EVIDENCE",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/credit.py",
+   "symbol": "credit_profile",
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/credit.py#L113",
+   "evidence": "docs/judging/VALIDATION_REPORT.md",
+   "evidence_sha256": "33310603c641f64458db61fd4132fd6648da39c38e5bbddf0b567960204825e8",
+   "test_command": null,
+   "run": null,
+   "dataset": {
+    "kind": "NONE",
+    "version": null
+   },
+   "limitations": [
+    "We have no real repayment records"
+   ],
+   "review": "PENDING"
+  },
+  {
+   "requirement_id": "LOCAL-2.4-VENDORS",
+   "challenge_id": "2.4",
+   "claim": "Direct links to accounting software",
+   "status": "PLANNED",
+   "commit_sha": "7b47ebe6c43855641b7115ed02d3fd29b1c8f41b",
+   "source": "api/app/services/statements.py",
+   "symbol": null,
+   "source_url": "https://github.com/Pranto-404/Capzoryx/blob/7b47ebe6c43855641b7115ed02d3fd29b1c8f41b/api/app/services/statements.py",
+   "evidence": "docs/FINSPHERE.md",
+   "evidence_sha256": "a6402b01ace3b6b9c90aa71127f61743b42cb37c6fc16d7ac05deb2ff06aea3d",
+   "test_command": null,
+   "run": null,
+   "dataset": {
+    "kind": "NONE",
+    "version": null
+   },
+   "limitations": [
+    "Only file import exists"
+   ],
+   "review": "PENDING"
+  }
+ ]
+}

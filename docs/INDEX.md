@@ -6,6 +6,7 @@
 | [IDEA_DRAFT.md](IDEA_DRAFT.md) | Our idea, process diagrams, what we build next, tools and the plan |
 | [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) | How the system is put together, data, AI and the planned parts |
 | [FINSPHERE.md](FINSPHERE.md) | The five FinSphere AI challenges: what is asked, what is built, how well it does and what is missing |
+| [judging/CHALLENGE_COVERAGE.md](judging/CHALLENGE_COVERAGE.md) | **For judges:** challenge 2.4 row by row, with the evidence list, benchmarks, limits, pilot plan and demo times |
 | [BUSINESS_MODEL.md](BUSINESS_MODEL.md) | Who pays, the market figures with sources, the price we plan to test, risks |
 | [BUILD.md](BUILD.md) | Building and deploying the website, API and Android app |
 | [DEMO.md](DEMO.md) | A step-by-step demo with the sample business |

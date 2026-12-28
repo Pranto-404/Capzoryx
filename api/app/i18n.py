@@ -35,7 +35,7 @@ LANGUAGES = {
     'el': ('Greek', 'Ελληνικά', False), 'sw': ('Swahili', 'Kiswahili', False), 'fil': ('Filipino', 'Filipino', False),
 }
 _READY = {}  # finished languages, kept in memory until the next start
-BATCH = 100  # 2,867 strings fit in 29 model calls, inside the 30-call translation budget
+BATCH = 100  # 3,025 strings fit in 31 model calls, inside the 40-call translation budget
 STALL_SECONDS = 300  # after a translation attempt that gained nothing (or failed), leave the cloud model alone for a while
 GOOGLE_BATCH = 100
 GOOGLE_URL = 'https://translation.googleapis.com/language/translate/v2'
@@ -119,7 +119,7 @@ def interface_text(lang: str, db=Depends(db_connection)):
     stall = 'i18n-stall:' + lang
     if os.environ.get('SAFELEDGER_READ_ONLY') != '1' and missing and (use_google or cloud.configured()) and not limiter.held(stall) and _LOCKS[lang].acquire(blocking=False):
         try:
-            sec.budgets(db, [('i18n-translate-all', 60 if use_google else 30)])
+            sec.budgets(db, [('i18n-translate-all', 60 if use_google else 40)])
             if use_google:
                 found = {}
                 started = time.monotonic()
