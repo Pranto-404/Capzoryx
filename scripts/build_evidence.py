@@ -49,7 +49,7 @@ RECORDS = [
     ('AI-DRAFTS', 'AI', 'One voice note becomes separate drafts that a person checks', 'TESTED', 'api/app/voice_batch.py', None, 'api/tests/test_voice_batch.py', tests('voice_batch'), 'SYNTHETIC', ['Real speech has not been measured']),
     ('AI-GUARD', 'AI', 'A reply with an amount that is not in the books is dropped', 'TESTED', 'api/app/chat/llm.py', 'grounded', 'api/tests/test_chat_llm.py', tests('chat_llm', 'adversarial_release'), 'SYNTHETIC', ['It checks amounts, not the meaning of a sentence']),
     ('AI-MODELS', 'AI', 'Eight models compared on the same 60 cases, our own among them', 'IMPLEMENTED', 'evals/models.py', None, 'evals/results/models.json', None, 'SYNTHETIC', ['Run on 13 December 2026 on one computer with a graphics card; not run again here', 'We wrote the cases']),
-    ('GOV-TENANT', 'Governance', 'One shop cannot open another shop by its ids', 'TESTED', 'api/app/accounts.py', 'principal', 'api/tests/test_access_sweep.py', tests('access_sweep', 'security_hardening'), 'SYNTHETIC', ['Our own tests; no outside security review']),
+    ('GOV-TENANT', 'Governance', 'One shop cannot open another shop by its ids', 'TESTED', 'api/app/routes.py', 'principal', 'api/tests/test_access_sweep.py', tests('access_sweep', 'security_hardening'), 'SYNTHETIC', ['Our own tests; no outside security review']),
     ('GOV-AUDIT', 'Governance', 'Money entries are only added, and the signed history shows a change', 'TESTED', 'api/app/security.py', 'audit', 'api/tests/test_audit_checkpoint.py', tests('audit_checkpoint', 'security_execution'), 'SYNTHETIC', ['The team holds the signing key']),
     ('GOV-MCP', 'Governance', 'Outside AI tools can read with a token the owner gives, and cannot write', 'TESTED', 'api/app/mcp_read.py', 'rpc', 'api/tests/test_read_mcp.py', tests('read_mcp'), 'SYNTHETIC', ['An outside tool sees what the owner shares with it']),
     ('GOV-RESTORE', 'Governance', 'A copy of the database brings back the same balance and verified history', 'TESTED', 'api/app/database.py', None, 'api/tests/test_restore_drill.py', tests('restore_drill', 'key_versions'), 'SYNTHETIC', ['A local file database, not the hosted one']),
@@ -84,8 +84,9 @@ def run(command):
 
 def main():
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    lines = {r[0]: line_of(r[4], r[5]) for r in RECORDS}  # a wrong name stops here, before the long part
     commands = sorted({r[7] for r in RECORDS if r[7]})
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(6) as pool:
         ran = dict(zip(commands, pool.map(run, commands)))
     broken = [c for c, (r, _) in ran.items() if not r['passed']]
     for c in broken:
@@ -94,7 +95,7 @@ def main():
         return 1
     out = []
     for key, challenge, claim, status, source, name, evidence, command, kind, limits in RECORDS:
-        line = line_of(source, name)
+        line = lines[key]
         out.append(dict(requirement_id='LOCAL-' + key, challenge_id=challenge, claim=claim, status=status, commit_sha=commit, source=source, symbol=name,
                         source_url=f'{REPO}{commit}/{source}' + (f'#L{line}' if line else ''), evidence=evidence, evidence_sha256=digest(evidence), test_command=command,
                         run=ran[command][0] if command else None, dataset=dict(kind=kind, version=digest(evidence)[:12] if kind != 'NONE' else None), limitations=limits, review='PENDING'))

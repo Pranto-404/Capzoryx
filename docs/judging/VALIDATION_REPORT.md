@@ -7,17 +7,18 @@ What was run for the cash gap release, on the team's Windows computer, and what 
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Backend tests | `python -m pytest api/tests -q` | @@BACKEND@@ |
+| Backend tests | `python -m pytest api/tests -q` | 1,367 passed, 2 failed, 1 skipped on Windows. See the note below |
 | Web tests, type check and build | `npm test --prefix web`, `npm run build --prefix web` | 94 passed; build passed |
 | Forecast, credit, money watch and name reports | `python -m evals.forecast` and the others | Passed; figures in [MODEL_BENCHMARKS.md](MODEL_BENCHMARKS.md) |
-| Reading notes, on-device assistant | `python -m evals.run --suite smoke` | @@SMOKE@@ |
+| Reading notes, on-device assistant | `python -m evals.run --suite smoke` | Notes: 18 of 18 amounts, 18 of 18 directions, 8 of 8 names. Assistant: 107 of 110, 91 of 93 and 80 of 95 questions |
 | Secret scan of files and history | `python scripts/security_scan.py` | Passed. 432 commits. It looks for known key patterns only |
 | Cash gap and file import in a browser (CI) | `node scripts/check_capital_browser.cjs` | Passed at 1280 and 360 wide, English and Bangla |
-| Other browser journeys (CI) | sample shop, voice notes, lender, organisation, payroll, business, FinSphere pages | @@JOURNEYS@@ |
+| Other browser journeys (CI) | sample shop, voice notes, lender, organisation, payroll, business, FinSphere pages | All passed: 8 scripts, the installed app and offline use among them |
 | Thirty shops at once, on a local copy | `python scripts/load_check.py 30 35` | 30 of 30 finished, about 18 calls a second, no wrong figure in any shop. Opening the books: 0.02 s in the middle, 0.16 s for the slowest 5% |
 | Lost database, put back from a copy | `test_restore_drill.py` | Same balance, same verified history |
 
-@@NOTE@@
+**The two failures and the skip.** `test_lm_dataset` (a training file must be rebuilt byte for byte) and `test_deployment_review` (file permissions) expect Linux. They failed on this
+computer before this work too. The skipped test stops leftover processes in a way only Linux has. A skip is not a pass, so CI has to run all three on Linux before a merge.
 
 ## Before and after this release
 
