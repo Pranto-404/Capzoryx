@@ -12,13 +12,13 @@ type Wait={source_id:string;pay_on:string;cost_minor:number|null};
 type Buy={label:string;amount_minor:number;planned_on:string;can_wait_until:string|null};
 type Ask={waits:Wait[];purchases:Buy[];quotes:LenderQuote[]};
 type Kind='EARLY_COLLECTION'|'RESCHEDULE_PAYMENT'|'DEFER_STOCK'|'LENDER_QUOTE';
-type Action={source_id:string;name?:string;scheduled_on:string;move_to?:string;collect_by?:string;amount_minor:number};
+type Action={source_id:string;name?:string;note?:string;scheduled_on:string;move_to?:string;collect_by?:string;amount_minor:number};
 type Option={needed?:boolean;id:string;type:Kind;label?:string;required_by:string|null;expected_effect_minor:number;cost_minor:number|null;residual_gap_minor:number;risk_notes:string[];actions:Action[];effective_annual_rate_bps?:number;fits?:boolean};
 type View={kind:string;first_breach_on:string|null;peak_gap_minor:number;lowest_minor:number;supporting_record_ids:string[]};
 type Found={as_of:string;reserve_minor:number;horizon_days:number;status:'READY'|'LIMITED_DATA'|'NO_NEED';gap_minor:number;first_breach_on:string|null;scenarios:View[];options:Option[];
   steps:{id:string;residual_gap_minor:number}[];gap_after_steps_minor:number;needed_from_lender_minor:number;usual_sales_may_cover_it:boolean;days_recorded:number;
-  upcoming:{source_id:string;on:string;amount_minor:number;vendor_id:string|null}[];evidence_snapshot_id:string};
-type Task={id:string;kind:string;due_on:string;name:string|null;amount_minor:number|null;move_to:string|null};
+  upcoming:{source_id:string;on:string;amount_minor:number;vendor_id:string|null;note:string}[];evidence_snapshot_id:string};
+type Task={id:string;kind:string;due_on:string;name:string|null;note:string|null;amount_minor:number|null;move_to:string|null};
 
 const VIEWS:Record<string,[string,string]>={
   ON_TIME:[T('If everyone pays on time'),T('Every customer pays on the day written in your books.')],
@@ -67,7 +67,7 @@ export function CashGap({request,session,openLoans,openSharing}:{request:Request
   });
   const close=(id:string,status:'done'|'dismissed')=>run(async()=>{await request('/copilot/tasks/'+id,{status});await reload();});
   // A supplier is stored as an id; customers and the owner's own words are shown as they were written.
-  const named=(name:string|null|undefined,supplier:boolean)=>name?(supplier?prettyVendor(name):name):t(supplier?T('Planned payment'):T('No name'));
+  const named=(name:string|null|undefined,supplier:boolean,note?:string|null)=>name?(supplier?prettyVendor(name):name):note||t(supplier?T('Planned payment'):T('Expected money'));
   const taskText=(x:Task)=>t((!x.name&&NAMELESS[x.kind])||(TASKS[x.kind]??x.kind),{name:named(x.name,x.kind==='pay_later'),amount:x.amount_minor===null?'':money(x.amount_minor)});
   if(!found)return <section className="panel" id="cash-gap"><h2>{t('Close a cash gap')}</h2>{error?<p className="error" role="alert">{error}</p>:<p role="status">{t('Loading…')}</p>}</section>;
   const last=plus(found.as_of,365),none=!found.gap_minor;
@@ -84,9 +84,9 @@ export function CashGap({request,session,openLoans,openSharing}:{request:Request
     {found.upcoming.length?<details className="how-it-works"><summary>{t('Payments in the next 30 days')} ({formatCount(found.upcoming.length)}){!!ask.waits.length&&' · '+t('{n} can wait',{n:formatCount(ask.waits.length)})}</summary>
       <ul className="gap-waits">{found.upcoming.map(p=>{const w=ask.waits.find(x=>x.source_id===p.source_id);
         return <li key={p.source_id}><label className="check"><input type="checkbox" disabled={busy||!w&&ask.waits.length>=20} checked={!!w} onChange={e=>change({waits:e.target.checked?[...ask.waits,{source_id:p.source_id,pay_on:plus(p.on,30),cost_minor:null}]:ask.waits.filter(x=>x!==w)})}/>
-          <span><strong>{p.vendor_id?prettyVendor(p.vendor_id):t('Planned payment')} · {money(p.amount_minor)}</strong><small>{formatDate(p.on)}</small></span></label>
+          <span><strong>{named(p.vendor_id,true,p.note)} · {money(p.amount_minor)}</strong><small>{formatDate(p.on)}</small></span></label>
           {w&&<div className="fin-three"><label>{t('Pay it on')}<input type="date" required min={plus(p.on,1)} max={last} value={w.pay_on} onChange={e=>change({waits:ask.waits.map(x=>x===w?{...x,pay_on:e.target.value}:x)})}/></label>
-            <label>{t('Extra cost ({currency})',{currency})}<input inputMode="decimal" placeholder={t('Leave empty if not known')} value={costs[p.source_id]??''} onChange={e=>{setCosts({...costs,[p.source_id]:e.target.value});setDirty(true);}}/></label></div>}</li>;})}</ul></details>
+            <label>{t('Extra cost ({currency})',{currency})}<input inputMode="decimal" placeholder={t('If known')} value={costs[p.source_id]??''} onChange={e=>{setCosts({...costs,[p.source_id]:e.target.value});setDirty(true);}}/></label></div>}</li>;})}</ul></details>
       :<p className="muted">{t('No payment is written down for the next 30 days.')}</p>}
     <details className="how-it-works"><summary>{t('Something you plan to buy')}{!!ask.purchases.length&&` (${formatCount(ask.purchases.length)})`}</summary>
       {!!ask.purchases.length&&<ul className="people">{ask.purchases.map((p,n)=><li key={n}><div><strong>{p.label} · {money(p.amount_minor)}</strong><small>{formatDate(p.planned_on)}{p.can_wait_until&&' → '+formatDate(p.can_wait_until)}</small></div><button type="button" className="secondary small" onClick={()=>change({purchases:ask.purchases.filter((_,i)=>i!==n)})}>{t('Remove')}</button></li>)}</ul>}
@@ -107,7 +107,7 @@ export function CashGap({request,session,openLoans,openSharing}:{request:Request
             <div><dt>{t('What it costs')}</dt><dd>{o.cost_minor===null?t('Not known'):money(o.cost_minor)}</dd></div>
             {o.effective_annual_rate_bps!==undefined&&<div><dt>{t('True yearly cost')}</dt><dd>{(o.effective_annual_rate_bps/100).toFixed(1)}%</dd></div>}
             {o.required_by&&<div><dt>{t('Needed by')}</dt><dd>{formatDate(o.required_by)}</dd></div>}</dl>
-          {!!o.actions.length&&<ul>{o.actions.map(a=><li key={a.source_id}>{named(a.name,o.type==='RESCHEDULE_PAYMENT')} · {money(a.amount_minor)} <small className="muted">{formatDate(a.scheduled_on)} → {formatDate(a.move_to??a.collect_by??a.scheduled_on)}</small></li>)}</ul>}
+          {!!o.actions.length&&<ul>{o.actions.map(a=><li key={a.source_id}>{named(a.name,o.type==='RESCHEDULE_PAYMENT',a.note)} · {money(a.amount_minor)} <small className="muted">{formatDate(a.scheduled_on)} → {formatDate(a.move_to??a.collect_by??a.scheduled_on)}</small></li>)}</ul>}
           <ul className="gap-notes">{o.risk_notes.filter(n=>n!=='FITS_CASH_FLOW').map(n=><li key={n}>{t(NOTES[n]??n)}</li>)}</ul>
           {!none&&o.needed!==false&&<label className="check"><input type="checkbox" disabled={busy||dirty} checked={chosen.has(o.id)} onChange={e=>{const next=new Set(chosen);if(e.target.checked)next.add(o.id);else next.delete(o.id);setChosen(next);}}/>{t('Put this on my list')}</label>}</li>;})}</ul></>}
     {!none&&!!found.steps.length&&<><h3>{t('In this order')}</h3><ol className="fin-list">{found.steps.map(s=>{const o=found.options.find(x=>x.id===s.id)!;return <li key={s.id}>{t(TITLES[o.type],{name:o.label??''})}: {s.residual_gap_minor?t('{amount} still missing',{amount:money(s.residual_gap_minor)}):t('nothing missing after this')}</li>;})}</ol></>}
@@ -116,7 +116,7 @@ export function CashGap({request,session,openLoans,openSharing}:{request:Request
     {!none&&!!found.options.length&&<div className="actions"><button type="button" disabled={busy||dirty||!chosen.size} onClick={()=>void accept()}>{t('Add to my follow-ups ({n})',{n:formatCount(chosen.size)})}</button>
       {!!found.needed_from_lender_minor&&<button type="button" className="secondary" onClick={openSharing}><Icon name="send"/>{t('Share my books with a lender')}</button>}</div>}
     <div role="status">{said&&<p className="success">{said}</p>}</div>{error&&<p className="error" role="alert">{error}</p>}
-    {!!tasks.length&&<><h3 id="gap-tasks">{t('Your follow-ups')}</h3><ul className="people">{tasks.map(x=><li key={x.id}><div><strong>{taskText(x)}</strong><small>{t('By {date}',{date:formatDate(x.due_on)})}{x.move_to&&' · '+t('new date {date}',{date:formatDate(x.move_to)})}</small></div>
+    {!!tasks.length&&<><h3 id="gap-tasks">{t('Your follow-ups')}</h3><ul className="people">{tasks.map(x=><li key={x.id}><div><strong>{taskText(x)}</strong><small>{x.note&&x.note+' · '}{t('By {date}',{date:formatDate(x.due_on)})}{x.move_to&&' · '+t('new date {date}',{date:formatDate(x.move_to)})}</small></div>
       <div className="actions"><button type="button" className="small" disabled={busy} onClick={()=>void close(x.id,'done')}>{t('Done')}</button><button type="button" className="secondary small" disabled={busy} onClick={()=>void close(x.id,'dismissed')}>{t('Remove')}</button></div></li>)}</ul></>}
     <details className="how-it-works"><summary>{t('Where these figures come from')}</summary>
       <p>{t('Cash today, plus money customers owe on the day they usually pay, less every payment written down. The gap is the lowest day against your reserve.')}</p>
