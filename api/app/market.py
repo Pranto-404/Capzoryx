@@ -28,6 +28,7 @@ from api.app import business_catalog as cat
 from api.app import security as sec
 from api.app.accounts import today_bd
 from api.app.contracts import Contract
+from api.app.currencies import CURRENCIES
 from api.app.receivables import owner_transaction
 from api.app.routes import db_connection, principal
 from api.app.services.receivables import customer_key, key_tag, seal, unseal
@@ -168,6 +169,11 @@ def usd_table():
     raise ValueError(f'metal prices unavailable ({type(last).__name__ if last else "no data"})')
 
 
+def minor_per_unit(currency):
+    """Minor units in one unit of the currency: 100 for BDT, 1 for JPY, 1000 for KWD."""
+    return 10 ** CURRENCIES.get(currency, {}).get('digits', 2)
+
+
 def fetch_public(indicator, currency):
     """[(value_minor, unit, source, url, observed_at, kind, confidence)] for a public indicator, or raises."""
     table, day, url = usd_table()
@@ -176,12 +182,12 @@ def fetch_public(indicator, currency):
         raise ValueError(f'no {currency} rate')
     observed = day + 'T00:00:00+00:00'
     if indicator == 'fx_usd':
-        return (int((local * 100).to_integral_value()), 'per USD', 'Currency API (daily reference rates)', url, observed, 'delayed', 'medium')
+        return (int((local * minor_per_unit(currency)).to_integral_value()), 'per USD', 'Currency API (daily reference rates)', url, observed, 'delayed', 'medium')
     metal = 'XAU' if indicator == 'gold_intl' else 'XAG'
     weight = weight_unit(currency)
     grams = BHORI_GRAMS if weight == 'bhori' else Decimal(1)
     per_unit = (Decimal(1) / table[metal]) * local * grams / OUNCE_GRAMS
-    return (int((per_unit * 100).to_integral_value()), 'per ' + weight, f'Derived from international {metal}/USD and USD/{currency} reference rates',
+    return (int((per_unit * minor_per_unit(currency)).to_integral_value()), 'per ' + weight, f'Derived from international {metal}/USD and USD/{currency} reference rates',
             url, observed, 'derived', 'low')
 
 
@@ -418,7 +424,7 @@ def tidy(node):
     return LEFTOVER.sub('', node) if isinstance(node, str) else node
 
 
-def parse_research(body):
+def parse_research(body, unit_minor=100):
     candidate = (body.get('candidates') or [{}])[0]
     text = ''.join(p.get('text', '') for p in (candidate.get('content') or {}).get('parts', []))
     meta = candidate.get('groundingMetadata') or {}
@@ -452,7 +458,7 @@ def parse_research(body):
                 (int(parts[0]) if parts and parts[0].isdigit() else None)
             if len(parts) >= 3 and target is not None:
                 try:
-                    value = int((Decimal(re.sub(r'[^\d.]', '', parts[1])) * 100).to_integral_value())
+                    value = int((Decimal(re.sub(r'[^\d.]', '', parts[1])) * unit_minor).to_integral_value())
                     day = date.fromisoformat(parts[2][:10]).isoformat()
                 except (InvalidOperation, ValueError):
                     continue
@@ -474,7 +480,7 @@ def run_research(identity, business):
             shared = notes(db, business, research_only=True, limit=6)
     status, reason, result = 'done', '', None
     try:
-        result = parse_research(call_research(research_prompt(profile, items, currency, shared)))
+        result = parse_research(call_research(research_prompt(profile, items, currency, shared)), minor_per_unit(currency))
         if not result['findings'] and not result['competitors']:
             status, reason = 'failed', 'The search returned nothing usable. Try again later.'
     except RuntimeError as error:

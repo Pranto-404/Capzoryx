@@ -3,6 +3,7 @@ import {takeEarly} from './warm';
 import {t,T} from './i18n';
 import {apiFetch,installedApp} from './apiBase';
 import {currencies} from './currencies';
+import {anySignal} from './signals';
 const messages:Record<string,string> = {
   HISAB_NOT_AVAILABLE:T('The online reader is not available right now. Enter the record in the form.'),
   HISAB_BUSY:T('The online reader is busy. Try again shortly or enter the record in the form.'),
@@ -31,11 +32,13 @@ const messages:Record<string,string> = {
 export class ApiError extends Error {
   constructor(public code: string, public status: number, message = (messages[code] ? t(messages[code]) : '') || (friendly[code] ? t(friendly[code]) : '') || code.replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase()) + '.', public providerStatus?:number) { super(message); }
 }
+const NOT_A_SESSION_PROBLEM = new Set(['CURRENT_PASSWORD_INCORRECT', 'SECOND_FACTOR_REQUIRED', 'INVALID_CODE', 'CHALLENGE_EXPIRED',
+  'INVALID_RESET_CODE', 'INVALID_USERNAME_OR_PASSWORD', 'INVALID_RECOVERY_DETAILS']);
 export function client(token: string, signal: AbortSignal, onUnauthorized: () => void) {
   return async function request<T>(path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
-      response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
+      response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: anySignal([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
     } catch (error) {
       if (signal.aborted) throw error;
       const saved = installedApp && body === undefined ? recall<T>(path) : null;  // Installed app offline: the last data this screen loaded
@@ -46,7 +49,8 @@ export function client(token: string, signal: AbortSignal, onUnauthorized: () =>
     // An old session must not sign out a newly mounted workspace after cancellation.
     signal.throwIfAborted();
     if (!response.ok) {
-      if (response.status === 401) onUnauthorized();
+      // A wrong password or code also answers 401. Only a session problem signs the person out.
+      if (response.status === 401 && !NOT_A_SESSION_PROBLEM.has(data?.error?.code)) onUnauthorized();
       const fields = data?.error?.fields as {field: string; message: string}[] | undefined;
       throw new ApiError(data?.error?.code || 'SERVER_ERROR', response.status, fields ? fields.map(x => `${String(x.field).split('.').pop()?.replaceAll('_', ' ')}: ${x.message}`).join('; ') : undefined,typeof data?.provider_http_status==='number'?data.provider_http_status:undefined);
     }
@@ -69,6 +73,20 @@ const friendly: Record<string,string> = {
   PAYMENT_LIMIT_EXCEEDED:T('This bill is above your payment limit. You can change the limit in Settings.'),
   PAYEE_NOT_ALLOWLISTED:T('This supplier is not on your trusted list yet.'),
   INDEPENDENT_HUMAN_EXECUTOR_REQUIRED:T('The approver must record this payment, not the person who prepared it.'),
+  BILL_ON_HOLD:T('You put this bill on hold in Money watch. Open Money watch and say it is fine before paying.'),
+  FINDING_NOT_FOUND:T('That entry is no longer on the list. Refresh the page.'),
+  RATES_OUT_OF_ORDER:T('For the risky part, the bad rate must be the lowest and the good rate the highest.'),
+  PAY_DAY_WITHIN_30_DAYS:T('Choose a day in the next 30 days.'),
+  ROUTE_NAMES_MUST_DIFFER:T('Give each quote its own name.'),
+  ROUTE_NOT_FOUND:T('That quote changed. Compare again.'),
+  PERSON_MUST_CHECK_FIRST:T('A person must check this payee first. Tick the box when that is done.'),
+  ABROAD_LIMIT_REACHED:T('You have kept the most payments abroad a workspace can hold.'),
+  ABROAD_PAYMENT_NOT_FOUND:T('That payment is no longer here. Refresh the page.'),
+  ABROAD_PAYMENT_ALREADY_CLOSED:T('You already wrote what happened to this payment.'),
+  ABROAD_PAYMENT_UNREADABLE:T('This saved payment cannot be opened any more.'),
+  A_PERSON_MUST_DECIDE:T('Tick the box to say that a person decided.'),
+  DECLINE_REASON_REQUIRED:T('Choose at least one reason. The owner will see it.'),
+  CANNOT_ASK_AGAIN:T('You can ask for one more look after a no, and only once.'),
   EMPLOYEE_LIMIT_REACHED:T('You have reached the most staff a workspace can hold.'),
   EMPLOYEE_NOT_FOUND:T('That staff member no longer exists. Refresh the page.'),
   NO_EMPLOYEES_SELECTED:T('Choose at least one staff member.'),
@@ -156,7 +174,7 @@ export class AuthError extends Error {
 export async function accountRequest<T>(path:string, body?:unknown, signal?:AbortSignal):Promise<T> {
   let r:Response;
   try{
-    r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
+    r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?anySignal([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
   }catch(error){
     if(signal?.aborted)throw error;
     throw new AuthError(t('Could not reach the server. Check your connection and try again.'),'CONNECTION_FAILED',0);
@@ -175,7 +193,7 @@ export async function accountRequest<T>(path:string, body?:unknown, signal?:Abor
 
 /** Live exchange rate for the currency view. Display only; the server fetches and caches it. */
 export async function fxRate(from:string,to:string,signal?:AbortSignal){
-  const r=await apiFetch(`/api/fx/rate?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,{credentials:'same-origin',headers:{'X-SafeLedger-Client':'web'},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),cache:'no-store'});
+  const r=await apiFetch(`/api/fx/rate?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,{credentials:'same-origin',headers:{'X-SafeLedger-Client':'web'},signal:signal?anySignal([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),cache:'no-store'});
   const data=await r.json().catch(()=>null);
   if(!r.ok)throw new Error(friendly[data?.error?.code]||'Live exchange rates are not reachable right now.');
   if(data?.simulation_only!==true||typeof data.rate!=='string')throw new Error('Unexpected exchange-rate response.');

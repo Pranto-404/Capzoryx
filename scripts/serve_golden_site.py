@@ -34,7 +34,7 @@ def main():
         from api.app.main import app
         from api.app import fx, passport
         def fixture_rates():
-            return {"BDT":Decimal(120),"USD":Decimal(1)},"Synthetic test rate",None,False
+            return {"BDT":Decimal(120),"USD":Decimal(1),"CNY":Decimal("7.2")},"Synthetic test rate",None,False
         fx.load_rates=fixture_rates
         keys=Path(temp)/"public.json";keys.write_text(json.dumps({"test":b64(key.public_key().public_bytes_raw())}))
         passport.KEY_FILE=keys

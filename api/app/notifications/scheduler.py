@@ -1,5 +1,6 @@
 """In-app reminders computed in Bangladesh local time from existing records."""
 from datetime import date, datetime, timedelta
+import logging
 import os
 
 from api.app import read_cache
@@ -10,6 +11,8 @@ from api.app.notifications import email_alerts
 from api.app.notifications.service import BD, dispatch, enqueue
 from api.app.services.finance import project_cashflow
 from api.app.services.receivables import open_receipts
+
+log = logging.getLogger('capzoryx.reminders')
 
 
 def anticipate_gap(db, business, ds, scenario, receipts, forecast):
@@ -117,5 +120,22 @@ def tick(db, at):
                           ON s.business_id=w.business_id WHERE w.kind='personal' AND w.archived_at IS NULL
                           AND COALESCE(s.last_slot,-1)<? ORDER BY COALESCE(s.last_slot,-1),w.business_id LIMIT 6""",
                        (at//1800,)).fetchall()
-    count = sum(tick_business(db, row[0], at) for row in batch[:5])
+    count = 0
+    for (business,) in batch[:5]:
+        try:
+            count += tick_business(db, business, at)
+        except Exception:  # noqa: BLE001 - one workspace failing must not stop reminders for the rest
+            log.exception('reminders skipped one workspace')
+            skip_slot(db, business, at)
     return dict(processed=count, more=len(batch)>5, simulation_only=True)
+
+
+def skip_slot(db, business, at):
+    """Move a failing workspace past this half-hour, so it does not stay first in the queue forever."""
+    try:
+        with sec.transaction(db):
+            db.execute("""INSERT INTO notification_rules_state(business_id,last_slot) VALUES (?,?)
+                          ON CONFLICT(business_id) DO UPDATE SET last_slot=excluded.last_slot
+                          WHERE last_slot<excluded.last_slot""", (business, at//1800))
+    except Exception:  # noqa: BLE001 - the next pass retries
+        log.exception('could not move a failing workspace past this half-hour')

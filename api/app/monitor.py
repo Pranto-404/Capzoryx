@@ -45,8 +45,10 @@ def schema(db):
 
 
 def money(minor, currency):
+    from api.app.currencies import CURRENCIES
+    digits = CURRENCIES.get(currency, {}).get('digits', 2)
     sign = '-' if minor < 0 else ''
-    return f'{sign}{currency} {abs(minor) / 100:,.2f}'
+    return f'{sign}{currency} {abs(minor) / 10 ** digits:,.{digits}f}'
 
 
 def settings(consent):
@@ -218,12 +220,17 @@ def tick(db, at):
     from api.app import market
     from api.app.notifications import push, telegram
     with sec.transaction(db):
-        monitored = []
+        monitored, pairs = [], set()
         for (business,) in db.execute("""SELECT p.business_id FROM biz_profile p JOIN workspace_meta w ON w.business_id=p.business_id
                                          WHERE w.archived_at IS NULL AND w.kind='personal'""").fetchall():
-            if (load_profile(db, business)[0].get('consent') or {}).get('monitoring'):
-                monitored.append(business)
-        pairs = {(k, sec.original_dataset(db, b).currency) for b in monitored for k in market.watched(db, b)}
+            # One workspace whose data cannot be read must not stop alerts for every other workspace.
+            try:
+                if (load_profile(db, business)[0].get('consent') or {}).get('monitoring'):
+                    currency = sec.original_dataset(db, business).currency
+                    pairs.update((k, currency) for k in market.watched(db, business))
+                    monitored.append(business)
+            except Exception:  # noqa: BLE001 - logged and skipped for this pass only
+                log.exception('monitor skipped one workspace while loading it')
         due = [(k, c) for k, c in pairs if market.due(db, k, c, at)]
     fetched = {(k, c): market.try_fetch(k, c, at) for k, c in due}
     with sec.transaction(db):
@@ -234,13 +241,16 @@ def tick(db, at):
     research_due(db)
     sent = 0
     for business in monitored:
-        with sec.transaction(db):
-            fresh = evaluate(db, business, at)
-        if fresh:
-            sent += len(fresh)
-            telegram.deliver(db, business, at)
-            push.deliver(db, business, at)
-        deliver_email(db, business, at)  # also retries earlier emails that were not accepted
+        try:
+            with sec.transaction(db):
+                fresh = evaluate(db, business, at)
+            if fresh:
+                sent += len(fresh)
+                telegram.deliver(db, business, at)
+                push.deliver(db, business, at)
+            deliver_email(db, business, at)  # also retries earlier emails that were not accepted
+        except Exception:  # noqa: BLE001 - one workspace failing must not stop alerts for the rest
+            log.exception('monitor skipped one workspace while alerting')
     return dict(businesses=len(monitored), fetched=sum(1 for v in fetched.values() if not isinstance(v, str)), alerts=sent)
 
 
@@ -272,7 +282,11 @@ def run_once():
     with closing(connect()) as db:
         if not lease(db, 'monitor', INTERVAL + 120, at):
             return None
-        result = tick(db, at)
+        try:
+            result = tick(db, at)
+        except Exception:  # noqa: BLE001 - a failed price pass must not stop bill reminders
+            log.exception('monitor pass failed')
+            result = None
         try:
             reminders(db, at)  # the existing reminder pass (it claims each half-hour, so an outside caller cannot double it)
         except Exception:  # noqa: BLE001 - reminders failing must not stop market monitoring

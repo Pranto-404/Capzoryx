@@ -44,9 +44,9 @@ Banks with their own software can use the key directly. It works in two places a
 
 **Bands:** A means all five checks pass, B four, C two or three, D one or none. N means there are fewer than three full months of records, and no instalment ceiling is given. The five checks are:
 
-1. Receipts vary by no more than 35% from month to month.
+1. Receipts vary by no more than 35% from month to month, or the cash in hand covers the shop's worst dry spell.
 2. The average month brings in more than it spends.
-3. At most one full month spent more than it took in. Months with no entries count as empty months.
+3. At most one full month spent more than it took in, or the cash in hand covers the shop's worst dry spell. Months with no entries count as empty months.
 4. The 30-day forecast stays above the owner's cash reserve. This forecast uses only recorded cash and bills. Money customers owe is the owner's own claim, so it is left out.
 5. Overdue supplier bills come to less than 10% of an average month's spending.
 

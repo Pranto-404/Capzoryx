@@ -56,7 +56,8 @@ Production uses Turso (libSQL over HTTPS). A laptop uses SQLite. These are the m
 | Audit | `audit_events`, `audit_checkpoints`, `audit_history_changes` |
 | Business | `biz_profile`, `biz_products`, `market_observations`, `market_watch`, `research_runs`, `biz_alerts`, `advisor_feedback` |
 | Lending | `passports`, `payment_profiles`, `lender_grants` |
-| Organisations | `lender_orgs`, `lender_org_members`, `lender_org_shops`, `lender_org_log` |
+| Organisations | `lender_orgs`, `lender_org_members`, `lender_org_shops`, `lender_org_decisions`, `lender_org_log` |
+| Checks and plans | `watch_cases`, `abroad_payments` |
 | AI usage | `model_calls`, `ai_token_budgets`, `request_budgets` |
 
 Customer names, phone numbers, chat links, chat memory and SMS drafts are sealed with a key for each workspace. The API and the database are hosted outside Bangladesh today.

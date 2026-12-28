@@ -7,6 +7,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 from statistics import mean, pstdev
 
+from api.app.services.finance import invoice_key
+
 MONTHS = 12
 HISTORY_NEEDED = 3            # months of records before a band is given
 STEADY_RECEIPTS_CV = 0.35     # month-to-month variation in receipts we still call steady
@@ -60,7 +62,11 @@ def masked(months: list[dict], fewest: int = 3) -> list[dict]:
 
 def obligations(ds, receipts) -> dict:
     """Open supplier bills and money still to come in, as totals only."""
-    open_bills = [i for i in ds.invoices if i.status == 'open']
+    # The very same bill entered twice is one debt, as in the forecast.
+    once = {}
+    for bill in sorted(ds.invoices, key=lambda x: x.invoice_id):
+        once.setdefault(invoice_key(bill), bill)
+    open_bills = [i for i in once.values() if i.status == 'open']
     overdue = [i for i in open_bills if i.due_on < ds.as_of]
     soon = [i for i in open_bills if ds.as_of <= i.due_on <= ds.as_of + timedelta(days=30)]
     incoming = [r for r in receipts if ds.as_of <= r.due_on <= ds.as_of + timedelta(days=30)]
@@ -71,6 +77,37 @@ def obligations(ds, receipts) -> dict:
                 owner_claimed_receipts_30d_minor=sum(r.amount_minor for r in incoming),
                 owner_claimed_receipts_note='Money customers owe, as entered by the owner. Not verified and not used '
                                             'in the screening checks.')
+
+
+def dry_spell(months) -> int:
+    """The most cash the shop ever lost from a high point before it began to recover."""
+    total = high = worst = 0
+    for m in months:
+        total += m['net_minor']
+        high = max(high, total)
+        worst = max(worst, high - total)
+    return worst
+
+
+def to_improve(checks, *, avg_net, avg_out, negative, reserve_minor, forecast, owed, full_months) -> list[dict]:
+    """For every check that did not pass: how far off it is, in the figure that would have to change."""
+    failed = {c['check']: c for c in checks if not c['passed']}
+    out = []
+    if full_months < HISTORY_NEEDED:
+        out.append(dict(check='history', need_months=HISTORY_NEEDED - full_months))
+    if 'steady_receipts' in failed:
+        out.append(dict(check='steady_receipts', now_pct=None if failed['steady_receipts']['figure'] is None
+                        else round(100 * failed['steady_receipts']['figure']), need_pct=round(100 * STEADY_RECEIPTS_CV)))
+    if 'positive_surplus' in failed and full_months:
+        out.append(dict(check='positive_surplus', need_minor=1 - avg_net))
+    if 'few_loss_months' in failed and full_months:
+        out.append(dict(check='few_loss_months', now_count=negative, need_count=1))
+    if 'no_shortfall_30d' in failed:
+        out.append(dict(check='no_shortfall_30d', need_minor=max(1, reserve_minor - forecast['minimum_balance_minor']),
+                        by=forecast['first_shortfall_on']))
+    if 'bills_paid_on_time' in failed:
+        out.append(dict(check='bills_paid_on_time', need_minor=max(1, owed['overdue_bills_minor'] - int(OVERDUE_SHARE * max(avg_out, 1)))))
+    return out
 
 
 def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> dict:
@@ -85,14 +122,22 @@ def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> d
     avg_net = avg_in - avg_out
     variation = (pstdev(m['receipts_minor'] for m in full) / avg_in) if len(full) >= 2 and avg_in else None
     negative = sum(1 for m in full if m['net_minor'] < 0)
+    # A shop that earns most of its year around Eid is not a bad payer. If the cash it holds today would have carried it
+    # through its worst dry spell, the swing is a season and not a risk. Without this, seasonal shops that repaid were
+    # turned away far more often than others (evals/credit.py).
+    dry = dry_spell(full)
+    # Months without a single entry are missing books, not a season.
+    weathers = (len(full) >= HISTORY_NEEDED and all(m['record_count'] for m in full)
+                and avg_net > 0 and balance_minor >= dry)
+    seasonal = 'or the cash in hand covers its worst dry spell'
     checks = [
-        dict(check='steady_receipts', passed=variation is not None and variation <= STEADY_RECEIPTS_CV,
+        dict(check='steady_receipts', passed=variation is not None and (variation <= STEADY_RECEIPTS_CV or weathers),
              figure=None if variation is None else round(variation, 2),
-             rule=f'Receipts vary by no more than {int(STEADY_RECEIPTS_CV * 100)}% month to month'),
+             rule=f'Receipts vary by no more than {int(STEADY_RECEIPTS_CV * 100)}% month to month, {seasonal}'),
         dict(check='positive_surplus', passed=avg_net > 0, figure=avg_net,
              rule='Average month brings in more than it spends'),
-        dict(check='few_loss_months', passed=bool(full) and negative <= 1, figure=negative,
-             rule='At most one full month spent more than it took in'),
+        dict(check='few_loss_months', passed=bool(full) and (negative <= 1 or weathers), figure=negative,
+             rule=f'At most one full month spent more than it took in, {seasonal}'),
         dict(check='no_shortfall_30d', passed=forecast['first_shortfall_on'] is None,
              figure=forecast['first_shortfall_on'],
              rule='Forecast stays above the owner\'s cash reserve for the next 30 days'),
@@ -111,8 +156,10 @@ def credit_profile(ds, *, balance_minor, reserve_minor, forecast, receipts) -> d
     return dict(
         currency=ds.currency, as_of=ds.as_of.isoformat(), band=band, band_meaning=meaning,
         checks_passed=passed, checks=checks, full_months=len(full),
+        to_improve=to_improve(checks, avg_net=avg_net, avg_out=avg_out, negative=negative, reserve_minor=reserve_minor,
+                              forecast=forecast, owed=owed, full_months=len(full)),
         average_monthly_receipts_minor=avg_in, average_monthly_expenses_minor=avg_out,
-        average_monthly_surplus_minor=avg_net,
+        average_monthly_surplus_minor=avg_net, worst_dry_spell_minor=dry,
         suggested_max_instalment_minor=None if band == 'N' else max(0, int(avg_net * INSTALMENT_SHARE)),
         instalment_rule=f'{int(INSTALMENT_SHARE * 100)}% of the average monthly surplus over the full months shown',
         balance_minor=balance_minor, reserve_minor=reserve_minor,

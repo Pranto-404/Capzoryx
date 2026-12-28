@@ -571,7 +571,8 @@ def loan(text, lang):
     if not flat or not 2 <= months <= 60:
         return None
     rate = Fraction(flat[1])
-    if not 0 < rate <= 60:
+    # The Loans page accepts at most 200% for one term, so a longer or dearer flat loan is not answered here.
+    if not 0 < rate <= 60 or rate * months / 12 > 200:
         return None
     cost = yearly(rate * months / 12, months, 'flat_per_term')
     shown = lambda value: count(f'{float(value):g}', lang)  # noqa: E731
@@ -579,7 +580,7 @@ def loan(text, lang):
     first = {'en': f'{shown(rate)}% flat over {n} months really costs about {shown(cost)}% a year, because interest is charged on money you have already paid back.',
              'bl': f'{n} masher jonno {shown(rate)}% flat mane ashole bochhore pray {shown(cost)}% khoroch, karon shodh kora takar uporeo shud dhora hoy.',
              'bn': f'{n} মাসের জন্য {shown(rate)}% ফ্ল্যাট মানে আসলে বছরে প্রায় {shown(cost)}% খরচ, কারণ শোধ করা টাকার উপরেও সুদ ধরা হয়।'}[lang]
-    if other:
+    if other and 0 < Fraction(other[1]) <= 200:
         real = yearly(Fraction(other[1]), months, 'annual_reducing')
         cheaper = real < cost
         second = {'en': f'{shown(other[1])}% reducing costs about {shown(real)}%. The {"reducing" if cheaper else "flat"} offer is cheaper.',
@@ -596,7 +597,7 @@ def plain_loan(said, months, lang):
     """A loan rate with no word on how interest is charged: show both meanings, because the cost is very different."""
     from api.app.chat.brain import count
     rate = Fraction(next(g for g in PLAIN_RATE.search(said).groups() if g))
-    if not 0 < rate <= 60:
+    if not 0 < rate <= 60 or rate * months / 12 > 200:
         return None
     n, shown = count(months, lang), count(f'{float(rate):g}', lang)
     flat, real = count(yearly(rate * months / 12, months, 'flat_per_term'), lang), count(yearly(rate, months, 'annual_reducing'), lang)

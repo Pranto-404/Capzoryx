@@ -83,6 +83,9 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 | **Loans** | Real offers compared on effective annual cost against the business's own cash flow. |
 | **Approvals and activity** | Review payments as a solo owner or assign a separate approver. See the signed activity history. |
 | **Lender desk** | A loan officer sees every shop that shared its summary side by side, and which of them can carry a given loan. |
+| **Money watch** | Entries that do not look right: the same bill twice, a copied supplier name, a wrong zero. The owner decides. |
+| **Savings plan** | A goal, three ways to reach it, and what each could lose. No product is named or sold. |
+| **Pay abroad** | What each way of paying a supplier abroad really costs, with a check against the UN sanctions list. Capzoryx sends no money. |
 | **For banks and SME foundations** | Their own sign-in at [/partner](https://capzoryx.vercel.app/partner). They send a request link and see a shop only after its owner agrees: totals, never names or single entries. Shops use Capzoryx free; [organisations pay after the pilot](docs/BUSINESS_MODEL.md). |
 | **Cash-flow passport** | A signed, expiring summary a lender can verify by QR, revocable at any time. |
 | **Everywhere** | 37 interface languages (right-to-left included), 150+ currencies, installable web app, Android build, light and dark themes, Ctrl+K quick jump. |
