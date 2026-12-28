@@ -1,6 +1,6 @@
 import {plainAmount} from './digits';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {money} from './api';
+import {currencyDigits,money} from './api';
 import {t,T} from './i18n';
 
 type Request=<R,>(path:string,body?:unknown)=>Promise<R>;
@@ -24,8 +24,9 @@ const CHANNEL_LABEL:Record<string,string>={shop:T('Shop or showroom'),facebook:T
 const GOAL_LABEL:Record<string,string>={profit:T('Increase profit'),sales:T('Grow sales'),costs:T('Reduce costs'),compete:T('Compete better'),new_markets:T('Reach new markets'),inventory:T('Manage stock better'),protect_capital:T('Protect capital from price swings'),retention:T('Keep customers coming back'),grow_lean:T('Grow without much new investment')};
 const MONEY_FIELDS:[string,string][]=[['monthly_revenue_minor',T('Monthly sales')],['monthly_expenses_minor',T('Monthly expenses')],['monthly_profit_minor',T('Monthly profit')],['working_capital_minor',T('Working capital now')],['inventory_value_minor',T('Stock value now')],['investment_minor',T('Starting investment')],['growth_budget_minor',T('Budget for growth')]];
 
-const toMinor=(v:string)=>{const n=Number(plainAmount(v).replace(/,/g,''));return v.trim()&&Number.isFinite(n)?Math.round(n*100):null;};
-const fromMinor=(v:unknown)=>typeof v==='number'?String(v/100):'';
+// Minor units follow the currency: 2 decimals for BDT, none for JPY, 3 for KWD.
+const toMinor=(v:string,c:string)=>{const n=Number(plainAmount(v).replace(/,/g,''));return v.trim()&&Number.isFinite(n)?Math.round(n*10**currencyDigits(c)):null;};
+const fromMinor=(v:unknown,c:string)=>typeof v==='number'?String(v/10**currencyDigits(c)):'';
 const list=(v:string)=>v.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
 const joined=(v:unknown)=>Array.isArray(v)?v.join(', '):'';
 const str=(v:unknown)=>typeof v==='string'?v:'';
@@ -192,14 +193,14 @@ function ProductsStep({view,catalog,request,setView,busy,mode,next}:{view:Busine
     try{setView(await fn());if(done)setNote(done);}catch(e){setError(errorText(e));}finally{setWorking(false);}
   }
   const bad=(['quantity','cost','price','expense'] as const).filter(k=>f[k].trim()&&!Number.isFinite(Number(f[k].replace(/,/g,''))));
-  const payload=()=>({name:f.name,category:f.category,variant:f.variant,unit:f.unit,quantity:f.quantity.trim()?f.quantity.replace(/,/g,''):null,cost_minor:toMinor(f.cost),price_minor:toMinor(f.price),expense_minor:toMinor(f.expense)});
+  const payload=()=>({name:f.name,category:f.category,variant:f.variant,unit:f.unit,quantity:f.quantity.trim()?f.quantity.replace(/,/g,''):null,cost_minor:toMinor(f.cost,c),price_minor:toMinor(f.price,c),expense_minor:toMinor(f.expense,c)});
   return <div>
     <p className="muted">{t('Add what you sell. Purchase cost and selling price are optional, but they let Capzoryx work out your real profit and break-even price.')}</p>
     {!!view.products.length&&<div className="table-wrap"><table className="biz-products"><thead><tr><th>{t('Product')}</th><th>{t('Quantity')}</th><th>{t('Cost')}</th><th>{t('Price')}</th><th/></tr></thead>
       <tbody>{view.products.map(p=><tr key={p.id}><td><b>{p.name}</b><small>{[p.category,p.variant].filter(Boolean).join(' · ')}{p.market_key&&<span className="pill">{t('Live metal price')}</span>}</small></td>
         <td>{p.quantity?`${p.quantity} ${p.unit}`:p.unit||'—'}</td><td className="amount">{p.cost_minor==null?<span className="muted">{t('Not set')}</span>:money(p.cost_minor,c)}</td>
         <td className="amount">{p.price_minor==null?<span className="muted">{t('Not set')}</span>:money(p.price_minor,c)}</td>
-        <td><button type="button" className="ghost small-button" onClick={()=>{setEditing(p.id);setF({name:p.name,category:p.category,variant:p.variant,unit:p.unit,quantity:p.quantity||'',cost:fromMinor(p.cost_minor),price:fromMinor(p.price_minor),expense:fromMinor(p.expense_minor)});}}>{t('Edit')}</button>
+        <td><button type="button" className="ghost small-button" onClick={()=>{setEditing(p.id);setF({name:p.name,category:p.category,variant:p.variant,unit:p.unit,quantity:p.quantity||'',cost:fromMinor(p.cost_minor,c),price:fromMinor(p.price_minor,c),expense:fromMinor(p.expense_minor,c)});}}>{t('Edit')}</button>
           <button type="button" className="ghost small-button" disabled={working} onClick={()=>void act(()=>request<BusinessView>(`/business/products/${p.id}/delete`,{}))}>{t('Remove')}</button></td></tr>)}</tbody></table></div>}
     <form className="biz-product-form" onSubmit={e=>{e.preventDefault();if(bad.length){setError(t('Use numbers only for quantity, cost and price (for example 1250 or 1,250.50).'));return;}void act(()=>request<BusinessView>(editing?`/business/products/${editing}`:'/business/products',payload()),editing?t('Product updated.'):t('{name} added.',{name:f.name})).then(()=>{setF(blank);setEditing(null);});}}>
       <div className="form-row">
@@ -231,10 +232,10 @@ function OperationsStep({catalog,value,currency,busy,mode,submit}:{catalog:Catal
   const [modeOf,setMode]=useState(str(value.mode));
   const [channels,setChannels]=useState<string[]>(Array.isArray(value.channels)?value.channels as string[]:[]);
   const [f,setF]=useState({customers:joined(value.customers),locations:joined(value.locations),competitors:joined(value.competitors),suppliers:joined(value.suppliers),branches:value.branches==null?'':String(value.branches)});
-  const [expenses,setExpenses]=useState<{name:string;amount:string}[]>(Array.isArray(value.expenses)?(value.expenses as {name:string;monthly_minor:number}[]).map(x=>({name:x.name,amount:fromMinor(x.monthly_minor)})):[]);
+  const [expenses,setExpenses]=useState<{name:string;amount:string}[]>(Array.isArray(value.expenses)?(value.expenses as {name:string;monthly_minor:number}[]).map(x=>({name:x.name,amount:fromMinor(x.monthly_minor,currency)})):[]);
   const set=(k:keyof typeof f)=>(e:{target:{value:string}})=>setF({...f,[k]:e.target.value});
   return <form onSubmit={e=>{e.preventDefault();submit({mode:modeOf||null,channels,customers:list(f.customers),locations:list(f.locations),competitors:list(f.competitors),suppliers:list(f.suppliers),
-    branches:f.branches?Number(f.branches):null,expenses:expenses.filter(x=>x.name.trim()&&toMinor(x.amount)!=null).map(x=>({name:x.name.trim(),monthly_minor:toMinor(x.amount)}))});}}>
+    branches:f.branches?Number(f.branches):null,expenses:expenses.filter(x=>x.name.trim()&&toMinor(x.amount,currency)!=null).map(x=>({name:x.name.trim(),monthly_minor:toMinor(x.amount,currency)}))});}}>
     <fieldset className="biz-field"><legend>{t('Where do you sell?')}</legend><div className="chips">{(['offline','online','hybrid'] as const).map(m=><label key={m} className={modeOf===m?'chip on':'chip'}>
       <input type="radio" name="biz-mode" checked={modeOf===m} onChange={()=>setMode(m)}/>{m==='offline'?t('In person'):m==='online'?t('Online'):t('Both')}</label>)}</div></fieldset>
     <fieldset className="biz-field"><legend>{t('Sales channels')}</legend><Chips options={catalog.channels} labels={CHANNEL_LABEL} value={channels} onChange={setChannels}/></fieldset>
@@ -256,9 +257,9 @@ function OperationsStep({catalog,value,currency,busy,mode,submit}:{catalog:Catal
 
 function GoalsStep({catalog,value,currency,busy,mode,submit}:{catalog:Catalog;value:Record<string,unknown>;currency:string;busy:boolean;mode:'setup'|'edit';submit:(b:unknown)=>void}){
   const [goals,setGoals]=useState<string[]>(Array.isArray(value.goals)?value.goals as string[]:[]);
-  const [nums,setNums]=useState<Record<string,string>>(Object.fromEntries(MONEY_FIELDS.map(([k])=>[k,fromMinor(value[k])])));
+  const [nums,setNums]=useState<Record<string,string>>(Object.fromEntries(MONEY_FIELDS.map(([k])=>[k,fromMinor(value[k],currency)])));
   const [challenges,setChallenges]=useState(str(value.challenges));
-  return <form onSubmit={e=>{e.preventDefault();submit({goals,challenges,...Object.fromEntries(MONEY_FIELDS.map(([k])=>[k,toMinor(nums[k])]))});}}>
+  return <form onSubmit={e=>{e.preventDefault();submit({goals,challenges,...Object.fromEntries(MONEY_FIELDS.map(([k])=>[k,toMinor(nums[k],currency)]))});}}>
     <fieldset className="biz-field"><legend>{t('What matters most right now?')}</legend><Chips options={catalog.goals} labels={GOAL_LABEL} value={goals} onChange={setGoals}/></fieldset>
     <details className="biz-more" open={MONEY_FIELDS.some(([k])=>nums[k])}><summary>{t('Your numbers (optional, rough is fine)')}</summary>
       <div className="biz-money">{MONEY_FIELDS.map(([k,label])=><label key={k}>{t(label)} ({currency})<input inputMode="decimal" value={nums[k]} onChange={e=>setNums({...nums,[k]:e.target.value})}/></label>)}</div>

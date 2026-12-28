@@ -26,7 +26,7 @@
       "destination": "/docs/index.html"
     },
     {
-      "source": "/((?!api(?:/|$)).*)",
+      "source": "/((?!api(?:/|$)|assets/|ocr/|voice-pack/|locales/|models/).*)",
       "destination": "/index.html"
     }
   ],

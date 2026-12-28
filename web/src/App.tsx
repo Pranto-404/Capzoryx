@@ -11,6 +11,7 @@ import {dropEarly,noteSignedIn,takeEarly,wasSignedIn} from './warm';
 import {BootWait,bootReady} from './Boot';
 import {SHARE_CODE,SHARE_KEY} from './shareCode';
 import {EmployeeJoin,EmployeePortal} from './EmployeePortal';
+import {anySignal} from './signals';
 const Workspace=lazy(()=>import('./Workspace'));
 const JOIN_KEY='safeledger-join-code';
 
@@ -76,7 +77,7 @@ export default function App() {
       if(abort.signal.aborted)return;
       if(navigator.onLine && document.visibilityState==='visible'){
         try{
-          const response=await apiFetch('/api/health',{cache:'no-store',signal:AbortSignal.any([abort.signal,AbortSignal.timeout(8000)])});
+          const response=await apiFetch('/api/health',{cache:'no-store',signal:anySignal([abort.signal,AbortSignal.timeout(8000)])});
           if(response.ok && (await response.json()).status==='ok' && !abort.signal.aborted){
             if(!installedApp){setChecking(wasSignedIn());setAuth(null);}setOnline(true);setCapture(false);return;
           }
@@ -96,7 +97,7 @@ export default function App() {
       try{
         const response=await takeEarly('/session')||await apiFetch('/api/session',{
           credentials:'same-origin',
-          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(90000)])
+          signal:anySignal([controller.signal,AbortSignal.timeout(90000)])
         });
         if(response.status===401&&!controller.signal.aborted){noteSignedIn(false);forgetAll();setAuth(null);await window.capzoryxStore.setScope(null);}
         if(!response.ok)return;

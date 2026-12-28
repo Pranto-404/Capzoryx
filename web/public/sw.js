@@ -87,7 +87,9 @@ self.addEventListener('fetch', event=>{
   if(!publicFile || url.search || request.headers.has('Authorization'))return;
   const fresh=(async()=>{
     const response=await fetch(request);
-    if(response.ok && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control')||'')){
+    // A missing file from an older release can come back as the HTML page. Never keep that in place of a script or style.
+    const html=/text\/html/i.test(response.headers.get('Content-Type')||'') && !shell.includes(url.pathname);
+    if(response.ok && !html && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control')||'')){
       const cache=await caches.open(cacheName);
       await cache.put(request,response.clone());
     }
