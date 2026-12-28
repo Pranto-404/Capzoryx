@@ -3,6 +3,7 @@ import {useCurrency} from './Currency';
 import {formatCount,formatDate,prettyVendor} from './format';
 import {Icon} from './Icon';
 import {t,T} from './i18n';
+import {calm} from './kit';
 import {CREDIT_CHECKS,toImprove,type Improve} from './lenderDesk';
 import './fin.css';
 
@@ -11,18 +12,21 @@ export const problem=(e:unknown)=>e instanceof Error?e.message:t('Request failed
 
 // ---------- if trade goes on as usual ----------
 
-type Guess={expected_minor:number;low_minor:number|null;high_minor:number|null;weeks_tested:number;error_pct:number|null;baselines:{average:number|null;repeat:number|null};range_tests:number;range_held:number};
-type Horizon={days:number;in:Guess;out:Guess;net:Guess;due_minor:number;lowest_minor:number;lowest_on:string;need_minor:number};
-type OutlookData={ready:boolean;days_recorded:number;days_needed:number;horizons:Horizon[];reserve_minor:number};
+type Guess={expected_minor:number;low_minor:number|null;high_minor:number|null;weeks_tested:number;error_pct:number|null;baselines:{average:number|null;repeat:number|null};range_tests:number;range_held:number;range_checked:boolean;bias_pct:number|null};
+type Ahead={days:number;due_minor:number;lowest_minor:number;lowest_on:string;need_minor:number};
+type Horizon={days:number;methods:{in:string;out:string};in:Guess;out:Guess;net:Guess;due_minor:number;lowest_minor:number;lowest_on:string;need_minor:number};
+type OutlookData={ready:boolean;days_recorded:number;days_needed:number;horizons:Horizon[];waiting:{days:number;days_needed:number}[];confirmed:Ahead[];reserve_minor:number;
+  records:{closed_days:number;blank_days:number;longest_gap_days:number;days_since_last:number;large_days:number}|null};
+const METHOD:Record<string,string>={blend:T('Your average day, with recent weeks counting more'),average:T('Your average day'),repeat:T('What happened in the days just before'),typical:T('Your usual day, with very large days left out')};
 
 /** The forecast above it counts only what is already written down. This one adds the trade that usually comes, and shows how wrong it has been. */
-export function Outlook({request,openLoans}:{request:Request;openLoans:()=>void}){
+export function Outlook({request}:{request:Request}){
   const {nativeMoney:money}=useCurrency();
   const [data,setData]=useState<OutlookData|null>(null);const [error,setError]=useState('');const [days,setDays]=useState(30);
   useEffect(()=>{void request<OutlookData>('/cashflow/outlook').then(setData).catch(e=>setError(problem(e)));},[]);// eslint-disable-line react-hooks/exhaustive-deps
   if(!data)return error?<section className="panel"><p className="error" role="alert">{error}</p></section>:null;
   const h=data.horizons.find(x=>x.days===days)??data.horizons[0];
-  const range=(g:Guess)=>g.low_minor===null||g.high_minor===null?t('Not enough past weeks for a range yet.'):t('Likely between {low} and {high}',{low:money(g.low_minor),high:money(g.high_minor)});
+  const range=(g:Guess)=>g.low_minor===null||g.high_minor===null?t('Not enough past weeks for a range yet.'):t(g.range_checked?T('Likely between {low} and {high}'):T('Roughly between {low} and {high}'),{low:money(g.low_minor),high:money(g.high_minor)});
   const bar=(g:Guess)=>{
     if(g.low_minor===null||g.high_minor===null)return null;
     const from=Math.min(0,g.low_minor),to=Math.max(0,g.high_minor),at=(n:number)=>to>from?`${(n-from)/(to-from)*100}%`:'0%';
@@ -32,15 +36,21 @@ export function Outlook({request,openLoans}:{request:Request;openLoans:()=>void}
     <div className="fin-head"><h2 id="usual-trade-title">{t('If trade goes on as usual')}</h2>
       {data.ready&&<div className="fin-tabs" role="group" aria-label={t('How far ahead')}>{data.horizons.map(x=><button type="button" key={x.days} aria-pressed={h.days===x.days} onClick={()=>setDays(x.days)}>{t('{n} days',{n:formatCount(x.days)})}</button>)}</div>}</div>
     <p className="muted fin-note">{t('The forecast above counts only money already written down. This one also expects the sales and costs you usually have, from your own past weeks.')}</p>
-    {!data.ready?<p className="notice">{t('This needs {need} days of records. You have {have}.',{need:formatCount(data.days_needed),have:formatCount(data.days_recorded)})}</p>:<>
+    {!data.ready?<><p className="notice">{t('This needs {need} days of records. You have {have}.',{need:formatCount(data.days_needed),have:formatCount(data.days_recorded)})}</p>
+      <h3>{t('What is already written down')}</h3><dl className="fin-dl">{data.confirmed.map(c=><div key={c.days}><dt>{t('Lowest cash in the next {n} days',{n:formatCount(c.days)})}</dt><dd className={c.lowest_minor<0?'negative':undefined}>{money(c.lowest_minor)}</dd></div>)}</dl></>:<>
+      {data.waiting.map(w=><p className="notice" key={w.days}>{t('The {n}-day view opens after {need} days of records. You have {have}.',{n:formatCount(w.days),need:formatCount(w.days_needed),have:formatCount(data.days_recorded)})}</p>)}
       <div className="metrics">{([['in',T('Money coming in')],['out',T('Money going out')],['net',T('Left over')]] as const).map(([key,label])=><article className="metric" key={key}><p>{t(label)}</p><strong className={h[key].expected_minor<0?'negative':undefined}>{money(h[key].expected_minor)}</strong>{bar(h[key])}<small>{range(h[key])}</small></article>)}</div>
       <p className={h.need_minor>0?'notice':'success'}>{h.need_minor>0?t('With your usual trade and what is already written down, you could be {amount} short of your safety reserve around {date}. That is about what you would need to find.',{amount:money(h.need_minor),date:formatDate(h.lowest_on)})
-        :h.net.low_minor===null?t('With your usual trade and what is already written down, your cash would go no lower than about {amount}.',{amount:money(h.lowest_minor)}):t('Even in a weak {n} days, after the bills already written down, your cash would stay near {amount} or more. No loan is needed for this.',{n:formatCount(h.days),amount:money(h.lowest_minor)})}{h.need_minor>0&&<> <button type="button" className="link" onClick={openLoans}>{t('Compare loan offers')}</button></>}</p>
+        :h.net.low_minor===null?t('With your usual trade and what is already written down, your cash would go no lower than about {amount}.',{amount:money(h.lowest_minor)}):t('Even in a weak {n} days, after the bills already written down, your cash would stay near {amount} or more. No loan is needed for this.',{n:formatCount(h.days),amount:money(h.lowest_minor)})}{h.need_minor>0&&<> <button type="button" className="link" onClick={()=>document.getElementById('cash-gap')?.scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'})}>{t('See the ways to cover it')}</button></>}</p>
       <details className="how-it-works"><summary>{t('How often has this been right?')}</summary>
         {h.in.error_pct===null?<p>{t('There are not enough finished weeks to check it yet.')}</p>:<>
           <p>{t('We went back through your records and made the same guess {n} times, each time using only what was known that day. On average the guess for money coming in missed by this much:',{n:formatCount(h.in.weeks_tested)})}</p>
           <dl className="fin-dl">{([[T('This forecast'),h.in.error_pct],[T('Just using your daily average'),h.in.baselines.average],[T('Repeating the last {n} days'),h.in.baselines.repeat]] as [string,number|null][]).map(([label,v])=><div key={label}><dt>{t(label,{n:formatCount(h.days)})}</dt><dd>{v===null?'—':formatCount(v)+'%'}</dd></div>)}</dl>
-          {h.in.range_tests>0&&<p>{t('What really came in was inside the likely range {n} of {total} times.',{n:formatCount(h.in.range_held),total:formatCount(h.in.range_tests)})}</p>}</>}
+          {h.in.range_tests>0&&<p>{t('What really came in was inside the likely range {n} of {total} times.',{n:formatCount(h.in.range_held),total:formatCount(h.in.range_tests)})}</p>}
+          {!h.in.range_checked&&h.in.low_minor!==null&&<p>{t('The range has not held often enough yet, so read it as a rough idea.')}</p>}
+          {h.in.bias_pct!==null&&Math.abs(h.in.bias_pct)>=5&&<p>{h.in.bias_pct>0?t('It has usually guessed too high, by about {n}%.',{n:formatCount(h.in.bias_pct)}):t('It has usually guessed too low, by about {n}%.',{n:formatCount(-h.in.bias_pct)})}</p>}</>}
+        <p>{t('How it guesses now:')} {t(METHOD[h.methods.in]??h.methods.in)}.</p>
+        {!!data.records?.blank_days&&<p>{t('{n} days have no entry at all. If you traded on those days, the guess is too low.',{n:formatCount(data.records.blank_days)})}</p>}
         <p className="muted small">{t('It knows only your past weeks. It does not know about Eid, a strike or a new shop next door.')} {t('One day counts for at most ten usual days, so that a wrong zero does not bend the guess.')} {t('A planned cost that is also part of your usual spending may be counted twice, to be on the safe side.')} {t('For the money you may need, each day takes the larger of your usual sales and the money written down to arrive by then.')}</p></details></>}
   </section>;
 }
@@ -61,11 +71,24 @@ const KINDS:Record<string,[string,string,string]>={
   PAID_TWICE:[T('Perhaps paid twice'),T('The same amount went out twice within a day. A usual payment is about {usual}.'),T('Look at the two receipts. If one is a mistake, correct it on the Add records page.')],
 };
 
+type Complete={passed:number;total:number;checks:{check:string;ok:boolean;count?:number|null;need?:number;amount_minor?:number;longest?:number|null;on?:string|null}[]};
+const WHOLE:Record<string,[string,string]>={
+  KEPT_LONG_ENOUGH:[T('You have {n} days of records, enough for a 30-day view.'),T('You have {n} days of records. A 30-day view needs {need}.')],
+  RECENT:[T('Your last entry is recent.'),T('No entry since {date}.')],
+  NO_BLANK_DAYS:[T('Every open day has an entry.'),T('{n} open days have no entry. The longest gap is {longest} days.')],
+  CASH_NEVER_BELOW_ZERO:[T('Your recorded cash never falls below zero.'),T('On {date} your recorded cash is {amount} below zero. An income or the opening balance is missing.')],
+  NO_DOUBLE_ENTRIES:[T('No bill or payment looks entered twice.'),T('{n} entries may be there twice, worth {amount}.')],
+  NOTHING_ON_HOLD:[T('No entry is waiting for your check.'),T('{n} entries are waiting for your check.')],
+  NO_DRAFTS_WAITING:[T('No payment message is waiting.'),T('{n} payment messages are waiting to be read.')],
+  BILLS_NOT_OVERDUE:[T('No supplier bill is late.'),T('{n} supplier bills are late, worth {amount}.')],
+  DUES_NOT_OVERDUE:[T('No customer is late.'),T('{n} customer bills are late, worth {amount}.')],
+};
+
 /** Entries that do not look like the rest. The owner decides; "checking" and "wrong" hold the bill until that changes. */
 export function MoneyWatch({request,onChanged}:{request:Request;onChanged:()=>Promise<void>}){
   const {nativeMoney:money}=useCurrency();
-  const [data,setData]=useState<WatchData|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState('');const [said,setSaid]=useState('');const [settled,setSettled]=useState(false);
-  const load=useCallback(async()=>{setData(await request<WatchData>('/watch'));},[]);// eslint-disable-line react-hooks/exhaustive-deps
+  const [data,setData]=useState<WatchData|null>(null);const [whole,setWhole]=useState<Complete|null>(null);const [error,setError]=useState('');const [busy,setBusy]=useState('');const [said,setSaid]=useState('');const [settled,setSettled]=useState(false);
+  const load=useCallback(async()=>{setData(await request<WatchData>('/watch'));void request<Complete>('/watch/completeness').then(setWhole).catch(()=>{/* the list above still works */});},[]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{void load().catch(e=>setError(problem(e)));},[load]);
   async function answer(c:Case,state:State){
     setBusy(c.id);setError('');setSaid('');
@@ -84,13 +107,17 @@ export function MoneyWatch({request,onChanged}:{request:Request;onChanged:()=>Pr
   return <div className="fin">
     <section className="panel" aria-labelledby="watch-title"><div className="fin-head"><h2 id="watch-title">{open.length?open.length===1?t('1 entry to look at'):t('{n} entries to look at',{n:formatCount(open.length)}):data.records?t('Nothing looks out of place'):t('Nothing to check yet')}</h2>
         <small className="muted">{t('Checked {n} records. Showing the last {days} days.',{n:formatCount(data.records),days:formatCount(data.window_days)})}</small></div>
-      <p className="muted fin-note">{t('These entries do not look like the rest of your books. Most have an honest reason. You decide; Capzoryx never blocks or accuses anyone by itself.')}</p>
+      {!!data.cases.length&&<p className="muted fin-note">{t('These entries do not look like the rest of your books. Most have an honest reason. You decide; Capzoryx never blocks or accuses anyone by itself.')}</p>}
       <div role="status">{said&&<p className="success">{said}</p>}</div>{error&&<p className="error" role="alert">{error}</p>}
       <ul className="fin-cases">{open.map(card)}</ul>
       {!!done.length&&<p><button type="button" className="link" aria-expanded={settled} onClick={()=>setSettled(!settled)}>{settled?t('Hide the ones you said are fine'):t('Show the {n} you said are fine',{n:formatCount(done.length)})}</button></p>}
       {settled&&<ul className="fin-cases">{done.map(card)}</ul>}
     </section>
     {data.spending?.moved&&<p className="notice">{t('Your usual payment has moved from about {before} to {now} in the last month. Expect a few more flags until the new level settles.',{before:money(data.spending.usual_before_minor),now:money(data.spending.usual_now_minor)})}</p>}
+    {whole&&<section className="panel" aria-labelledby="complete-title"><div className="fin-head"><h2 id="complete-title">{t('How complete are your books?')}</h2><strong>{t('{n} of {total} are fine',{n:formatCount(whole.passed),total:formatCount(whole.total)})}</strong></div>
+      <p className="muted fin-note">{t('This counts what is missing or unclear. It does not say how likely a figure is to be right.')}</p>
+      <ul className="fin-checks">{whole.checks.slice().sort((a,b)=>Number(a.ok)-Number(b.ok)).map(c=>{const [good,bad]=WHOLE[c.check]??[c.check,c.check];
+        return <li key={c.check} className={c.ok?'ok':'no'}><Icon name={c.ok?'check':'alert'}/><p>{t(c.ok?good:c.count===null&&c.check==='RECENT'?T('Nothing is written down yet.'):bad,{n:formatCount(c.count??0),need:formatCount(c.need??0),amount:money(c.amount_minor??0),longest:formatCount(c.longest??0),date:c.on?formatDate(c.on):''})}</p></li>;})}</ul></section>}
     <section className="panel"><details className="how-it-works"><summary>{t('What it looks for, and what it misses')}</summary>
       <ul className="fin-list">{Object.values(KINDS).map(([title])=><li key={title}>{t(title)}</li>)}</ul>
       <p>{t('We hid trouble in 270 made-up shops to measure this. It found 98 of every 100 planted cases. About one flag in three was honest trade.')}</p>

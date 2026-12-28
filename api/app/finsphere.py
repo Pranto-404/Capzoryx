@@ -21,7 +21,7 @@ from api.app.contracts import Contract, Minor, ScenarioRequest
 from api.app.currencies import CURRENCIES, scale
 from api.app.receivables import owner_transaction
 from api.app.routes import db_connection, principal
-from api.app.services import abroad, names, outlook, plan, watch
+from api.app.services import abroad, completeness, names, outlook, plan, watch
 from api.app.services.credit import monthly_cash_flow, records_start
 from api.app.services.finance import CashAdjustment, project_cashflow, snapshot
 from api.app.services.receivables import open_receipts, workspace_seal, workspace_unseal
@@ -106,6 +106,18 @@ def entries_to_check(actor=Depends(principal), db=Depends(db_connection)):
     settled = {s: sum(a.get(s, 0) for a in answers.values()) for s in ('fine', 'checking', 'wrong')}
     return dict(cases=found, answers=settled, by_kind={k: dict(answers.get(k, {}), steps=watch.steps(answers.get(k, {})) if k in watch.LEARNING else 0) for k in watch.KINDS},
                 records=len(ds.events) + len(ds.invoices), window_days=watch.WINDOW, spending=watch.drift(ds), currency=ds.currency, simulation_only=True)
+
+
+@router.get('/watch/completeness')
+def how_complete(actor=Depends(principal), db=Depends(db_connection)):
+    """What is missing or doubtful in the books, counted. Nothing is changed."""
+    with owner_transaction(db, actor, write=False) as owner:
+        ds, cases, _ = _findings(db, owner.business_id)
+        reserve, _ = _policy(db, owner.business_id)
+        dues = [(date.fromisoformat(d), a) for d, a in db.execute('SELECT due_on,open_minor FROM receivable_balances WHERE business_id=? AND open_minor>0', (owner.business_id,)).fetchall()]
+        drafts = db.execute("SELECT COUNT(*) FROM payment_events WHERE business_id=? AND status='new'", (owner.business_id,)).fetchone()[0]
+    usual = outlook.outlook(ds, records_start(ds), snapshot(ds)['balance_minor'], reserve)
+    return dict(completeness.completeness(ds, usual, cases, dues, drafts), currency=ds.currency, simulation_only=True)
 
 
 @router.post('/watch/{identity}')

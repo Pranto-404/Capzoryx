@@ -46,7 +46,7 @@ The output contains the corpus checksum, field accuracies, model, speech service
 
 | Command | What it scores | What it cannot show |
 | --- | --- | --- |
-| `python -m evals.forecast` | The usual-trade forecast against a daily average and "same as last time", on one real shop and 80 made-up ones | How it does in a shop in Bangladesh |
+| `python -m evals.forecast` | The usual-trade forecast against a daily average and "same as last time", on one real shop and 120 made-up ones, with shops that grow fast or jump | How it does in a shop in Bangladesh |
 | `python -m evals.money_watch` | Eight kinds of trouble planted in 270 made-up shops | Tricks its author did not think of |
 | `python -m evals.credit` | Bands against repayment in 600 made-up shops, and whether kinds of shop are treated alike | Whether real shops repay |
 | `python -m evals.name_check` | Listed names written badly, and ordinary names that must pass | Lists other than the United Nations one |

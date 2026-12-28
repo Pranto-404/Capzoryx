@@ -21,6 +21,8 @@ ROUTES = {
     '/api/copilot/agent-review': 'agent_mode',
     '/api/copilot/ask': 'ask_books',
     '/api/copilot/aliases/{kind}': 'ask_books',
+    '/api/capital/assess': 'capital_plan',
+    '/api/capital/accept': 'capital_plan',
     '/api/copilot/gap-fix': 'collection_plans',
     '/api/copilot/gap-fix/accept': 'collection_plans',
     '/api/copilot/message/approve': 'collection_plans',
@@ -28,6 +30,7 @@ ROUTES = {
     '/api/passport/create': 'passport_issue',
     '/api/statements/preview': 'statement_import',
     '/api/statements/confirm': 'statement_import',
+    '/api/statements/confirm-all': 'statement_import',
     '/api/payments/share': 'payment_intake',
 }
 FEATURES = sorted(set(ROUTES.values()))

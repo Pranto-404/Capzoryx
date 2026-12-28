@@ -1,5 +1,11 @@
 # Test results
 
+## 28 December 2026: closing a cash gap, file import and the evidence for judges
+
+The commands, results, faults found and limits are in [judging/VALIDATION_REPORT.md](judging/VALIDATION_REPORT.md), and the forecast figures in
+[judging/MODEL_BENCHMARKS.md](judging/MODEL_BENCHMARKS.md). In short: the forecast is about as good as a daily average on an ordinary shop, guesses too low when
+a shop grows fast, and no longer shows a 30-day view before 93 days of records. No real shop owner has tested it.
+
 ## 28 December 2026: the five FinSphere AI challenges
 
 Money watch, usual-trade forecast, savings plan, payments abroad and lender decisions were built and measured. Every figure, with the

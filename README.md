@@ -41,6 +41,8 @@ The public demo uses fictional records. To record your own voice note, open a wo
 
 For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn and press **Stop**. Ask about balances or invoices, or describe money that moved to preview drafts. Available speech models transcribe the same audio and Capzoryx compares the transaction amounts and dates it can verify. You can correct the transcript, and selected entries are saved only after you confirm them. Spoken replies use the device's installed voices.
 
+For FinSphere AI, challenge 2.4 row by row with its evidence and limits: [docs/judging/CHALLENGE_COVERAGE.md](docs/judging/CHALLENGE_COVERAGE.md).
+
 ## Why it is different
 
 - **It talks like a person.** "cash kto ase vai?", "হাতে কত টাকা আছে?", "Kindly share my cash position" all get a
@@ -74,6 +76,8 @@ For a voice conversation, open **Assistant → Talk to Capzoryx**, record a turn
 | **Today** | Cash in hand, the day it may run short, the next 30 days as bars you slide across, and the decisions waiting for the owner. |
 | **Add records** | Type or say "Rahim theke 5000 taka pelam", photograph a bill or a khata page, or fill in a form. Every draft is checked before saving; offline entries sync later. |
 | **Look ahead** | Deterministic 7- and 30-day outlook with a safety reserve, what-if scenarios and an early-collection planner. |
+| **Close a cash gap** | How much is short, on which day, and every way to cover it: collect early, pay later, buy later, then the smallest loan that helps. The chosen steps become a follow-up list. |
+| **Bring in a file** | A bank statement or an accountant's CSV journal, with totals and a balance check, saved all or nothing. |
 | **Ask your books** | Bangla, Banglish and English questions answered from the books: balance, sales, spending, dues, bills, forecast, summary. |
 | **Telegram bot** | One-tap connect from Settings. Ask anything, get a morning summary, save cash entries with a Save button. |
 | **Payment SMS** | Forward bKash, Nagad, Rocket and bank SMS from an Android phone; each payment becomes a draft with Save or Skip. OTP and PIN messages are dropped. |
@@ -252,6 +256,7 @@ Latest results, what each test covers, and the bugs the last audit found: [docs/
 - `npm run build --prefix web` and `npm test --prefix web`: type-checked build and browser-side finance fixtures.
 - `node scripts/check_rahim_browser.cjs`: a real browser signs up, records cash, plans a collection, issues and
   revokes a passport, and saves only after confirmation.
+- `node scripts/check_capital_browser.cjs`: from a cash gap to a follow-up list, and a statement and a journal into the books, on a computer and a phone.
 - `node scripts/check_voice_batch_browser.cjs`: one voice note becomes several drafts that are edited and saved together.
 - `python -m evals.knowledge` and `python -m evals.models`: guide search step by step, and open-weight models on the same cases (`--second` for the newer set).
 - `python -m evals.run --suite smoke`: extraction accuracy and the on-device assistant's held-out scores.
