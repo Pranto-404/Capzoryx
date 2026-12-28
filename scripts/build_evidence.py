@@ -2,10 +2,12 @@
 
     python scripts/build_evidence.py
 
+It takes a few minutes. The browser walk needs a built website (npm run build --prefix web) and, without Playwright's own browser, CHROMIUM_PATH.
 A record is TESTED only when its command passed in this run. Requirement ids start with LOCAL because they are ours, not the organiser's.
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -73,7 +75,8 @@ def line_of(path, name):
 
 def run(command):
     began = datetime.now(timezone.utc)
-    done = subprocess.run([sys.executable if p == 'python' else p for p in command.split()], cwd=ROOT, capture_output=True, text=True, encoding='utf8', errors='replace')
+    done = subprocess.run([sys.executable if p == 'python' else p for p in command.split()], cwd=ROOT, env={'PYTHON': sys.executable} | os.environ,
+                          capture_output=True, text=True, encoding='utf8', errors='replace')
     lines = [x for x in done.stdout.splitlines() if x.strip()]
     said = lines[-1].strip('= ') if 'pytest' in command and lines else 'passed'
     return dict(ran_at=began.isoformat(timespec='seconds'), passed=done.returncode == 0, result=said if done.returncode == 0 else 'FAILED'), done.stdout[-1500:] + done.stderr[-1500:]
