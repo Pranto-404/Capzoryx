@@ -156,6 +156,21 @@ def test_accept_writes_follow_ups_once_and_nothing_else(world):  # noqa: F811
     assert len(c.get('/api/capital/tasks').json()['tasks']) == 1
 
 
+def test_money_with_no_customer_on_it_is_named_by_the_owners_note(world):  # noqa: F811
+    c, _ = world
+    signup(c, 'capital_notes')
+    later = dict(kind='cash', status='scheduled')
+    assert record(c, amount_minor=30_000, direction='outflow', effective_on=day(2), memo='Raw material', **later)[0].status_code == 201
+    assert record(c, amount_minor=60_000, direction='inflow', effective_on=day(12), memo='Buyer in Chattogram', **later)[0].status_code == 201
+    seen = c.post('/api/capital/assess', json={}).json()
+    action = seen['options'][0]['actions'][0]
+    assert (action['name'], action['note']) == ('', 'Buyer in Chattogram')
+    assert (seen['upcoming'][0]['vendor_id'], seen['upcoming'][0]['note']) == (None, 'Raw material')
+    c.post('/api/capital/accept', json=dict(request={}, evidence_snapshot_id=seen['evidence_snapshot_id'], options=['early-collection']))
+    task = c.get('/api/capital/tasks').json()['tasks'][0]
+    assert (task['name'], task['note']) == ('', 'Buyer in Chattogram')
+
+
 def test_only_the_owner_of_these_books_may_ask_and_the_feature_can_be_paused(world):  # noqa: F811
     c, _ = world
     signup(c, 'capital_first')
