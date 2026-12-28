@@ -143,7 +143,7 @@ def test_accept_writes_follow_ups_once_and_nothing_else(world):  # noqa: F811
         answers = list(pool.map(lambda _: c.post('/api/capital/accept', json=body), range(4)))
     assert {a.status_code for a in answers} == {201} and sum(not a.json()['replayed'] for a in answers) == 1
     tasks = c.get('/api/capital/tasks').json()['tasks']
-    assert sorted((t['kind'], t['name']) for t in tasks) == [('buy_later', 'Eid stock'), ('collect_early', None)]
+    assert sorted((t['kind'], t['name']) for t in tasks) == [('buy_later', 'Eid stock'), ('collect_early', 'মেঘনা')]
     after = c.get('/api/workspace').json()
     assert after['snapshot'] == before['snapshot'] and after['events'] == before['events'] and after['next_collection']['amount_minor'] > 0
     assert [t['action']['source_id'] for t in c.get('/api/copilot/tasks').json()['tasks']] == [debt]

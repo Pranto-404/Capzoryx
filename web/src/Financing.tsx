@@ -7,8 +7,8 @@ import {asciiDigits} from './digits';
 import {formatDate} from './format';
 
 const products:Record<LenderQuote['product_type'],string>={murabaha:T('Murabaha asset financing'),term_loan:T('Term loan'),working_capital_line:T('Working-capital line'),invoice_financing:T('Invoice financing'),equipment_loan:T('Equipment loan'),other:T('Other financing')};
-const statuses:Record<string,string>={ASSET_FINANCING_ONLY:T('Finances an asset purchase'),FITS_CASH_FLOW:T('Fits cash flow'),DOES_NOT_COVER_SHORTFALL:T('Does not cover shortfall'),REPAYMENT_BREACHES_RESERVE:T('Repayment breaches reserve'),VERIFY_TERMS_WITH_LENDER:T('Verify terms with lender')};
-const warnings:Record<string,string>={QUOTE_OLDER_THAN_30_DAYS:T('Quote is more than 30 days old; ask the lender to reconfirm.'),FLAT_RATE_UNDERSTATES_EFFECTIVE_COST:T('Flat rate on installments: the effective annual cost is much higher than the quoted rate.'),HIGH_COST_FINANCING:T('High-cost financing: estimated effective annual rate above 36%.'),BORROWS_MORE_THAN_NEEDED:T('Proceeds exceed the projected need by more than 50%; consider a smaller amount.')};
+export const statuses:Record<string,string>={ASSET_FINANCING_ONLY:T('Finances an asset purchase'),FITS_CASH_FLOW:T('Fits cash flow'),DOES_NOT_COVER_SHORTFALL:T('Does not cover shortfall'),REPAYMENT_BREACHES_RESERVE:T('Repayment breaches reserve'),VERIFY_TERMS_WITH_LENDER:T('Verify terms with lender')};
+export const warnings:Record<string,string>={QUOTE_OLDER_THAN_30_DAYS:T('Quote is more than 30 days old; ask the lender to reconfirm.'),FLAT_RATE_UNDERSTATES_EFFECTIVE_COST:T('Flat rate on installments: the effective annual cost is much higher than the quoted rate.'),HIGH_COST_FINANCING:T('High-cost financing: estimated effective annual rate above 36%.'),BORROWS_MORE_THAN_NEEDED:T('Proceeds exceed the projected need by more than 50%; consider a smaller amount.')};
 const pct=(bps:number)=>(bps/100).toFixed(2)+'%';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 function parseRate(typed:string){
@@ -28,9 +28,13 @@ function validQuote(q:unknown):q is LenderQuote{
 // Session storage: quotes are private business data and should not outlive the browser tab.
 function load(key:string):LenderQuote[]{try{const v=JSON.parse(sessionStorage.getItem(key)||'[]');return Array.isArray(v)?v.filter(validQuote).slice(0,10):[];}catch{return [];}}
 
+const quotesKey=(s:Session)=>`safeledger-financing-quotes-v1:${s.user_id}:${s.business_id}`;
+/** The offers typed in on this page, for the cash gap page to compare with the ways that need no loan. */
+export const savedQuotes=(s:Session)=>load(quotesKey(s));
+
 export function Financing({snapshot,forecast,session,request}:{snapshot:Snapshot|null;forecast:Forecast|null;session:Session;request:<T>(path:string,body?:unknown)=>Promise<T>}){
   const {currency,digits,parseMinor,nativeMoney:money}=useCurrency();
-  const key=`safeledger-financing-quotes-v1:${session.user_id}:${session.business_id}`;
+  const key=quotesKey(session);
   const [quotes,setQuotes]=useState<LenderQuote[]>(()=>load(key));
   const [result,setResult]=useState<FinancingMatch|null>(null);
   const [busy,setBusy]=useState(false);const [error,setError]=useState('');

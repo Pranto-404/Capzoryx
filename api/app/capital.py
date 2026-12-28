@@ -43,6 +43,16 @@ def _assess(db, business, body):
     return ds, items, found
 
 
+def _who(db, business, ds):
+    """The customer or supplier behind a source id, read fresh so that a removed name is never kept in a task."""
+    book = customer_book(db, business)
+    people = {c['id']: c['name'] or '' for c in book['customers']}
+    vendors = {i.invoice_id: i.vendor_id for i in ds.invoices}
+    return {**{i.source_record_id: i.vendor_id for i in ds.invoices},
+            **{e.source_record_id: vendors[e.invoice_id] for e in ds.events if e.invoice_id in vendors},
+            **{r['id']: people.get(r['customer_id'], '') for r in book['receivables']}}
+
+
 @router.post('/assess')
 def assess(body: capital.CapitalRequest, actor=Depends(principal), db=Depends(db_connection)):
     if actor.role != 'owner':
@@ -50,14 +60,12 @@ def assess(body: capital.CapitalRequest, actor=Depends(principal), db=Depends(db
     sec.budget(db, 'capital:' + actor.user_id, 60)
     with owner_transaction(db, actor, write=False) as owner:
         ds, items, found = _assess(db, owner.business_id, body)
-        names = {c['id']: c['name'] for c in customer_book(db, owner.business_id)['customers']} if items else {}
-    people = {i['receivable_id']: dict(name=names.get(i['customer_id'], ''), due_on=i['due_on']) for i in items}
-    bills = {i.source_record_id: i.vendor_id for i in ds.invoices}
+        who = _who(db, owner.business_id, ds)
     for option in found['options']:
         for action in option['actions']:
-            action['name'] = action.get('label') or people.get(action['source_id'], {}).get('name') or bills.get(action['source_id'], '')
+            action['name'] = action.get('label') or who.get(action['source_id'], '')
     for pay in found['upcoming']:
-        pay['vendor_id'] = bills.get(pay['source_id'])
+        pay['vendor_id'] = who.get(pay['source_id']) or None
     return dict(found, simulation_only=True)
 
 
@@ -70,9 +78,12 @@ class Accept(Contract):
 def _tasks(db, business, plan=None):
     sql = "SELECT id,kind,payload_json,due_on,status FROM copilot_tasks WHERE business_id=? AND "
     rows = db.execute(sql + ("status='open'" if plan is None else 'plan_id=?') + ' ORDER BY due_on,created_at,id', (business,) + (() if plan is None else (plan,))).fetchall()
-    out = []
+    out, who = [], None
     for identity, kind, payload, due, status in rows:
         data = json.loads(payload)
+        if data.get('source_id'):
+            who = who if who is not None else _who(db, business, sec.original_dataset(db, business))
+            data['name'] = who.get(data['source_id'], '')
         box = data.pop('name_enc', None)
         if box:
             try:
