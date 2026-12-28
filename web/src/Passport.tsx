@@ -5,6 +5,7 @@ import {Logo} from './Logo';
 import {t, useI18n} from './i18n';
 import {currencyDigits} from './api';
 import {formatCount, formatDate, formatTime} from './format';
+import {anySignal} from './signals';
 
 type Send = <T>(path: string, body?: unknown) => Promise<T>;
 type Summary = {id:string; key_id:string; format:string; start:string; as_of:string; issued_at:number; expires_at:number;
@@ -185,7 +186,7 @@ export function VerifyPassport({id}: {id:string}) {
       controller=new AbortController();
       setSummary(null);setFailed(false);
       try{
-        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
+        const signal=anySignal([controller.signal,AbortSignal.timeout(15000)]);
         const current=await readVerified(id,signal);
         if(!live||attempt!==revision)return;
         if(current.expires_at*1000<=Date.now())throw Error();

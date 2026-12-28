@@ -97,8 +97,9 @@ def check_code(db, purpose, subject, code, consume=True):
 
 
 def spend_code(db, purpose, subject):
+    """Marks the code used. False when another request spent it first."""
     with sec.transaction(db):
-        db.execute('UPDATE email_codes SET used=1 WHERE purpose=? AND subject=? AND used=0', (purpose, subject))
+        return db.execute('UPDATE email_codes SET used=1 WHERE purpose=? AND subject=? AND used=0', (purpose, subject)).rowcount != 0
 
 
 # ---------- profile ----------
@@ -402,22 +403,24 @@ def reset_confirm(body: ResetConfirm, request: Request, db=Depends(db_connection
     locked_out(db, scopes)
     row = db.execute('SELECT a.account_id,a.username FROM account_emails e JOIN auth_accounts a ON a.account_id=e.account_id WHERE e.email=? AND e.verified=1', (email,)).fetchone()
     # Every answer before a correct emailed code is the same for registered and unregistered addresses (no account probing).
-    try:reject_weak_password(body.new_password, row[1] if row else '')
+    # The check against the username waits for the code: run earlier, it told a stranger that the address is registered.
+    try:reject_weak_password(body.new_password, '')
     except ValueError:sec.fail(422, 'PASSWORD_TOO_WEAK')
     if not row:
         record_failure(db, scopes)
         sec.fail(401, 'INVALID_RESET_CODE')
     account = row[0]
-    two_step = mfa_enabled(db, account)
-    if not check_code(db, 'reset', email, body.code, consume=not two_step):
+    if not check_code(db, 'reset', email, body.code, consume=False):
         record_failure(db, scopes)
         sec.fail(401, 'INVALID_RESET_CODE')
-    if two_step:
+    try:reject_weak_password(body.new_password, row[1])
+    except ValueError:sec.fail(422, 'PASSWORD_TOO_WEAK')
+    if mfa_enabled(db, account):
         if not body.second_factor:sec.fail(401, 'SECOND_FACTOR_REQUIRED')  # only someone holding a valid code learns that
         if not check_second_factor(db, account, body.second_factor):
             record_failure(db, scopes)
             sec.fail(401, 'INVALID_CODE')
-        spend_code(db, 'reset', email)
+    if not spend_code(db, 'reset', email):sec.fail(401, 'INVALID_RESET_CODE')  # two requests raced with one code
     hashed = password_hash(body.new_password)
     with sec.transaction(db):
         db.execute('UPDATE auth_accounts SET password_hash=? WHERE account_id=?', (hashed, account))

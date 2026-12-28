@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {money} from './api';
 import {formatDate} from './format';
+import {typedMinor} from './money';
 import {t,T} from './i18n';
 
 type Request=<R,>(path:string,body?:unknown)=>Promise<R>;
@@ -102,7 +103,7 @@ export function MarketPanel({request,openSettings}:{request:Request;openSettings
 
 function QuoteForm({currency,unit,busy,cancel,submit}:{currency:string;unit:string;busy:boolean;cancel:()=>void;submit:(b:{value_minor:number;observed_on:string;source:string})=>void}){
   const [value,setValue]=useState('');const [on,setOn]=useState(new Date().toISOString().slice(0,10));const [source,setSource]=useState('');
-  const minor=Math.round(Number(value.replace(/,/g,''))*100);
+  const minor=typedMinor(value,currency);  // the currency's own decimals, Bangla digits and lakh commas
   return <form className="market-quote" onSubmit={e=>{e.preventDefault();if(minor>0)submit({value_minor:minor,observed_on:on,source});}}>
     <div className="form-row">
       <label>{t('Price ({currency} {unit})',{currency,unit})}<input required inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)}/></label>

@@ -3,6 +3,7 @@ import {takeEarly} from './warm';
 import {t,T} from './i18n';
 import {apiFetch,installedApp} from './apiBase';
 import {currencies} from './currencies';
+import {anySignal} from './signals';
 const messages:Record<string,string> = {
   HISAB_NOT_AVAILABLE:T('The online reader is not available right now. Enter the record in the form.'),
   HISAB_BUSY:T('The online reader is busy. Try again shortly or enter the record in the form.'),
@@ -31,11 +32,13 @@ const messages:Record<string,string> = {
 export class ApiError extends Error {
   constructor(public code: string, public status: number, message = (messages[code] ? t(messages[code]) : '') || (friendly[code] ? t(friendly[code]) : '') || code.replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase()) + '.', public providerStatus?:number) { super(message); }
 }
+const NOT_A_SESSION_PROBLEM = new Set(['CURRENT_PASSWORD_INCORRECT', 'SECOND_FACTOR_REQUIRED', 'INVALID_CODE', 'CHALLENGE_EXPIRED',
+  'INVALID_RESET_CODE', 'INVALID_USERNAME_OR_PASSWORD', 'INVALID_RECOVERY_DETAILS']);
 export function client(token: string, signal: AbortSignal, onUnauthorized: () => void) {
   return async function request<T>(path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
-      response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
+      response = (body === undefined && await takeEarly(path)) || await apiFetch(`/api${path}`, { method: body === undefined ? 'GET' : 'POST', credentials:'same-origin', headers: { ...(token?{Authorization: `Bearer ${token}`} : {}), 'X-SafeLedger-Client':'web', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: anySignal([signal, AbortSignal.timeout(90000)]), cache: 'no-store' });
     } catch (error) {
       if (signal.aborted) throw error;
       const saved = installedApp && body === undefined ? recall<T>(path) : null;  // Installed app offline: the last data this screen loaded
@@ -46,7 +49,8 @@ export function client(token: string, signal: AbortSignal, onUnauthorized: () =>
     // An old session must not sign out a newly mounted workspace after cancellation.
     signal.throwIfAborted();
     if (!response.ok) {
-      if (response.status === 401) onUnauthorized();
+      // A wrong password or code also answers 401. Only a session problem signs the person out.
+      if (response.status === 401 && !NOT_A_SESSION_PROBLEM.has(data?.error?.code)) onUnauthorized();
       const fields = data?.error?.fields as {field: string; message: string}[] | undefined;
       throw new ApiError(data?.error?.code || 'SERVER_ERROR', response.status, fields ? fields.map(x => `${String(x.field).split('.').pop()?.replaceAll('_', ' ')}: ${x.message}`).join('; ') : undefined,typeof data?.provider_http_status==='number'?data.provider_http_status:undefined);
     }
@@ -170,7 +174,7 @@ export class AuthError extends Error {
 export async function accountRequest<T>(path:string, body?:unknown, signal?:AbortSignal):Promise<T> {
   let r:Response;
   try{
-    r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
+    r = (body===undefined&&await takeEarly(path))||await apiFetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-SafeLedger-Client':'web'},body:body===undefined?undefined:JSON.stringify(body),signal:signal?anySignal([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
   }catch(error){
     if(signal?.aborted)throw error;
     throw new AuthError(t('Could not reach the server. Check your connection and try again.'),'CONNECTION_FAILED',0);
@@ -189,7 +193,7 @@ export async function accountRequest<T>(path:string, body?:unknown, signal?:Abor
 
 /** Live exchange rate for the currency view. Display only; the server fetches and caches it. */
 export async function fxRate(from:string,to:string,signal?:AbortSignal){
-  const r=await apiFetch(`/api/fx/rate?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,{credentials:'same-origin',headers:{'X-SafeLedger-Client':'web'},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),cache:'no-store'});
+  const r=await apiFetch(`/api/fx/rate?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,{credentials:'same-origin',headers:{'X-SafeLedger-Client':'web'},signal:signal?anySignal([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000),cache:'no-store'});
   const data=await r.json().catch(()=>null);
   if(!r.ok)throw new Error(friendly[data?.error?.code]||'Live exchange rates are not reachable right now.');
   if(data?.simulation_only!==true||typeof data.rate!=='string')throw new Error('Unexpected exchange-rate response.');

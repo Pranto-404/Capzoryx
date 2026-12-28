@@ -7,6 +7,7 @@ import {ThemeProvider} from './Theme';
 import {I18nProvider} from './i18n';
 import {warmUp} from './warm';
 import {bootReady} from './Boot';
+import {LazyBoundary} from './LazyBoundary';
 import './style.css';
 import './neon.css';
 if(location.pathname==='/')warmUp();
@@ -21,7 +22,8 @@ const page = demo ? <Suspense fallback={<main/>}><CompetitionDemo/></Suspense>
   : /^\/lender\/?$/.test(location.pathname) ? <Suspense fallback={<main/>}><LenderView/></Suspense>
   : /^\/partner\/?$/.test(location.pathname) ? <Suspense fallback={<main/>}><PartnerPage/></Suspense>
   : passport ? <VerifyPassport id={passport[1]}/> : <App/>;
-createRoot(document.getElementById('root')!).render(<StrictMode><ThemeProvider><I18nProvider>{page}</I18nProvider></ThemeProvider></StrictMode>);
+// The root boundary keeps a failed public page or a render error from leaving a blank screen.
+createRoot(document.getElementById('root')!).render(<StrictMode><ThemeProvider><I18nProvider><LazyBoundary>{page}</LazyBoundary></I18nProvider></ThemeProvider></StrictMode>);
 // Public pages have nothing to wait for; the app itself says when its first screen is ready.
 if(location.pathname!=='/')bootReady();
 
