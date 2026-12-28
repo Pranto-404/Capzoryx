@@ -1,0 +1,11 @@
+Date,Entry,Account,Description,Debit,Credit,Currency
+2026-11-01,opening,Cash and bank,Opening balance,40000.00,,BDT
+2026-11-01,opening,Equity,Opening balance,,40000.00,BDT
+2026-11-02,J-1,Cash and bank,Shop sales,12000.00,,BDT
+2026-11-02,J-1,Sales,Shop sales,,12000.00,BDT
+2026-11-03,J-2,Purchases,Bill 118,8500.00,,BDT
+2026-11-03,J-2,Accounts payable,Bill 118,,8500.00,BDT
+2026-11-05,J-3,Accounts payable,Paid bill 118,8500.00,,BDT
+2026-11-05,J-3,Cash and bank,Paid bill 118,,8500.00,BDT
+2026-11-06,J-4,Rent,Shop rent,6000.00,,BDT
+2026-11-06,J-4,Cash and bank,Shop rent,,6000.00,BDT

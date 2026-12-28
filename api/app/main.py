@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from api.app import app_sessions, lender_access, mcp_read, organisations, public_status, quality, read_cache, security
 from api.app.notifications import sms_inbox, telegram
 from api.app import payroll
-from api.app import finsphere, shop
+from api.app import capital, finsphere, shop
 from api.app import business
 from api.app import market
 from api.app import insights
@@ -116,6 +116,7 @@ app.include_router(sms_inbox.router)
 app.include_router(payroll.router)
 app.include_router(shop.router)
 app.include_router(finsphere.router)
+app.include_router(capital.router)
 app.include_router(business.router)
 app.include_router(market.router)
 app.include_router(insights.router)

@@ -14,12 +14,13 @@ class Receipt(NamedTuple):
     amount: int
 
 
-def best_plan(dataset, request, receivables, baseline):
+def best_plan(dataset, request, receivables, baseline, extra=()):
     """Minimize peak remaining shortfall, then the number of people to contact.
 
     Each early collection helps on [first breach, original due date). Within
     one such interval the three largest receipts dominate every smaller one.
     This bounds even a 2,000-record search to three receipts per horizon day.
+    `extra` holds the what-if movements the baseline was projected with.
     """
     if not baseline['first_shortfall_on']:
         return None
@@ -79,9 +80,9 @@ def best_plan(dataset, request, receivables, baseline):
                             collect_by=breach.isoformat(), amount_minor=advance))
         adjustments.extend([CashAdjustment(breach, 'inflow', advance, receipt.source),
                             CashAdjustment(receipt.due, 'inflow', -advance, receipt.source)])
-    proof = project_cashflow(dataset, request, receivables, extra_movements=adjustments)
+    proof = project_cashflow(dataset, request, receivables, extra_movements=[*extra, *adjustments])
     measured_gap = max(day['shortfall_minor'] for day in proof['days'])
     if measured_gap != remaining:
         raise ValueError('Collection simulation did not reconcile')
-    return dict(actions=actions, remaining_gap_minor=measured_gap, original_gap_minor=original_gap,
+    return dict(actions=actions, adjustments=adjustments, remaining_gap_minor=measured_gap, original_gap_minor=original_gap,
                 first_shortfall_on=baseline['first_shortfall_on'], forecast=proof)

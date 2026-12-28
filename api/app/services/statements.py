@@ -24,6 +24,10 @@ ALIASES={
     'ref': {'reference','reference no','ref','txn id','trxid','transaction id','transaction number','chq no','রেফারেন্স'},
     'currency': {'currency','ccy','মুদ্রা'},
 }
+# Bump the number when the reading of a file changes, so an old import can be told from a new one.
+MAPPINGS={'statement':'statement-2','journal':'journal-1'}
+JOURNAL={'entry':{'entry','entry no','journal','journal no','voucher','voucher no','ভাউচার'},'account':{'account','account name','ledger','হিসাব'}}
+CASH_ACCOUNTS={'cash','bank','cash and bank','cash at bank','cash in hand','bank account','নগদ','ব্যাংক','নগদ ও ব্যাংক'}
 DIRECTIONS={'cr':'inflow','credit':'inflow','deposit':'inflow','in':'inflow','received':'inflow','জমা':'inflow',
             'dr':'outflow','debit':'outflow','withdrawal':'outflow','out':'outflow','sent':'outflow','উত্তোলন':'outflow'}
 
@@ -63,14 +67,16 @@ def parse_minor(value,digits):
     return int(number)
 
 
-def column_map(row):
+def column_map(row,kind='statement'):
     indices={}
     for idx,value in enumerate(row):
         key=column_name(value)
-        for field,options in ALIASES.items():
+        for field,options in ({**ALIASES,**JOURNAL} if kind=='journal' else ALIASES).items():
             if key in options:
                 if field in indices:raise ValueError('STATEMENT_AMBIGUOUS_HEADERS')
                 indices[field]=idx
+    if kind=='journal':
+        return indices if {'day','entry','account','debit','credit'}<=indices.keys() else None
     if 'day' in indices and ('amount' in indices or 'debit' in indices or 'credit' in indices):
         return indices
     return None
@@ -137,14 +143,34 @@ def pdf_rows(raw):
             page.close()
 
 
-def parse_statement(raw,layout,currency,digits,order):
+def whole_entries(rows):
+    """One cash movement for each journal entry. In a journal a debit to cash is money in, the other way round from a bank's paper."""
+    groups={}
+    for row in rows:groups.setdefault(row.pop('entry',None) or f"line {row['line']}",[]).append(row)
+    out=[]
+    for name,lines in groups.items():
+        cash=[r for r in lines if r.pop('cash',False)]
+        first=(cash or lines)[0]
+        result=dict(line=first['line'])
+        if any('reason' in r for r in lines):result['reason']='UNREADABLE_ROW'
+        elif sum(r['debit']-r['credit'] for r in lines) or len({r['day'] for r in lines})>1:result['reason']='JOURNAL_NOT_BALANCED'
+        elif not cash:continue  # a bill or another entry that moves no cash
+        else:
+            result.update(day=first['day'],signed=sum(r['debit']-r['credit'] for r in cash),balance=None,ref=name)
+            if name=='opening':result['reason']='OPENING_BALANCE'
+            elif not result['signed']:continue  # from one cash box to another
+        out.append(result)
+    return out
+
+
+def parse_statement(raw,layout,currency,digits,order,kind='statement'):
     source={'csv':csv_rows,'xlsx':xlsx_rows,'pdf':pdf_rows}[layout](raw)
     rows=[];columns=None
     for number,cells in enumerate(source,1):
         if number>MAX_ROWS+30 or len(cells)>MAX_COLUMNS:
             raise ValueError('STATEMENT_SIZE_LIMIT')
         if not any(normal(v) for v in cells):continue
-        header=column_map(cells)
+        header=column_map(cells,kind)
         if header:
             columns=header
             continue
@@ -163,6 +189,14 @@ def parse_statement(raw,layout,currency,digits,order):
             day=parse_day(cell('day'),order)
             if normal(cell('currency')).upper() not in ('',currency):
                 raise ValueError
+            if kind=='journal':
+                entry=normal(cell('entry')).casefold()
+                debit=parse_minor(cell('debit'),digits);credit=parse_minor(cell('credit'),digits)
+                row['entry']=entry
+                if not entry or len(entry)>128 or debit<0 or credit<0 or bool(debit)==bool(credit):raise ValueError
+                row.update(day=day,debit=debit,credit=credit,cash=column_name(cell('account')) in CASH_ACCOUNTS)
+                rows.append(row)
+                continue
             if 'debit' in columns or 'credit' in columns:
                 debit=parse_minor(cell('debit'),digits);credit=parse_minor(cell('credit'),digits)
                 if debit<0 or credit<0 or bool(debit)==bool(credit):raise ValueError
@@ -183,6 +217,10 @@ def parse_statement(raw,layout,currency,digits,order):
         rows.append(row)
     if not columns or not rows:
         raise ValueError('STATEMENT_HEADERS_UNKNOWN')
+    if kind=='journal':
+        rows=whole_entries(rows)
+        if not rows:raise ValueError('JOURNAL_NO_CASH_LINES')
+        return rows
     # Infer posting order by dates. With a same-day-only statement, validate either direction.
     usable=[r for r in rows if 'day' in r]
     order_signs={(a['day']<b['day'])-(a['day']>b['day']) for a,b in zip(usable,usable[1:]) if a['day']!=b['day']}
@@ -207,15 +245,16 @@ def parse_statement(raw,layout,currency,digits,order):
 
 
 def worker():
-    import resource
-    resource.setrlimit(resource.RLIMIT_CPU,(8,9))
-    resource.setrlimit(resource.RLIMIT_AS,(320*1024**2,320*1024**2))
-    layout,currency,digits,order=sys.argv[1:]
+    if sys.platform!='win32':  # a developer's Windows PC has no such limits; the caller's 18 seconds still hold there
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU,(8,9))
+        resource.setrlimit(resource.RLIMIT_AS,(320*1024**2,320*1024**2))
+    layout,currency,digits,order,kind=sys.argv[1:]
     try:
-        rows=parse_statement(sys.stdin.buffer.read(),layout,currency,int(digits),order)
+        rows=parse_statement(sys.stdin.buffer.read(),layout,currency,int(digits),order,kind)
         print(json.dumps({'rows':rows},separators=(',',':')))
     except Exception as exc:
-        code=str(exc) if isinstance(exc,ValueError) and re.fullmatch(r'STATEMENT_[A-Z_]+',str(exc)) else 'STATEMENT_UNREADABLE_FILE'
+        code=str(exc) if isinstance(exc,ValueError) and re.fullmatch(r'(?:STATEMENT|JOURNAL)_[A-Z_]+',str(exc)) else 'STATEMENT_UNREADABLE_FILE'
         print(json.dumps({'error':code}))
 
 

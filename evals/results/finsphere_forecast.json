@@ -1,76 +1,197 @@
 {
-  "seed": 20261228,
+  "dataset": {
+    "version": "forecast-holdout-2",
+    "seed": 20261229,
+    "made_up_sha256": "cd17e86e8d1b45c2538633f5ea44c16e5118cc6b9e439cc5578b02e4ce31bc83",
+    "real_sha256": "beabe28828548464f7fe1ed8e6b18f38c234c474f64b09f4dc64d4f6b43bb031"
+  },
   "real": {
     "source": "UCI Online Retail, daily sales in pence, UK orders",
     "days": 373,
+    "clean_holdout": false,
     "7": {
       "weeks_tested": 49,
-      "error_pct": 21.6,
+      "error_pct": 22.1,
+      "average_miss_minor": 3588423,
+      "bias_pct": -6.1,
       "baselines": {
         "average": 22.2,
         "repeat": 21.7
       },
       "range_tests": 43,
-      "range_held": 35
+      "range_held": 34,
+      "average_range_minor": 11036478,
+      "range_checked": true
     },
     "30": {
       "weeks_tested": 46,
       "error_pct": 17.4,
+      "average_miss_minor": 12194167,
+      "bias_pct": -11.1,
       "baselines": {
         "average": 19.1,
         "repeat": 15.9
       },
       "range_tests": 36,
-      "range_held": 26
+      "range_held": 26,
+      "average_range_minor": 44640531,
+      "range_checked": false
+    }
+  },
+  "shortfalls": {
+    "7": {
+      "weeks": 1449,
+      "weeks_with_a_shortfall": 49,
+      "expected": {
+        "precision_pct": 80.0,
+        "recall_pct": 49.0,
+        "middle_days_ahead": 1
+      },
+      "careful": {
+        "precision_pct": 46.9,
+        "recall_pct": 77.6,
+        "middle_days_ahead": 2
+      },
+      "average": {
+        "precision_pct": 78.6,
+        "recall_pct": 44.9,
+        "middle_days_ahead": 1
+      }
+    },
+    "30": {
+      "weeks": 1012,
+      "weeks_with_a_shortfall": 77,
+      "expected": {
+        "precision_pct": 63.3,
+        "recall_pct": 49.4,
+        "middle_days_ahead": 7
+      },
+      "careful": {
+        "precision_pct": 24.8,
+        "recall_pct": 87.0,
+        "middle_days_ahead": 10
+      },
+      "average": {
+        "precision_pct": 61.9,
+        "recall_pct": 50.6,
+        "middle_days_ahead": 7
+      }
     }
   },
   "made_up": {
     "7": {
       "shops": 40,
-      "weeks_tested": 1289,
-      "error_pct": 16.5,
+      "weeks_tested": 1345,
+      "error_pct": 16.4,
+      "bias_pct": -1.7,
       "baselines": {
-        "average": 16.6,
-        "repeat": 20.0
+        "average": 16.3,
+        "repeat": 19.8
       },
-      "range_tests": 1049,
-      "range_held": 820
+      "guesses_not_from_the_blend": 11,
+      "range_tests": 1105,
+      "range_held": 864
     },
     "30": {
       "shops": 40,
-      "weeks_tested": 1160,
-      "error_pct": 12.2,
+      "weeks_tested": 1214,
+      "error_pct": 11.7,
+      "bias_pct": -2.9,
       "baselines": {
-        "average": 12.3,
-        "repeat": 13.3
+        "average": 11.7,
+        "repeat": 13.0
       },
-      "range_tests": 760,
-      "range_held": 629
+      "guesses_not_from_the_blend": 50,
+      "range_tests": 814,
+      "range_held": 649
     }
   },
   "thin_books": {
     "7": {
       "shops": 40,
-      "weeks_tested": 192,
-      "error_pct": 18.6,
+      "weeks_tested": 171,
+      "error_pct": 17.1,
+      "bias_pct": -5.3,
       "baselines": {
-        "average": 18.8,
-        "repeat": 19.3
+        "average": 17.2,
+        "repeat": 18.4
       },
+      "guesses_not_from_the_blend": 0,
       "range_tests": 3,
       "range_held": 3
     },
     "30": {
-      "shops": 28,
-      "weeks_tested": 66,
-      "error_pct": 14.1,
+      "shops": 23,
+      "weeks_tested": 50,
+      "error_pct": 14.5,
+      "bias_pct": -8.0,
       "baselines": {
-        "average": 14.0,
-        "repeat": 14.2
+        "average": 14.7,
+        "repeat": 15.2
       },
+      "guesses_not_from_the_blend": 0,
       "range_tests": 0,
       "range_held": 0
     }
   },
-  "gate_passed": true
+  "fast_growth": {
+    "7": {
+      "shops": 20,
+      "weeks_tested": 618,
+      "error_pct": 22.4,
+      "bias_pct": -14.2,
+      "baselines": {
+        "average": 26.9,
+        "repeat": 19.4
+      },
+      "guesses_not_from_the_blend": 246,
+      "range_tests": 498,
+      "range_held": 281
+    },
+    "30": {
+      "shops": 20,
+      "weeks_tested": 553,
+      "error_pct": 30.4,
+      "bias_pct": -30.1,
+      "baselines": {
+        "average": 33.8,
+        "repeat": 26.1
+      },
+      "guesses_not_from_the_blend": 95,
+      "range_tests": 353,
+      "range_held": 143
+    }
+  },
+  "sudden_jump": {
+    "7": {
+      "shops": 20,
+      "weeks_tested": 748,
+      "error_pct": 20.7,
+      "bias_pct": -7.5,
+      "baselines": {
+        "average": 22.9,
+        "repeat": 19.5
+      },
+      "guesses_not_from_the_blend": 190,
+      "range_tests": 628,
+      "range_held": 431
+    },
+    "30": {
+      "shops": 20,
+      "weeks_tested": 685,
+      "error_pct": 24.3,
+      "bias_pct": -18.7,
+      "baselines": {
+        "average": 25.6,
+        "repeat": 21.6
+      },
+      "guesses_not_from_the_blend": 46,
+      "range_tests": 485,
+      "range_held": 324
+    }
+  },
+  "no_worse_than_paper_on_ordinary_shops": {
+    "7": false,
+    "30": true
+  }
 }

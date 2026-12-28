@@ -4,6 +4,10 @@ The 30-day view elsewhere adds up only what is already written down. This module
 question: if trade goes on as it has, how much comes in, and how wrong has that kind of guess been here before?
 Every past week is guessed using only the days before it, so the error shown is one the owner would really have seen.
 Integers in, integers out; no model, no network.
+
+Four plain methods are tried on every past week. The blend is used unless another has been clearly better on this shop's
+own finished guesses, so the choice never sees the week it is judged on. Money already written down is kept apart from
+the guess: `confirmed` needs no history, the 7-day guess needs five weeks and the 30-day guess needs thirteen.
 """
 from datetime import timedelta
 from fractions import Fraction
@@ -18,8 +22,12 @@ STEP = 7           # one test guess per week
 BROKEN = 28        # after this many days without one entry the books start afresh
 LONGEST = 400      # days looked back; older trade says little about next month
 ENOUGH = 6         # finished test guesses before a range is shown
+# Five weeks say something about next week. They say little about next month, so that one waits for six finished tests.
+NEEDED = {7: WARM_UP + 7, 30: WARM_UP + 30 + STEP * (ENOUGH - 1)}
+PROVEN, RECENT, BETTER = 10, 13, Fraction(4, 5)  # switch only when a fifth better over the last 13 finished guesses, of at least 10
 # Aimed at four of five. Month-long guesses overlap and share their luck, so on made-up shops they needed a wider net.
 COVER = {7: Fraction(4, 5), 30: Fraction(9, 10)}
+METHODS = ('blend', 'average', 'repeat', 'typical')
 BASELINES = ('average', 'repeat')   # what anyone could do on paper: the usual pace, or the same as last time
 
 
@@ -56,12 +64,31 @@ def _weekday(past, h):
     return total
 
 
-def guess(past, h, method='ours'):
-    """'ours' is halfway between the plain average and the weekday pattern: steadier than either alone on thin books."""
-    if method == 'ours':
+def _typical(past, h):
+    """An ordinary week: the last eight without the best and the worst one."""
+    weeks = sorted(sum(past[len(past) - 7 * n - 7:len(past) - 7 * n]) for n in range(min(8, len(past) // 7)))
+    weeks = weeks[1:-1] if len(weeks) >= 5 else weeks
+    return Fraction(sum(weeks) * h, 7 * len(weeks))
+
+
+def guess(past, h, method='blend'):
+    """The blend is halfway between the plain average and the weekday pattern: steadier than either alone on thin books."""
+    if method == 'blend':
         return (guess(past, h, 'average') + _weekday(past, h)) / 2
+    if method == 'typical':
+        return _typical(past, h)
     window = past[-56:] if method == 'average' else past[-h:]
     return Fraction(sum(window) * h, len(window))
+
+
+def choose(tests, now, h):
+    """The method to use on day `now`, from guesses that were already finished by then."""
+    done = [t for t in tests if t['origin'] + h <= now][-RECENT:]
+    if len(done) < PROVEN:
+        return 'blend'
+    miss = {m: sum(abs(t['tried'][m] - t['actual']) for t in done) for m in METHODS}
+    best = min(METHODS, key=miss.get)
+    return best if miss[best] < BETTER * miss['blend'] else 'blend'
 
 
 def _spread(tests, now, h):
@@ -72,18 +99,29 @@ def _spread(tests, now, h):
     return misses[min(len(misses), -(-(len(misses) + 1) * COVER[h].numerator // COVER[h].denominator)) - 1]
 
 
+def _ranged(tests, h):
+    """Say for every past guess whether the range known on that day would have held."""
+    for i, row in enumerate(tests):
+        spread = _spread(tests[:i], row['origin'], h)
+        row.update(spread=spread, held=None if spread is None else abs(row['ours'] - row['actual']) <= spread)
+    return tests
+
+
 def walk(series, h, steady=None):
     """Guess every past week from the days before it. The paper baselines get the days as they were."""
     steady = calm(series) if steady is None else steady
     tests = []
     for origin in range(WARM_UP, len(series) - h + 1, STEP):
-        past = series[:origin]
-        row = dict(origin=origin, actual=sum(series[origin:origin + h]), ours=guess(steady[:origin], h),
-                   **{m: guess(past, h, m) for m in BASELINES})
-        spread = _spread(tests, origin, h)
-        row['held'] = None if spread is None else abs(row['ours'] - row['actual']) <= spread
-        tests.append(row)
-    return tests
+        tried = {m: guess(steady[:origin], h, m) for m in METHODS}
+        method = choose(tests, origin, h)
+        tests.append(dict(origin=origin, actual=sum(series[origin:origin + h]), tried=tried, method=method, ours=tried[method],
+                          **{m: guess(series[:origin], h, m) for m in BASELINES}))
+    return _ranged(tests, h)
+
+
+def left_over(into, out, h):
+    """What stays is what comes in less what goes out, in every past guess too, so the three figures always add up."""
+    return _ranged([dict(origin=a['origin'], **{k: a[k] - b[k] for k in ('actual', 'ours', *BASELINES)}) for a, b in zip(into, out)], h)
 
 
 def error_pct(tests, key):
@@ -92,11 +130,19 @@ def error_pct(tests, key):
     return round(float(100 * sum(abs(t[key] - t['actual']) for t in tests) / actual), 1) if actual else None
 
 
-def score(tests):
+def score(tests, h=None):
     ranged = [t for t in tests if t['held'] is not None]
-    return dict(weeks_tested=len(tests), error_pct=error_pct(tests, 'ours'),
+    actual, n = sum(abs(t['actual']) for t in tests), len(tests)
+    held = sum(t['held'] for t in ranged)
+    return dict(weeks_tested=n, error_pct=error_pct(tests, 'ours'),
+                average_miss_minor=round(sum(abs(t['ours'] - t['actual']) for t in tests) / n) if n else None,
+                # Above zero: it usually guesses too high.
+                bias_pct=round(float(100 * sum(t['ours'] - t['actual'] for t in tests) / actual), 1) if actual else None,
                 baselines={b: error_pct(tests, b) for b in BASELINES},
-                range_tests=len(ranged), range_held=sum(t['held'] for t in ranged))
+                range_tests=len(ranged), range_held=held,
+                average_range_minor=round(2 * sum(t['spread'] for t in ranged) / len(ranged)) if ranged else None,
+                # A range that has not held about as often as it should is only "what if", and is called that.
+                range_checked=h is not None and len(ranged) >= ENOUGH and held >= (COVER[h] - Fraction(1, 10)) * len(ranged))
 
 
 def kept_since(ds, start, end):
@@ -134,32 +180,53 @@ def lowest(ds, receipts, h, balance_minor, usual_in, usual_out, billed, spread):
     return worst, on, owed
 
 
+def quality(events, start, end, flows, steady):
+    """How complete the days are. A blank day on a weekday that is usually blank is a closed shop; any other is not explained."""
+    days = (end - start).days + 1
+    busy = {(e.effective_on - start).days for e in events if e.status == 'cleared' and start <= e.effective_on <= end}
+    closed = {w for w in range(7) if days >= 28 and 2 * sum(d in busy for d in range(w, days, 7)) < len(range(w, days, 7))}
+    blank = [d for d in range(days) if d not in busy]
+    gap = run = 0
+    for d in range(days):
+        run = 0 if d in busy else run + 1
+        gap = max(gap, run)
+    return dict(closed_days=sum(d % 7 in closed for d in blank), blank_days=sum(d % 7 not in closed for d in blank), longest_gap_days=gap,
+                days_since_last=days - 1 - max(busy, default=-1),
+                large_days=sum(any(flows[k][d] != steady[k][d] for k in ('in', 'out')) for d in range(max(0, days - 56), days)))
+
+
 def outlook(ds, start, balance_minor, reserve_minor, receipts=()):
     """The next 7 and 30 days if trade goes on as usual, with the error of the same guess on past weeks."""
     # Today is still being written down, so it would look like a bad day.
     end = ds.as_of - timedelta(days=1)
     start = kept_since(ds, start, end)
-    days = 0 if start is None else (end - start).days + 1
-    if days < WARM_UP + HORIZONS[0]:
-        return dict(ready=False, days_recorded=max(0, days), days_needed=WARM_UP + HORIZONS[0], horizons=[])
+    days = 0 if start is None else max(0, (end - start).days + 1)
+
+    def walked(h, *usual):
+        worst, on, owed = lowest(ds, receipts, h, balance_minor, *usual)
+        return dict(due_minor=owed, lowest_minor=worst, lowest_on=(ds.as_of + timedelta(days=on)).isoformat(), need_minor=max(0, reserve_minor - worst))
+    out = dict(ready=days >= NEEDED[7], days_recorded=days, days_needed=NEEDED[7], horizons=[],
+               waiting=[dict(days=h, days_needed=NEEDED[h]) for h in HORIZONS if days < NEEDED[h]],
+               confirmed=[dict(days=h, **walked(h, 0, 0, 0, None)) for h in HORIZONS], records=None)
+    if not days:
+        return out
     flows = {'in': daily(ds.events, 'inflow', start, end), 'out': daily(ds.events, 'outflow', start, end)}
-    flows['net'] = [a - b for a, b in zip(flows['in'], flows['out'])]
-    steady = {name: calm(flows[name]) for name in ('in', 'out')}
+    steady = {name: calm(series) for name, series in flows.items()}
+    out['records'] = quality(ds.events, start, end, flows, steady)
     billed = calm(daily(ds.events, 'outflow', start, end, billed=True))
-    steady['net'] = [a - b for a, b in zip(steady['in'], steady['out'])]
-    horizons = []
     for h in HORIZONS:
-        row = dict(days=h)
-        for name, series in flows.items():
-            tests = walk(series, h, steady[name])
-            middle, spread = round(guess(steady[name], h)), _spread(tests, len(series), h)
+        if days < NEEDED[h]:
+            continue
+        tests = {name: walk(flows[name], h, steady[name]) for name in flows}
+        method = {name: choose(tests[name], days, h) for name in flows}
+        usual = {name: guess(steady[name], h, method[name]) for name in flows}
+        tests['net'], usual['net'] = left_over(tests['in'], tests['out'], h), usual['in'] - usual['out']
+        row = dict(days=h, methods=method)
+        for name, middle in usual.items():
+            spread = _spread(tests[name], days, h)
             low = None if spread is None else round(middle - spread)
-            row[name] = dict(expected_minor=middle, high_minor=None if spread is None else round(middle + spread),
-                             low_minor=low if low is None or name == 'net' else max(0, low), **score(tests))
-        spread = _spread(walk(flows['net'], h, steady['net']), len(flows['net']), h)
-        into, out = guess(steady['in'], h), guess(steady['out'], h)
-        worst, on, owed = lowest(ds, receipts, h, balance_minor, into, out, min(guess(billed, h), out), spread)
-        row.update(due_minor=owed, lowest_minor=worst, lowest_on=(ds.as_of + timedelta(days=on)).isoformat(),
-                   need_minor=max(0, reserve_minor - worst))
-        horizons.append(row)
-    return dict(ready=True, days_recorded=days, days_needed=WARM_UP + HORIZONS[0], horizons=horizons)
+            row[name] = dict(expected_minor=round(middle), high_minor=None if spread is None else round(middle + spread),
+                             low_minor=low if low is None or name == 'net' else max(0, low), **score(tests[name], h))
+        margin = _spread(tests['net'], days, h)
+        out['horizons'].append(dict(row, **walked(h, usual['in'], usual['out'], min(guess(billed, h), usual['out']), margin)))
+    return out
