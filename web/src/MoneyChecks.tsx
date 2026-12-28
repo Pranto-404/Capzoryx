@@ -75,13 +75,13 @@ type Complete={passed:number;total:number;checks:{check:string;ok:boolean;count?
 const WHOLE:Record<string,[string,string]>={
   KEPT_LONG_ENOUGH:[T('You have {n} days of records, enough for a 30-day view.'),T('You have {n} days of records. A 30-day view needs {need}.')],
   RECENT:[T('Your last entry is recent.'),T('No entry since {date}.')],
-  NO_BLANK_DAYS:[T('Every open day has an entry.'),T('{n} open days have no entry. The longest gap is {longest} days.')],
+  NO_BLANK_DAYS:[T('Every open day has an entry.'),T('Open days with no entry: {n}. Longest gap in days: {longest}.')],
   CASH_NEVER_BELOW_ZERO:[T('Your recorded cash never falls below zero.'),T('On {date} your recorded cash is {amount} below zero. An income or the opening balance is missing.')],
-  NO_DOUBLE_ENTRIES:[T('No bill or payment looks entered twice.'),T('{n} entries may be there twice, worth {amount}.')],
-  NOTHING_ON_HOLD:[T('No entry is waiting for your check.'),T('{n} entries are waiting for your check.')],
-  NO_DRAFTS_WAITING:[T('No payment message is waiting.'),T('{n} payment messages are waiting to be read.')],
-  BILLS_NOT_OVERDUE:[T('No supplier bill is late.'),T('{n} supplier bills are late, worth {amount}.')],
-  DUES_NOT_OVERDUE:[T('No customer is late.'),T('{n} customer bills are late, worth {amount}.')],
+  NO_DOUBLE_ENTRIES:[T('No bill or payment looks entered twice.'),T('Entries that may be there twice: {n}, worth {amount}.')],
+  NOTHING_ON_HOLD:[T('No entry is waiting for your check.'),T('Entries waiting for your check: {n}.')],
+  NO_DRAFTS_WAITING:[T('No payment message is waiting.'),T('Payment messages waiting to be read: {n}.')],
+  BILLS_NOT_OVERDUE:[T('No supplier bill is late.'),T('Late supplier bills: {n}, worth {amount}.')],
+  DUES_NOT_OVERDUE:[T('No customer is late.'),T('Late customer bills: {n}, worth {amount}.')],
 };
 
 /** Entries that do not look like the rest. The owner decides; "checking" and "wrong" hold the bill until that changes. */

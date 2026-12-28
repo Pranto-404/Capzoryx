@@ -16,7 +16,7 @@ from api.app.accounts import today_bd
 from api.app.contracts import Contract
 from api.app.receivables import customer_book, owner_transaction
 from api.app.routes import db_connection, principal
-from api.app.services import capital, outlook, radar
+from api.app.services import capital, outlook, radar, record_notes
 from api.app.services.credit import records_start
 from api.app.services.finance import fingerprint, snapshot
 from api.app.services.receivables import open_receipts, workspace_seal, workspace_unseal
@@ -53,6 +53,11 @@ def _who(db, business, ds):
             **{r['id']: people.get(r['customer_id'], '') for r in book['receivables']}}
 
 
+def _notes(db, business):
+    """What the owner wrote beside an entry. It tells them which one is meant when no customer or supplier is on it."""
+    return record_notes.read(db, business, sec.verified_audit(db, business))
+
+
 @router.post('/assess')
 def assess(body: capital.CapitalRequest, actor=Depends(principal), db=Depends(db_connection)):
     if actor.role != 'owner':
@@ -60,12 +65,14 @@ def assess(body: capital.CapitalRequest, actor=Depends(principal), db=Depends(db
     sec.budget(db, 'capital:' + actor.user_id, 60)
     with owner_transaction(db, actor, write=False) as owner:
         ds, items, found = _assess(db, owner.business_id, body)
-        who = _who(db, owner.business_id, ds)
+        who, notes = _who(db, owner.business_id, ds), _notes(db, owner.business_id)
     for option in found['options']:
         for action in option['actions']:
             action['name'] = action.get('label') or who.get(action['source_id'], '')
+            action['note'] = '' if action['name'] else notes.get(action['source_id'], '')
     for pay in found['upcoming']:
         pay['vendor_id'] = who.get(pay['source_id']) or None
+        pay['note'] = '' if pay['vendor_id'] else notes.get(pay['source_id'], '')
     return dict(found, simulation_only=True)
 
 
@@ -78,19 +85,21 @@ class Accept(Contract):
 def _tasks(db, business, plan=None):
     sql = "SELECT id,kind,payload_json,due_on,status FROM copilot_tasks WHERE business_id=? AND "
     rows = db.execute(sql + ("status='open'" if plan is None else 'plan_id=?') + ' ORDER BY due_on,created_at,id', (business,) + (() if plan is None else (plan,))).fetchall()
-    out, who = [], None
+    out, who, notes = [], None, {}
     for identity, kind, payload, due, status in rows:
         data = json.loads(payload)
         if data.get('source_id'):
-            who = who if who is not None else _who(db, business, sec.original_dataset(db, business))
+            if who is None:
+                who, notes = _who(db, business, sec.original_dataset(db, business)), _notes(db, business)
             data['name'] = who.get(data['source_id'], '')
+            data['note'] = '' if data['name'] else notes.get(data['source_id'], '')
         box = data.pop('name_enc', None)
         if box:
             try:
                 data['name'] = workspace_unseal(LABEL, business, box, identity).decode()
             except (InvalidTag, ValueError):
                 data['name'] = ''
-        out.append(dict(id=identity, kind=kind, due_on=due, status=status, **{k: data.get(k) for k in ('source_id', 'name', 'amount_minor', 'scheduled_on', 'move_to')}))
+        out.append(dict(id=identity, kind=kind, due_on=due, status=status, **{k: data.get(k) for k in ('source_id', 'name', 'note', 'amount_minor', 'scheduled_on', 'move_to')}))
     return out
 
 
